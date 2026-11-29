@@ -20,7 +20,7 @@ import { AuthLayout } from './account/shared.tsx'
 import { AdminPage } from './admin/AdminPage.tsx'
 import { api, auth, handleForbidden, handleUnauthorized } from './api.ts'
 import type { Me } from './api.ts'
-import { ME_KEY, MeContext, forgetUser, loginPath, useMe, useMeQuery } from './auth.ts'
+import { ME_KEY, MeContext, forgetUser, loginPath, useMeQuery } from './auth.ts'
 import { describeConnection } from './connection.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { HeaderSearch } from './components/HeaderSearch.tsx'
@@ -148,9 +148,6 @@ function Shell() {
               {/* A narrow screen keeps the mark, and room for the project's switcher; the link keeps its name. */}
               <span className="sr-only sm:not-sr-only">Emudoc</span>
             </Link>
-            {/* The team's name shows from a small screen up, and its crumb with it. */}
-            <Crumb className="hidden sm:inline" />
-            <TeamName />
             <ProjectSwitcher />
           </div>
           {/* Every project's search, on every page, between them; a project's own is its library's. */}
@@ -193,22 +190,12 @@ function StatusPageNote() {
   )
 }
 
-function Crumb({ className = '' }: { className?: string }) {
+function Crumb() {
   return (
-    <span className={`text-line select-none ${className}`} aria-hidden>
+    <span className="text-line select-none" aria-hidden>
       <svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" strokeWidth="1.5">
         <path d="M9 2 3 18" />
       </svg>
-    </span>
-  )
-}
-
-/** The team's name, as Settings name it: the title of the install, which opens nothing. */
-function TeamName() {
-  const me = useMe()
-  return (
-    <span className="hidden h-7 min-w-0 items-center px-2 text-[13px] text-muted sm:flex">
-      <span className="truncate">{me.organization.name}</span>
     </span>
   )
 }

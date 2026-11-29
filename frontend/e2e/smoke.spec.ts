@@ -586,9 +586,8 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.keyboard.press('Shift+Tab')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(account).toBeFocused()
-    // The header names the team, a name and no link; Settings are the account's menu's.
-    await expect(page.getByRole('banner').getByText('Analytical Engines', { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Analytical Engines' })).toHaveCount(0)
+    // The header names no team; Settings are the account's menu's.
+    await expect(page.getByRole('banner').getByText('Analytical Engines')).toHaveCount(0)
     await account.click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings$/)
@@ -659,7 +658,6 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await grace.getByLabel('Password', { exact: true }).fill('another sentence to remember')
     await grace.getByRole('button', { name: 'Create account' }).click()
     await expect(grace.getByText('Supplier contracts')).toBeVisible()
-    await expect(grace.getByRole('banner').getByText('Analytical Engines', { exact: true })).toBeVisible()
     // A viewer reads and asks: the pages offer no change the server would refuse.
     await expect(grace.getByRole('button', { name: 'New project' })).toHaveCount(0)
     await grace.getByText('Supplier contracts').click()
