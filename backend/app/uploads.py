@@ -42,9 +42,9 @@ from app.unpacking import NESTED, PACKED, Damaged, Refused, Room, unpacked
 from app.usage import DOCUMENT, UPLOAD, record
 
 CHUNK = 1024 * 1024
-# The unique constraint on (project_id, sha256), named by the convention in db.py: the insert
-# of a second copy of the same bytes fails on it when two uploads race.
-DUPLICATE_CONSTRAINT = "documents_project_id_sha256_key"
+# The unique constraint on (project_id, owner_id, sha256), named by the convention in db.py: the
+# insert of a second copy of the same bytes fails on it when two uploads race.
+DUPLICATE_CONSTRAINT = "documents_project_id_owner_id_sha256_key"
 # When the copy that won the race is gone again before it can be named.
 LOST_RACE = (
     "Another upload of this file finished first. Upload it again if it is not in the project."

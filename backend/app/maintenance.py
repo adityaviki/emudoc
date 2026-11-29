@@ -139,6 +139,7 @@ from app.notices import (
 )
 from app.parsing import MIME_TYPES
 from app.postgres import concerns, database_report, describe_database, span
+from app.private_documents import ownerless
 from app.ratelimit import prune_rate_limits
 from app.restore import after_restore, describe_restore
 from app.retention import (
@@ -1168,6 +1169,7 @@ def _moment(value: str) -> datetime:
     return moment.astimezone(UTC)
 
 
+@ownerless
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="python -m app.maintenance",

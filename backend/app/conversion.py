@@ -38,6 +38,7 @@ from app.db import SessionLocal
 from app.errors import AppError, shown
 from app.jobs import CONVERT_DOCUMENT, Job, Lease, LeaseLost, enqueue, renew
 from app.models import Document
+from app.private_documents import ownerless
 from app.rendering import RenderError, renderer
 from app.scanning import scan_passed
 from app.storage import Storage, StorageError
@@ -263,6 +264,7 @@ def queue_view(
     return True
 
 
+@ownerless
 def convert_document(job: Job, converter: Converter | None, storage: Storage) -> str | None:
     """Make the view of the document the job names: its file sent to the converter, the PDF
     measured by a render child and kept at its `view_key`, and the document told where its view
@@ -403,6 +405,7 @@ def _discard(storage: Storage, key: str) -> None:
         log.warning("Could not delete the view at %s: %s", key, error)
 
 
+@ownerless
 def abandon_view(job: Job) -> None:
     """The job was lost to a dying worker every time it ran: the view says it failed, and the
     member may ask again."""

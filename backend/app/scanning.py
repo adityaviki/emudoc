@@ -34,6 +34,7 @@ from app.db import SessionLocal
 from app.errors import AppError
 from app.mail import Mailer, Message
 from app.models import Document, Organization, Project, UsageEvent, User
+from app.private_documents import ownerless
 from app.usage import DOCUMENT, UPLOAD
 
 log = logging.getLogger(__name__)
@@ -248,6 +249,7 @@ class Quarantine:
         return f"{self.organization} / {self.project} / {self.document.filename}"
 
 
+@ownerless
 def take_unreported(session: Session) -> list[Quarantine]:
     """The quarantines not reported yet, marked reported as of now in the caller's
     transaction; rolling it back leaves them for the next round."""

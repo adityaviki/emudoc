@@ -913,11 +913,22 @@ class ProjectMember(Base):
     )
 
 
+def _owner() -> Mapped[int | None]:
+    # The member whose own the row is, which nobody else sees (app/private_documents.py); null
+    # for the project's. Their account's purge takes them, as it took their My files.
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+
+def _owner_index(table: str) -> Index:
+    # Private rows are few beside the project's: the account purge's look for a member's.
+    return Index(f"ix_{table}_owner", "owner_id", postgresql_where=text("owner_id IS NOT NULL"))
+
+
 class Folder(Base):
     """A folder in a project's library. Folders nest; a null parent is the project root."""
 
     __tablename__ = "folders"
-    __table_args__ = _trash_indexes("folders", "project_id")
+    __table_args__ = (*_trash_indexes("folders", "project_id"), _owner_index("folders"))
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(
@@ -926,6 +937,7 @@ class Folder(Base):
     parent_id: Mapped[int | None] = mapped_column(
         ForeignKey("folders.id", ondelete="CASCADE"), index=True
     )
+    owner_id: Mapped[int | None] = _owner()
     name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -1127,7 +1139,13 @@ class ConnectorFile(Base):
 class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
-        UniqueConstraint("project_id", "sha256"),
+        # The same bytes once among the project's documents and once among each member's own,
+        # so that an upload is never told another member's private file holds them.
+        UniqueConstraint("project_id", "owner_id", "sha256", postgresql_nulls_not_distinct=True),
+        _owner_index("documents"),
+        # What the guard of the documents' rows (app/private_documents.py) looks up for every
+        # passage, section, fact and other row it reads: whether its document is a private one.
+        Index("ix_documents_private", "id", postgresql_where=text("owner_id IS NOT NULL")),
         # A page of a folder's files in the library's order (`list_documents` in
         # app/api/documents.py), the root's being those whose folder is null; the leading
         # column serves every lookup by project as well.
@@ -1160,6 +1178,9 @@ class Document(Base):
     folder_id: Mapped[int | None] = mapped_column(
         ForeignKey("folders.id", ondelete="CASCADE"), index=True
     )
+    # Set for a member's private document, in their own folder or at the top of their own; it
+    # never changes, a private document going to the project as a copy.
+    owner_id: Mapped[int | None] = _owner()
     filename: Mapped[str] = mapped_column(String(500, collation=NATURAL_ORDER))
     mime_type: Mapped[str] = mapped_column(String(200))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
@@ -2190,3 +2211,9 @@ class AuditEvent(Base):
     occurred_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+# Every session leaves out the members' private rows unless a statement asks for them
+# (app/private_documents.py). Whatever reads a table imports this module first, so the guard is
+# in place before any read, in the API, the worker, the commands and the tests alike.
+import app.private_documents  # noqa: E402, F401

@@ -3,7 +3,9 @@ keyword ranking puts the passages that hold every word of the query first, then 
 all but one, then those that hold any, and ranks a tier only while those before it are too few,
 so that its cost is the passages that hold the words rather than any of them. The passages of
 the documents in the project's trash (app/trash.py) are left out inside each ranking, before it
-takes its candidates, so that they never crowd out the live ones.
+takes its candidates, so that they never crowd out the live ones; and so are those of the members'
+private documents (app/private_documents.py), but the asking member's own, which SQL text gets
+no guard for.
 
 A search is one project's (the library's, the agent's, the versioned API's), or several
 projects' at once (the search of every project a member sees, app/api/search.py): then each
@@ -35,9 +37,14 @@ EF_SEARCH = 200
 HIT_START, HIT_STOP = "", ""
 
 _NO_VECTOR_CTE = "SELECT NULL::bigint AS id, NULL::bigint AS rank WHERE false"
-# The documents of the projects in the trash, from their partial index: few, and passed to each
-# ranking as a list, so that its filter needs no join.
-_TRASHED = "SELECT id FROM documents WHERE project_id {scope} AND deleted_at IS NOT NULL"
+# The documents of the projects that a search leaves out: those in the trash, and the members'
+# private documents but the asking member's own, each from its partial index. They are few, and
+# passed to each ranking as a list, so that its filter needs no join.
+_LEFT_OUT = (
+    "SELECT id FROM documents WHERE project_id {scope} AND deleted_at IS NOT NULL "
+    "UNION ALL SELECT id FROM documents WHERE project_id {scope} AND owner_id IS NOT NULL "
+    "AND owner_id IS DISTINCT FROM CAST(:member AS integer) AND deleted_at IS NULL"
+)
 _VECTOR_CTE = """
     SELECT p.id, row_number() OVER (ORDER BY p.embedding <=> CAST(:qvec AS vector)) AS rank
     FROM passages p
@@ -182,9 +189,11 @@ def hybrid_search(
     query: str,
     limit: int = 10,
     document_ids: list[int] | None = None,
+    member: int | None = None,
 ) -> SearchResult:
-    """The search of one project, within the documents given if any."""
-    return search_projects(session, embedder, [project_id], query, limit, document_ids)
+    """The search of one project, within the documents given if any, the member's own
+    documents among the project's."""
+    return search_projects(session, embedder, [project_id], query, limit, document_ids, member)
 
 
 def search_projects(
@@ -194,9 +203,10 @@ def search_projects(
     query: str,
     limit: int = 10,
     document_ids: list[int] | None = None,
+    member: int | None = None,
 ) -> SearchResult:
     """The search of the projects given, one ranking over all of them, within the documents
-    given if any."""
+    given if any, the member's own documents among the projects'."""
     query = query.strip()
     if not query or not project_ids:
         return SearchResult([], semantic=True)
@@ -214,11 +224,13 @@ def search_projects(
         vector = None
 
     scoped = {"project_id": project_ids[0], "project_ids": project_ids}
-    trashed = session.scalars(text(_TRASHED.format(scope=scope)), scoped).all()
+    left_out = session.scalars(
+        text(_LEFT_OUT.format(scope=scope)), {**scoped, "member": member}
+    ).all()
     doc_filter = " ".join(
         [
             "AND p.document_id = ANY(:document_ids)" if document_ids else "",
-            "AND p.document_id <> ALL(:trashed)" if trashed else "",
+            "AND p.document_id <> ALL(:left_out)" if left_out else "",
         ]
     )
     sql = _QUERY.format(
@@ -237,7 +249,7 @@ def search_projects(
         "candidates": max(limit * 4, 40),
         "k": RRF_K,
         "document_ids": document_ids or [],
-        "trashed": list(trashed),
+        "left_out": list(left_out),
     }
     # Plan every search for its own projects. psycopg prepares a statement it has run five times
     # on a connection, and Postgres may then keep one plan for every project, made for a
