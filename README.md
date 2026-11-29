@@ -27,7 +27,7 @@ provider you choose.
 - **Create**: ask in a chat for a letter, a reply, a memo or a report, to whatever outline you
   give, and the agent writes it as a Word document into your My files, which only you see; it
   makes and edits Excel workbooks there too. Every change it makes is kept as a version.
-- **Work together**: one workspace with roles (viewer, member, admin, owner), private projects,
+- **Work together**: one team with roles (viewer, member, admin, owner), private projects,
   notices, and links that show a document or an answer to someone outside.
 - **Bring documents in** by upload, with the upload client that sends a folder from a computer
   or watches one, by mail to a project's own address, from Google Drive, Dropbox or OneDrive
@@ -36,7 +36,7 @@ provider you choose.
   in one command, an Administration page for the jobs, the services and what the models cost, a
   daily spending cap, an audit log, a versioned API with keys, and webhooks.
 
-A new workspace starts with a sample project, a supplier's contract with three of its invoices,
+A new install starts with a sample project, a supplier's contract with three of its invoices,
 the price list, the delivery log, an email and meeting notes, so the first question can be asked
 before anything is uploaded.
 
@@ -103,8 +103,7 @@ two cores serve a small team.
    This starts Postgres with pgvector, applies the migrations, and starts the API, a worker and
    the embeddings server, which downloads its model (334 MB) the first time.
 4. Open `APP_URL`. A new install opens its setup page, which makes the first admin and the
-   workspace: set it up before the address is public. Then invite the team from the workspace's
-   page.
+   names the team: set it up before the address is public. Then invite the team from Settings.
 5. Back it up every night: `docker compose run --rm backup`, run from a timer, writes the
    database and the files into a new folder of the backups volume. Copy the backups off the
    server, and try a restore once.
@@ -131,7 +130,7 @@ cp .env.example .env          # then add a model's key, GOOGLE_API_KEY by defaul
 ./dev.sh                      # the backend on :8000 and the frontend on :5173
 ```
 
-Open <http://localhost:5173>, where the setup page makes your account and the workspace.
+Open <http://localhost:5173>, where the setup page makes your account and names the team.
 [`docs/development.md`](docs/development.md) says the rest: search by meaning on your machine,
 the tests and CI.
 
@@ -148,7 +147,7 @@ answer:
 - `ollama:`, or any OpenAI-compatible server through `openai:` and `OPENAI_BASE_URL`.
 
 Your team pays its provider directly. Emudoc counts the tokens and what they cost, shows them to
-the workspace's admins, and stops for the day at a spending cap if you set one.
+the admins, and stops for the day at a spending cap if you set one.
 
 Search by meaning uses EmbeddingGemma, run beside the app by llama.cpp's server from the compose
 file, so passages and questions are embedded on your own server.

@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, LogOut, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import {
   ACCOUNT_EXPORT_URL,
   DELETION_GRACE_DAYS,
@@ -79,10 +79,7 @@ function ProfileSection({ me }: { me: Me }) {
     <Section title="Profile">
       <ProfileForm me={me} />
       <dl className="mt-4 divide-y divide-line border-t border-line">
-        <Row label="Workspace">
-          <Link to="/organization" className="truncate font-medium text-accent hover:underline">
-            {me.organization.name}
-          </Link>
+        <Row label="Your role">
           <Chip>{ROLE_LABELS[me.role]}</Chip>
         </Row>
         {me.identities.length > 0 && (
@@ -184,9 +181,9 @@ function EmailSection({ me }: { me: Me }) {
       <div className="mt-4">
         {!movesItself ? (
           <p className="max-w-md text-[13px] leading-relaxed text-muted">
-            This workspace sends no email, so a new address cannot be confirmed by a link sent to it. To change yours, ask
-            one of its owners or admins for the link that moves your account, which they make from the members list on
-            the workspace's page.
+            This Emudoc sends no email, so a new address cannot be confirmed by a link sent to it. To change yours, ask
+            one of the owners or admins for the link that moves your account, which they make from the members list in
+            Settings.
           </p>
         ) : changing ? (
           <ChangeEmailForm me={me} mailed={mailed} onClose={() => setChanging(false)} />
@@ -218,8 +215,8 @@ function NoticesSection({ me }: { me: Me }) {
         title="Notices"
         description={
           mailed
-            ? 'News about your work in Emudoc, under the bell in the header and by email. Until you choose, each kind is told as your workspace tells its members. Email about your account and invitations is sent either way.'
-            : 'News about your work in Emudoc, under the bell in the header. Until you choose, each kind is told as your workspace tells its members.'
+            ? 'News about your work in Emudoc, under the bell in the header and by email. Until you choose, each kind is told as Settings tell every member. Email about your account and invitations is sent either way.'
+            : 'News about your work in Emudoc, under the bell in the header. Until you choose, each kind is told as Settings tell every member.'
         }
       >
         {/* Turning a kind on by email also writes again to an address that bounced. */}
@@ -485,7 +482,7 @@ function DataSection({ me }: { me: Me }) {
   return (
     <Section
       title="Your data"
-      description="A copy of everything Emudoc keeps about you: your account, how you sign in, your workspace, where you signed in from, the chats you started and the usage counted to you. The documents belong to your workspace and are not in it."
+      description="A copy of everything Emudoc keeps about you: your account, how you sign in, your role, where you signed in from, the chats you started and the usage counted to you. The documents belong to your team and are not in it."
     >
       <ButtonLink href={ACCOUNT_EXPORT_URL} download icon={<Download className="size-4" />}>
         Download your data
@@ -504,7 +501,7 @@ function DeleteSection({ me }: { me: Me }) {
   return (
     <Section
       title="Delete account"
-      description={`The account goes ${DELETION_GRACE_DAYS} days after you ask; until then, signing in lets you keep it. If you are the workspace's only member, the workspace goes with it, with its projects, documents and chats.`}
+      description={`The account goes ${DELETION_GRACE_DAYS} days after you ask; until then, signing in lets you keep it. If you are the only member, everything goes with it: the projects, documents and chats.`}
     >
       {open ? (
         <DeleteAccountForm me={me} onCancel={() => setOpen(false)} />

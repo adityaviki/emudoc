@@ -532,7 +532,7 @@ def test_an_organisation_holds_ten_webhooks(client):
     for number in range(webhooks.MAX_WEBHOOKS):
         add(client, f"https://hooks.example.com/{number}")
     refused = client.post("/api/organization/webhooks", json={"url": HOOK, "events": READY})
-    assert refused.status_code == 409 and "as many as it may" in refused.json()["detail"]
+    assert refused.status_code == 409 and "as many as Emudoc keeps" in refused.json()["detail"]
 
 
 def test_the_delivery_log_is_read_a_page_at_a_time_and_pruned(client, session, services, receiver):

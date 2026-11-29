@@ -178,7 +178,7 @@ grep -q '^emudoc_documents{' <<<"$(metrics worker)" || {
 # the database and the files lost, and both brought back into an empty database by the image's
 # pg_restore, every original with them.
 "${compose[@]}" run --rm --no-deps -T worker python -m app.maintenance create-admin \
-  admin@example.com --name Admin --workspace Check >/dev/null
+  admin@example.com --name Admin --team Check >/dev/null
 originals() {
   "${compose[@]}" run --rm --no-deps -T worker \
     sh -c 'find /var/lib/emudoc/orgs -type f -name "original.*" | wc -l'

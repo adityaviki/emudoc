@@ -1,4 +1,4 @@
-// The workspace page's share links, for its owners and admins (backend/app/share_links.py): whether its members may share documents by link at all, which off stops every link at
+// The share links in Settings, for the owners and admins (backend/app/share_links.py): whether its members may share documents by link at all, which off stops every link at
 // once, and every link that has not expired, by what it shows, each revoked from its row.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,7 +22,7 @@ export function ShareLinksSection({ me }: { me: Me }) {
   return (
     <Section
       title="Share links"
-      description="Links that show one document, or one answer, to someone outside the workspace, with no account, for a few days."
+      description="Links that show one document, or one answer, to someone with no account, for a few days."
     >
       <div className="max-w-md space-y-2">
         <Checkbox
@@ -58,7 +58,7 @@ export function ShareLinksSection({ me }: { me: Me }) {
           ))}
         </ul>
       ) : (
-        links.data && <p className="mt-1 text-[13px] text-muted">No share link of the workspace is running.</p>
+        links.data && <p className="mt-1 text-[13px] text-muted">No share link is running.</p>
       )}
     </Section>
   )

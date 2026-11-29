@@ -34,7 +34,7 @@ export function linksHeld(me: Me): 'off' | null {
 }
 
 export const LINKS_OFF =
-  "The workspace's owners and admins turned share links off, so every link it made has stopped. One of them turns them on again on the workspace page."
+  'The owners and admins turned share links off, so every link has stopped. One of them turns them on again in Settings.'
 
 /** A link's line in a list: who made it, until when it runs, its password, and how often it was opened. */
 export function describeLink(link: ShareLink): string {

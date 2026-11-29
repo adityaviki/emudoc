@@ -1,4 +1,4 @@
-// The `costs` command's report for the workspace: what its model use cost over a span of days
+// The `costs` command's report for the organisation: what its model use cost over a span of days
 // against DAILY_SPEND_CAP, and the cost by kind of work and model. The usage page shows the same
 // cost day by day and month by month.
 
@@ -19,8 +19,8 @@ export function CostsView() {
   return (
     <>
       <Heading title="Costs" command={`costs --days ${days}`}>
-        What the workspace's model use cost, against DAILY_SPEND_CAP, in UTC days. The{' '}
-        <Link to="/organization/usage" className="text-accent underline underline-offset-2">
+        What the models cost, against DAILY_SPEND_CAP, in UTC days. The{' '}
+        <Link to="/settings/usage" className="text-accent underline underline-offset-2">
           usage page
         </Link>{' '}
         shows it day by day and month by month.

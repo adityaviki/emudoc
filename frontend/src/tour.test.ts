@@ -11,7 +11,6 @@ describe('the tour', () => {
       'upload',
       'search',
       'chat',
-      'organization',
       'notifications',
       'account',
     ])

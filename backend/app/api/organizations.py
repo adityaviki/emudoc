@@ -78,38 +78,35 @@ from app.signups import handed_email_link, handed_reset_link
 
 router = APIRouter(tags=["organizations"])
 
-NAME_NEEDED = "Give the workspace a name."
-NOT_FOUND = "Workspace not found"
+NAME_NEEDED = "Type your team's name."
+NOT_FOUND = "Not found"
 ADMINS_ONLY = (
-    "Only the owners and admins of the workspace can rename it or change its settings. Ask "
-    "one of them to, if something should change."
+    "Only the owners and admins can change the team's name or the settings. Ask one of them "
+    "to, if something should change."
 )
-OWNERS_ONLY = "Only an owner of the workspace can hand it over to another member."
-YOURS_ALREADY = "Choose another member: the workspace is yours already."
+OWNERS_ONLY = "Only an owner can hand ownership over to another member."
+YOURS_ALREADY = "Choose another member: you are an owner already."
 MEMBER_NOT_FOUND = "Member not found"
 MANAGERS_ONLY = (
-    "Only the owners and admins of the workspace can change a member's role or remove a "
-    "member. Ask one of them to."
+    "Only the owners and admins can change a member's role or remove a member. Ask one of them to."
 )
 OWNERS_FOR_OWNERS = (
     "Only an owner can make someone an owner, or change an owner's role or remove one."
 )
 YOUR_OWN_ROLE = (
-    "Nobody changes their own role. Ask another owner of the workspace to change yours, or "
-    "another admin if you are an admin."
+    "Nobody changes their own role. Ask another owner to change yours, or another admin if "
+    "you are an admin."
 )
-REMOVE_YOURSELF = (
-    "Nobody removes themselves. Ask another owner or admin of the workspace to remove you."
-)
+REMOVE_YOURSELF = "Nobody removes themselves. Ask another owner or admin to remove you."
 ADMINS_RESET = (
-    "Only the owners and admins of the workspace can make a link that resets a member's "
-    "password. Ask one of them to, or reset yours from the sign-in page."
+    "Only the owners and admins can make a link that resets a member's password. Ask one of "
+    "them to, or reset yours from the sign-in page."
 )
 OWNERS_RESET_OWNERS = "Only an owner can make a link that resets an owner's password."
 YOUR_OWN_PASSWORD = "Change your own password on your account page instead."
 ADMINS_MOVE = (
-    "Only the owners and admins of the workspace can make a link that moves a member's account "
-    "to a new address. Ask one of them to."
+    "Only the owners and admins can make a link that moves a member's account to a new "
+    "address. Ask one of them to."
 )
 OWNERS_MOVE_OWNERS = "Only an owner can make a link that moves an owner's account."
 YOUR_OWN_ADDRESS = "Change your own address on your account page instead."

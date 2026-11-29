@@ -61,7 +61,7 @@ ARTICLES = (
     ),
     ("working-together", "My files and share links."),
     (
-        "workspace",
+        "settings",
         "Roles, invitations, private projects, settings, usage, the Administration page, API keys "
         "and webhooks.",
     ),
@@ -170,18 +170,17 @@ def _values(settings: Settings) -> dict[str, str]:
         "share_days": _either(SHARE_DAYS),
         "share_links": str(MAX_LINKS),
         "password_chars": str(PASSWORD_MIN_LENGTH),
-        # The workspace.
+        # Settings, members and roles.
         "invitation_days": str(INVITATION_TTL.days),
         "invitation_mail": (
             "an invitation goes to their address, and the page shows its link as well, to send "
             "them yourself"
             if mail
-            else "this workspace sends no email, so the page shows the invitation's link, to "
-            "copy and send them yourself"
+            else "this Emudoc sends no email, so the page shows the invitation's link, to copy "
+            "and send them yourself"
         ),
         "signup": (
-            " Anyone may also make an account on the sign-up page, and joins the workspace as a "
-            "member."
+            " Anyone may also make an account on the sign-up page, and joins the team as a member."
             if settings.signup_open
             else " Accounts are made by invitation alone: the sign-up page says to ask an admin."
         ),
@@ -219,7 +218,7 @@ def _values(settings: Settings) -> dict[str, str]:
             "whether each is told in the app, by email, both or neither (the link at the foot "
             "of a notice's email stops that kind's email too)"
             if mail
-            else "whether each is told in the app or not at all (this workspace sends no email)"
+            else "whether each is told in the app or not at all (this Emudoc sends no email)"
         ),
         "notification_days": str(NOTIFICATION_DAYS),
         # Your data.
@@ -273,9 +272,9 @@ def _sample(on: bool) -> str:
     if not on:
         return ""
     return (
-        f'\nThe workspace starts with a sample project, "{SAMPLE_NAME}": a supplier\'s contract, '
+        f'\nEmudoc starts with a sample project, "{SAMPLE_NAME}": a supplier\'s contract, '
         "invoices, a price list and a delivery log, read already, to try questions on. It is not "
-        "counted in the workspace's usage, and you delete it like any project.\n"
+        "counted in the usage, and you delete it like any project.\n"
     )
 
 
@@ -336,7 +335,7 @@ def _address_change(mail: bool) -> str:
     if mail:
         return "A new email address is confirmed through a link sent to it."
     return (
-        "This workspace sends no email, so a new address cannot be confirmed by a link sent to "
+        "This Emudoc sends no email, so a new address cannot be confirmed by a link sent to "
         "it: an owner or admin changes theirs at once with their password, and anyone else asks "
         "one of them for a link that moves it."
     )
@@ -349,9 +348,9 @@ def _forgotten(mail: bool) -> str:
             f"that works for {_span(RESET_LINK_TTL)}, which signs the account out everywhere."
         )
     return (
-        "A forgotten password: this workspace sends no email, so ask one of its owners or admins "
+        "A forgotten password: this Emudoc sends no email, so ask one of the owners or admins "
         "for a link that sets a new one, which they make beside your name in the members list "
-        f"([The workspace, members and roles](/help/workspace)). It works once, for "
+        f"([Settings, members and roles](/help/settings)). It works once, for "
         f"{_span(HANDED_LINK_TTL)}, and signs the account out everywhere."
     )
 
@@ -379,7 +378,7 @@ def _pausing(settings: Settings, mail: bool) -> str:
 
 
 def _write_to(support: str, mail: bool) -> str:
-    """Where the help menu's words go: SUPPORT_EMAIL or the workspace's owners and admins, by
+    """Where the help menu's words go: SUPPORT_EMAIL or the organisation's owners and admins, by
     the menu's message. Where the install sends no mail the menu offers no way to write, so the
     article names whom to write to from the member's own mail."""
     address = f"[{support}](mailto:{support})" if support else ""
@@ -387,8 +386,8 @@ def _write_to(support: str, mail: bool) -> str:
         readers = (
             f"to {address}, the address your team set for help"
             if support
-            else "to the workspace's owners and admins, each by a mail of their own; an owner or "
-            "admin who is the only one has nobody to write to there"
+            else "to the owners and admins, each by a mail of their own; an owner or admin who is "
+            "the only one has nobody to write to there"
         )
         also = f" You can also write to {address} from your own mail." if support else ""
         return (
@@ -398,12 +397,12 @@ def _write_to(support: str, mail: bool) -> str:
             "failed there, so that its reader can find what you met, and says where it went; the "
             f"answer comes to your email address.{also}"
         )
-    nothing = "This workspace sends no email, so the menu sends no message: write to "
+    nothing = "This Emudoc sends no email, so the menu sends no message: write to "
     if support:
         return f"{nothing}{address}, the address your team set for help, from your own email."
     return (
-        f"{nothing}one of the workspace's owners or admins from your own email, whom "
-        "[the workspace's page](/organization) lists under Members."
+        f"{nothing}one of the owners or admins from your own email, whom "
+        "[Settings](/settings) list under Members."
     )
 
 

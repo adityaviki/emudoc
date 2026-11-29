@@ -1,6 +1,6 @@
 import { ArrowLeft, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import type { HelpArticle } from '../api.ts'
 import { Markdown } from '../components/Markdown.tsx'
 import { FIELD, Loading, Notice } from '../components/ui.tsx'
@@ -15,6 +15,9 @@ import { stillStuck } from './feedback.ts'
  * what this Emudoc does. Their last line sends a member to the menu to write for help, or, where the install mails
  * nothing and the menu offers no way to write, names whom to write to from their own mail (`stillStuck`).
  */
+// Articles that moved, by their old slug: the workspace's became Settings' on 2026-11-29.
+const MOVED: Record<string, string> = { workspace: 'settings' }
+
 export function HelpPage() {
   const { slug } = useParams()
   const help = useHelpArticles()
@@ -26,6 +29,7 @@ export function HelpPage() {
   }, [slug])
   const article = slug ? help.data?.find((found) => found.slug === slug) : undefined
   usePageTitle(slug ? article && `${article.title} · Emudoc help` : 'Help · Emudoc')
+  if (slug && Object.hasOwn(MOVED, slug)) return <Navigate to={`/help/${MOVED[slug]}`} replace />
 
   return (
     <div ref={scroller} className="h-full overflow-y-auto">

@@ -100,13 +100,10 @@ NOT_FOUND = "Not Found"
 # Retry-After header of its 503 or 429.
 RETRY_AFTER = 5
 NO_WORKSPACE = (
-    "You no longer belong to this server's workspace. Ask its admin to invite you again: the "
+    "An admin removed your account from this Emudoc. Ask an admin to invite you again: the "
     "invitation's link brings you back."
 )
-READ_ONLY = (
-    "Your role in this workspace is viewer, which can only read. "
-    "Ask an owner or admin of the workspace to make you a member."
-)
+READ_ONLY = "Your role is viewer, which can only read. Ask an owner or admin to make you a member."
 # The app sends this header with every request. A form on another site cannot add a header,
 # and a script there that adds one makes the browser ask first with a CORS preflight, which
 # this app never answers; so the header proves the request did not come from another site.

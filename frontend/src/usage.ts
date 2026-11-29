@@ -1,4 +1,4 @@
-// What an answer used, put into words (ChatPane shows it), and the days and months of the workspace's usage page
+// What an answer used, put into words (ChatPane shows it), and the days and months of the usage page
 // (backend/app/api/usage.py).
 
 import type { Usage } from './api.ts'

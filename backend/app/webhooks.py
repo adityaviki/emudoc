@@ -138,7 +138,7 @@ GAVE_UP = " That was the last try."
 PAUSED = "The webhook was paused, so the event was not sent."
 UNREADABLE = (
     "Emudoc could not read the webhook's secret to sign the event with, so it was not sent: "
-    "roll its secret on the workspace's page."
+    "roll its secret in Settings."
 )
 
 _SPENT = text("UPDATE jobs SET payload = payload - 'body' WHERE id = :id")

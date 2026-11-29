@@ -6,7 +6,7 @@ import { AccountPage } from './account/AccountPage.tsx'
 import { ConfirmEmailPage } from './account/ConfirmEmailPage.tsx'
 import { DeletionPending } from './account/DeletionPending.tsx'
 import { InvitationPage } from './account/InvitationPage.tsx'
-import { NoWorkspace } from './account/NoWorkspace.tsx'
+import { NoAccess } from './account/NoAccess.tsx'
 import { NotificationBell } from './account/NotificationBell.tsx'
 import { LoginPage } from './account/LoginPage.tsx'
 import { MfaPending } from './account/MfaPending.tsx'
@@ -108,9 +108,11 @@ function App() {
           <Route path="duplicates" element={<DuplicatesPage />} />
           <Route path="search" element={<SearchPage />} />
           <Route path="account" element={<AccountPage />} />
-          <Route path="organization" element={<OrganizationPage />} />
-          <Route path="organization/usage" element={<UsagePage />} />
-          <Route path="organization/audit" element={<AuditPage />} />
+          <Route path="settings" element={<OrganizationPage />} />
+          <Route path="settings/usage" element={<UsagePage />} />
+          <Route path="settings/audit" element={<AuditPage />} />
+          {/* Where Settings and its pages were until 2026-11-29, which older mail and bookmarks name. */}
+          <Route path="organization/*" element={<MovedToSettings />} />
           <Route path="admin/*" element={<AdminPage />} />
           <Route path="help" element={<HelpPage />} />
           <Route path="help/:slug" element={<HelpPage />} />
@@ -123,16 +125,16 @@ function App() {
 }
 
 /**
- * The header and the page below it, for a signed-in member only; one an admin removed from the
- * workspace sees only that it has none, an account set to be deleted only the way to keep it, and
- * one whose workspace requires two-factor sign-in that it lacks only the way to set it up, since
- * the server refuses each everything else.
+ * The header and the page below it, for a signed-in member only; one an admin removed sees only
+ * that it has no access, an account set to be deleted only the way to keep it, and one that lacks
+ * the two-factor sign-in Settings require only the way to set it up, since the server refuses each
+ * everything else.
  */
 function Shell() {
   const me = useContext(MeContext)
   const location = useLocation()
   if (!me) return <Navigate to={loginPath(location.pathname + location.search)} replace />
-  if (me.organization === null) return <NoWorkspace me={me} />
+  if (me.organization === null) return <NoAccess me={me} />
   if (me.deletion_due_at) return <DeletionPending me={me} />
   if (me.mfa_due) return <MfaPending me={me} />
 
@@ -146,9 +148,9 @@ function Shell() {
               {/* A narrow screen keeps the mark, and room for the project's switcher; the link keeps its name. */}
               <span className="sr-only sm:not-sr-only">Emudoc</span>
             </Link>
-            {/* The workspace's name shows from a small screen up, and its crumb with it. */}
+            {/* The team's name shows from a small screen up, and its crumb with it. */}
             <Crumb className="hidden sm:inline" />
-            <WorkspaceName />
+            <TeamName />
             <ProjectSwitcher />
           </div>
           {/* Every project's search, on every page, between them; a project's own is its library's. */}
@@ -201,19 +203,20 @@ function Crumb({ className = '' }: { className?: string }) {
   )
 }
 
-/** The workspace's name, which opens its page. */
-function WorkspaceName() {
+/** The team's name, as Settings name it: the title of the install, which opens nothing. */
+function TeamName() {
   const me = useMe()
   return (
-    <Link
-      to="/organization"
-      title="Your workspace"
-      data-tour="organization"
-      className="hidden h-7 min-w-0 items-center rounded-md px-2 text-[13px] text-muted transition hover:bg-sunken hover:text-ink sm:flex"
-    >
+    <span className="hidden h-7 min-w-0 items-center px-2 text-[13px] text-muted sm:flex">
       <span className="truncate">{me.organization.name}</span>
-    </Link>
+    </span>
   )
+}
+
+/** A path under /organization, where Settings were, sent to the same place under /settings. */
+function MovedToSettings() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={pathname.replace(/^\/organization/, '/settings') + search + hash} replace />
 }
 
 /** Inside a project: its name, and a menu to move to another project. */

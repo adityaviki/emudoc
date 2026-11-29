@@ -1,4 +1,4 @@
-// The workspace's usage page: what it holds now, and the pages it indexed, the questions it asked
+// The usage page: what it holds now, and the pages it indexed, the questions it asked
 // and what its work cost day by day and month by month, in UTC as the server counts them
 // (backend/app/api/usage.py). Every member reads it; the costs are the owners' and admins' alone,
 // the server leaving them out for anyone else. It names no member.
@@ -8,7 +8,6 @@ import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router'
 import { organizations } from '../api.ts'
 import type { Metered, UsagePage as Usage } from '../api.ts'
-import { useMe } from '../auth.ts'
 import { Loading, Notice, Section } from '../components/ui.tsx'
 import { formatSize } from '../format.ts'
 import { useStatus } from '../hooks.ts'
@@ -24,19 +23,18 @@ const HELD = [
 const count = (value: number, one: string, many = `${one}s`) => `${value.toLocaleString()} ${value === 1 ? one : many}`
 
 export function UsagePage() {
-  const me = useMe()
   const usage = useQuery({ queryKey: ['organization', 'usage'], queryFn: organizations.usage })
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
-        <Link to="/organization" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
+        <Link to="/settings" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
           <ArrowLeft className="size-3.5" />
-          {me.organization.name}
+          Settings
         </Link>
         <div className="mt-3 mb-6">
           <h1 className="text-2xl font-semibold tracking-tight">Usage</h1>
           <p className="mt-1 text-[13px] text-muted">
-            What {me.organization.name} holds and has used, counted across its projects and members. Days and months are in UTC.
+            What Emudoc holds and has used, counted across the projects and members. Days and months are in UTC.
           </p>
         </div>
         {usage.isPending && <Loading />}
@@ -63,7 +61,7 @@ function UsageSections({ page }: { page: Usage }) {
     <div className="space-y-5">
       <Section
         title="Held now"
-        description="What the workspace keeps: deleting a document frees its storage, and an open invitation counts as a member until it is accepted, revoked or runs out."
+        description="What Emudoc keeps: deleting a document frees its storage, and an open invitation counts as a member until it is accepted, revoked or runs out."
       >
         <dl className="divide-y divide-line border-t border-line">
           {HELD.map(({ name, label }) => (

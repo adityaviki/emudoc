@@ -14,7 +14,7 @@ cp .env.example .env          # then add a model's key, GOOGLE_API_KEY by defaul
 ```
 
 Open <http://localhost:5173>. A new database opens the setup page, which makes your account and
-the workspace. `dev.sh` starts the database, installs what the frontend's lock file asks for,
+names the team. `dev.sh` starts the database, installs what the frontend's lock file asks for,
 applies the migrations, and runs the backend (restarting when its Python changes) and Vite's dev
 server (updating the open page as you edit), which passes `/api` on to the backend. Ctrl+C stops
 both. Port 8000 serves the last `pnpm build`, not your edits. `dev.sh`, the browser test and the

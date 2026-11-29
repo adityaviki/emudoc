@@ -118,9 +118,11 @@ their cost (`usage.py`, `costs.py`), and stops at the day's spending cap (`spend
 
 ## Who may do what
 
-An install holds one workspace (an organisation in the code: `org_id` is on every table and in
-every query's scope). Its members have a role, viewer, member, admin or owner
-(`backend/app/access.py`), and a project may be private to the members chosen for it. A request
+An install holds one team (an organisation in the code: `org_id` is on every table and in every
+query's scope), whose name, members and settings its owners and admins change in Settings
+(`/settings`); the screens name no workspace, a project's view being the workspace in the code.
+Its members have a role, viewer, member, admin or owner (`backend/app/access.py`), and a project
+may be private to the members chosen for it. A request
 acts as the user its session cookie names (`backend/app/auth.py`, `api/deps.py`'s
 `get_account`), or as the member whose API key it carries (`Authorization: Bearer emk_…`,
 `apikeys.py`), which the versioned API under `/api/v1` takes (`backend/app/api/v1/`, held to its
@@ -176,7 +178,7 @@ backend/app/
                     metrics, logs, a request's trace through its jobs, error tracking, alerts
   maintenance.py    the admin's commands: python -m app.maintenance --help
   help/             the help pages members read in the app
-  sample/           the sample project a new workspace starts with
+  sample/           the sample project a new install starts with
   client/           the upload client members download and run
 backend/tests/      the suite (pytest), a database per worker; tests/corpus the parsers' snapshots
 backend/loadtest/   the load test

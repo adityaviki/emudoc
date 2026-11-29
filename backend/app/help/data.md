@@ -15,8 +15,8 @@ from them, without the chats, and the project's exports on the projects page lis
 ## A copy of your account
 
 "Download your data" on the [account page](/account) gives you a file of what Emudoc keeps about
-you: your account, how you sign in, your workspace, where you signed in from, the chats you
-started and the usage counted to you. The documents belong to the workspace and are not in it.
+you: your account, how you sign in, your role, where you signed in from, the chats you started
+and the usage counted to you. The documents belong to the team and are not in it.
 
 ## The trash
 
@@ -28,8 +28,8 @@ trash, under "Deleted chats".
 
 "Delete account…" on the account page deletes it $deletion_days days after you ask, and signs out
 every other browser at once; until then the app shows only the way to keep it, and signing in
-keeps it. Your chats go with it; the documents you uploaded belong to the team and stay. The
-workspace's last owner, while it has other members, hands ownership over first ("Hand over…" in
-the members list); where you are its only member, the workspace goes too.
+keeps it. Your chats go with it; the documents you uploaded belong to the team and stay. The last
+owner, while there are other members, hands ownership over first ("Hand over…" in the members
+list); where you are the only member, everything else goes too.
 
 Your team, which runs Emudoc, says what else it keeps and who receives it.

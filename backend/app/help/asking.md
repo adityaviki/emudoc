@@ -12,7 +12,7 @@ was. Escape in the box empties it and the folders come back. While the library s
 favourites or your recent documents, the names searched are theirs alone.
 
 Words are matched in each document's language, so that "invoices" also finds "invoice": the one
-the document was read to be written in, or the one the workspace chose on its page
+the document was read to be written in, or the one chosen in Settings
 ([A document's details](/help/documents)). The passages that hold every word you typed come
 first, then those that hold all but one of them, then those that hold any.
 
@@ -32,7 +32,7 @@ page lists the best passages first wherever they are, each with its project's na
 again as you change the words in the top box; click a passage to open its document there.
 **Filter** narrows the search to some of the projects, to documents of some types or to those
 dated within a span. A private project is searched only by those who see it: its chosen members,
-and the workspace's owners and admins.
+and the owners and admins.
 
 ## Asking
 
@@ -55,7 +55,7 @@ upload the text as a document and ask about it. New chat starts afresh.
 The chat's title, at the top of the chat, opens the list of your chats. Pin chat, beside a chat
 there, keeps it at the top under "Pinned", one you started or one shared with the project; your
 pins are yours alone, and Unpin chat puts it back among the others. Under an answer, a line says
-which AI model wrote it and how many calls and tokens it took, and to the workspace's owners and
+which AI model wrote it and how many calls and tokens it took, and to the owners and
 admins what it cost.
 
 ## Facts across documents
@@ -95,8 +95,8 @@ again what it is about.
 
 A chat is yours alone until you share it with the project: Share in the chat's header lets
 everyone who sees the project read it, under "Shared with the project", and only you ask in it.
-Make private takes it back. A chat is kept until it is deleted, unless the workspace's owners
-and admins chose on its page to keep chats a number of days after their last question; a deleted
+Make private takes it back. A chat is kept until it is deleted, unless the owners
+and admins chose in Settings to keep chats a number of days after their last question; a deleted
 chat goes into your own trash, under "Deleted chats".
 
 Whoever reads a chat can keep it outside Emudoc: Download the answer, under an answer, saves it

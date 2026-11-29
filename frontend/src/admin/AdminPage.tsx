@@ -1,4 +1,4 @@
-// The Administration page: the workspace's owners and admins read here what the maintenance
+// The Administration page: the owners and admins read here what the maintenance
 // commands print in a shell (backend/app/api/admin.py), the jobs, the services and what the
 // models cost, and from it queue failed documents again and switch a model provider off or on.
 // Until 2026-11-13 it was the operator's area, a build of its own at /operator (S.3).
@@ -26,18 +26,18 @@ export function AdminPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl px-6 py-10">
-        <Link to="/organization" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
+        <Link to="/settings" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
           <ArrowLeft className="size-3.5" />
-          {me.organization.name}
+          Settings
         </Link>
         <div className="mt-3 mb-5">
           <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
           <p className="mt-1 text-[13px] text-muted">
-            How the server that runs {me.organization.name} stands: its background work, its models and services, and what the models cost.
+            How the server that runs Emudoc stands: its background work, its models and services, and what the models cost.
           </p>
         </div>
         {!admin ? (
-          <Notice tone="info">Only the owners and admins of the workspace open its administration.</Notice>
+          <Notice tone="info">Only the owners and admins open the Administration page.</Notice>
         ) : (
           <>
             <nav aria-label="Administration" className="mb-6 flex flex-wrap gap-1 border-b border-line pb-2 text-[13px]">

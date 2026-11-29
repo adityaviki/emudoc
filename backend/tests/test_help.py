@@ -54,7 +54,7 @@ def test_a_member_writes_to_support_with_where_they_were(client, session, mailer
         "Ada Lovelace (ada@example.com) wrote from the app:",
         WORDS,
         f"Account: user {ada['id']}, address confirmed",
-        f"Workspace: {organization['name']} ({organization['slug']}), id "
+        f"Team: {organization['name']} ({organization['slug']}), id "
         f"{organization['id']}, where they are owner",
         "Page: http://testserver/projects/12/documents/34?chat=7",
         f"Last failed request: {FAILED}, answered 409",
@@ -265,9 +265,11 @@ def test_the_source_is_the_running_release_s_unless_the_team_names_its_own(clien
 # The app's pages, as the router names them (frontend/src/App.tsx).
 ROUTES = re.compile(r'<Route (?:index |path="([^"]*)")')
 # What the help no longer names: the plans and their limits went with S.2, the organisations with
-# S.1 (the app says workspace), support's view of an account and the legal pages with S.3.
+# S.1, support's view of an account and the legal pages with S.3, and the workspace, which S.1's
+# screens named, on 2026-11-29 (Settings since).
 GONE = re.compile(
-    r"\b(plans?|seats?|trials?|billing|subscriptions?|organi[sz]ations?|privacy|terms of)\b",
+    r"\b(plans?|seats?|trials?|billing|subscriptions?|organi[sz]ations?|workspaces?|privacy|"
+    r"terms of)\b",
     re.IGNORECASE,
 )
 
@@ -307,15 +309,15 @@ def test_the_help_pages_are_a_members_filled_in_from_what_the_deployment_does(
     ) in documents
     assert "A larger upload is sent 100 files or 500 MB at a time" in documents
     assert "in the trash for 30 days" in documents
-    assert "The invitation lasts 7 days" in said(by["workspace"]["text"])
-    assert "Audit log kept**: 365 days" in said(by["workspace"]["text"])
+    assert "The invitation lasts 7 days" in said(by["settings"]["text"])
+    assert "Audit log kept**: 365 days" in said(by["settings"]["text"])
     assert "deletes it 14 days after you ask" in said(by["data"]["text"])
     assert "Which invoices are over 5,000 EUR?" in said(by["asking"]["text"])
     assert "(1, 7 or 30 days)" in said(by["working-together"]["text"])
     assert f"It writes to [{SUPPORT}](mailto:{SUPPORT})" in said(by["support"]["text"])
     for found in help:
         assert "$" not in found["text"], found["slug"]
-        # Words a member reads: a link's address keeps the page's path, /organization.
+        # Words a member reads: a link's address keeps the page's path.
         words = re.sub(r"\]\([^)]*\)", "]", found["text"])
         assert not GONE.search(words), (found["slug"], GONE.search(words))
     # A program reads the API, not the members' help.
@@ -346,7 +348,7 @@ def test_what_a_deployment_does_not_do_the_help_does_not_say(monkeypatch):
     assert "Continue with" not in article("account")
     assert "a day, as whoever runs Emudoc set it" not in article("asking")
     assert "data breach" not in article("account")
-    assert "The workspace starts with a sample project" not in article("getting-started")
+    assert "Emudoc starts with a sample project" not in article("getting-started")
     monkeypatch.setattr(settings, "scanner_url", "clamd://127.0.0.1:3310")
     monkeypatch.setattr(settings, "converter_url", "http://127.0.0.1:2004")
     monkeypatch.setattr(settings, "inbound_domain", "in.emudoc.example.com")
@@ -383,15 +385,15 @@ def test_where_the_install_mails_nothing_the_help_promises_no_email(monkeypatch)
     # The relay the suite names: a link by email, notices by email, the help menu's message.
     assert "through a link sent by email that works for 1 hour" in article("account")
     assert "in the app, by email, both or neither" in article("account")
-    assert "an invitation goes to their address" in article("workspace")
+    assert "an invitation goes to their address" in article("settings")
     assert "and you are told by email" in article("account")
     monkeypatch.setattr(settings, "smtp_url", "")
     account = article("account")
-    assert "by email" not in account.replace("this workspace sends no email", "")
-    assert "ask one of its owners or admins for a link that sets a new one" in account
+    assert "by email" not in account.replace("this Emudoc sends no email", "")
+    assert "ask one of the owners or admins for a link that sets a new one" in account
     assert "It works once, for 24 hours" in account
-    assert "this workspace sends no email, so the page shows the invitation's link" in (
-        article("workspace")
+    assert "this Emudoc sends no email, so the page shows the invitation's link" in (
+        article("settings")
     )
     assert "by email" not in article("working-together")
     # The menu offers no way to write, so the article names whom to write to from one's own mail.
@@ -404,8 +406,8 @@ def test_where_the_install_mails_nothing_the_help_promises_no_email(monkeypatch)
     monkeypatch.setattr(settings, "support_email", "")
     support = article("support")
     assert (
-        "the menu sends no message: write to one of the workspace's owners or admins from your "
-        "own email, whom [the workspace's page](/organization) lists under Members." in support
+        "the menu sends no message: write to one of the owners or admins from your own email, "
+        "whom [Settings](/settings) list under Members." in support
     )
 
 
@@ -417,7 +419,7 @@ def test_the_help_names_every_file_type_an_upload_takes(monkeypatch):
 
 def test_every_link_of_the_help_leads_to_an_article_or_a_page(client, monkeypatch):
     known = pages()
-    assert {"/account", "/organization", "/organization/usage", "/admin", "/help"} <= known
+    assert {"/account", "/settings", "/settings/usage", "/admin", "/help"} <= known
     settings = get_settings()
     # Every conditional sentence written, the status page's among them.
     monkeypatch.setattr(settings, "status_page_url", "https://status.emudoc.example.com")

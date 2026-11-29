@@ -1,8 +1,9 @@
-// The workspace: its name, its settings and security settings (its audit log is AuditPage.tsx), the API
-// keys its owners and admins make for its programs and the webhooks its programs hear of its work at, its share links
-// (ShareLinksSection.tsx), the way to what it holds and used (UsagePage.tsx) and to its administration
-// (src/admin/AdminPage.tsx), its members, their roles, when each was last seen and removing them, handing it over to
-// another of them, and the invitations its owners and admins send.
+// Settings, at /settings: the team's name, the settings and security settings (the audit log is AuditPage.tsx), the
+// API keys the owners and admins make for their programs and the webhooks those programs hear of the work at, the share
+// links (ShareLinksSection.tsx), the way to what Emudoc holds and used (UsagePage.tsx) and to the Administration page
+// (src/admin/AdminPage.tsx), the members, their roles, when each was last seen and removing them, making another an
+// owner, and the invitations the owners and admins send. The code calls what it changes the organisation
+// (backend/app/api/organizations.py); the screens name no workspace since 2026-11-29.
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AtSign, Check, Copy, History, KeyRound, UserMinus, UserPlus } from 'lucide-react'
@@ -67,8 +68,8 @@ export function OrganizationPage() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl px-6 py-10">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-tight">{me.organization.name}</h1>
-          <p className="mt-1 text-[13px] text-muted">The workspace: its name and settings, how its members sign in, its API keys and webhooks, and its members.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+          <p className="mt-1 text-[13px] text-muted">The team’s name, the settings and how everyone signs in, the API keys and webhooks, and the members.</p>
         </div>
         <div className="space-y-5">
           <NameSection me={me} />
@@ -105,10 +106,17 @@ function NameSection({ me }: { me: Me }) {
   }
 
   return (
-    <Section title="Workspace">
+    <Section title="General">
       {mayRename ? (
         <form onSubmit={submit} className="max-w-sm space-y-3">
-          <InputField label="Name" maxLength={200} required value={name} onChange={(event) => setName(event.target.value)} />
+          <InputField
+            label="Your team’s name"
+            hint="Shown in the header and in the mail Emudoc sends."
+            maxLength={200}
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
           {rename.isError && <Notice tone="bad">{rename.error.message}</Notice>}
           <div className="flex items-center gap-3">
             <Button type="submit" variant="primary" disabled={!changed || !name.trim() || rename.isPending}>
@@ -118,9 +126,10 @@ function NameSection({ me }: { me: Me }) {
           </div>
         </form>
       ) : (
-        <p className="text-[13px] text-muted">Only its owners and admins can rename it.</p>
+        <p className="text-[13px] text-muted">Only the owners and admins can change it.</p>
       )}
       <dl className="mt-4 divide-y divide-line border-t border-line">
+        {!mayRename && <Row label="Your team’s name">{me.organization.name}</Row>}
         <Row label="Your role">
           <Chip>{ROLE_LABELS[me.role]}</Chip>
         </Row>
@@ -128,14 +137,14 @@ function NameSection({ me }: { me: Me }) {
           <code className="font-mono text-xs">{me.organization.slug}</code>
         </Row>
         <Row label="Usage">
-          <Link to="/organization/usage" className="font-medium text-accent hover:underline">
-            See what it holds and has used
+          <Link to="/settings/usage" className="font-medium text-accent hover:underline">
+            See what Emudoc holds and has used
           </Link>
         </Row>
         {isWithin('admin', me.role) && (
           <Row label="Administration">
             <Link to="/admin" className="font-medium text-accent hover:underline">
-              See its jobs, services and costs
+              See the jobs, services and costs
             </Link>
           </Row>
         )}
@@ -144,8 +153,8 @@ function NameSection({ me }: { me: Me }) {
   )
 }
 
-// The language its documents are searched in, how long it keeps a chat and an audit log entry,
-// and how its members are told each kind of notice until they choose
+// The language the documents are searched in, how long a chat and an audit log entry are kept,
+// and how the members are told each kind of notice until they choose
 // (backend/app/api/organizations.py). Owners and admins change them as they choose; the others
 // read the first three.
 function SettingsSection({ me }: { me: Me }) {
@@ -155,7 +164,7 @@ function SettingsSection({ me }: { me: Me }) {
 
   if (!mayChange) {
     return (
-      <Section title="Settings" description="Chosen by its owners and admins for everyone in the workspace.">
+      <Section title="Searching and keeping" description="Chosen by the owners and admins for everyone.">
         <dl className="divide-y divide-line border-t border-line">
           <Row label="Language">{organization.language === null ? 'As Emudoc searches by default' : languageName(organization.language)}</Row>
           <Row label="Chats kept">{keptWords(organization.chat_days)}</Row>
@@ -166,7 +175,7 @@ function SettingsSection({ me }: { me: Me }) {
   }
 
   return (
-    <Section title="Settings" description="Chosen for everyone in the workspace.">
+    <Section title="Searching, keeping and notices" description="Chosen for everyone.">
       <div className="max-w-md space-y-4">
         {languages.data && <LanguageChoice me={me} languages={languages.data} />}
         <KeptDays me={me} what="chats" />
@@ -194,8 +203,8 @@ function LanguageChoice({ me, languages }: { me: Me; languages: Languages }) {
   return (
     <div className="space-y-2">
       <SelectField
-        label="Language of its documents"
-        hint="Search matches the words of its documents by their stems in this language, and answers are in it when a question does not show another. Documents indexed before move to it within minutes."
+        label="Language of the documents"
+        hint="Search matches the words of the documents by their stems in this language, and answers are in it when a question does not show another. Documents indexed before move to it within minutes."
         value={language}
         disabled={save.isPending}
         onChange={(event) => save.mutate(event.target.value)}
@@ -259,7 +268,7 @@ function SecuritySection({ me }: { me: Me }) {
   const signIn = signInWords(organization.session_days ?? organization.max_session_days)
   if (!isWithin('admin', me.role)) {
     return (
-      <Section title="Security" description="Chosen by its owners and admins for everyone in the workspace.">
+      <Section title="Security" description="Chosen by the owners and admins for everyone.">
         <dl className="divide-y divide-line border-t border-line">
           <Row label="Two-factor sign-in">{organization.mfa_required ? 'Required' : 'Up to each member'}</Row>
           <Row label="Sign in again">{signIn}</Row>
@@ -269,14 +278,14 @@ function SecuritySection({ me }: { me: Me }) {
   }
 
   return (
-    <Section title="Security" description="How everyone in the workspace signs in, and what was done in it.">
+    <Section title="Security" description="How everyone signs in, and what was done in Emudoc.">
       <div className="max-w-md space-y-4">
         <RequireTwoFactor me={me} />
         <SessionDays me={me} />
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-[13px]">
         <span className="text-muted">Who signed in, changed, shared or deleted what, and when.</span>
-        <LinkButton to="/organization/audit">
+        <LinkButton to="/settings/audit">
           <History className="size-4" />
           Audit log
         </LinkButton>
@@ -329,7 +338,7 @@ function RequireTwoFactor({ me }: { me: Me }) {
           <Link to="/account" className="font-medium text-accent hover:underline">
             Turn it on for your own account
           </Link>{' '}
-          first: once it is required, nobody works in the workspace without it.
+          first: once it is required, nobody works in Emudoc without it.
         </p>
       )}
       {asking && held && (
@@ -381,7 +390,7 @@ function SessionDays({ me }: { me: Me }) {
           Save
         </Button>
       </div>
-      <p className="text-xs text-muted">A member who signed in longer ago is asked to sign in again at their next step in the workspace.</p>
+      <p className="text-xs text-muted">A member who signed in longer ago is asked to sign in again at their next step.</p>
       {save.isError && <Notice tone="bad">{save.error.message}</Notice>}
     </div>
   )
@@ -415,7 +424,7 @@ function ApiKeysSection({ me }: { me: Me }) {
     <Section
       id="api-keys"
       title="API keys"
-      description="A program calls Emudoc with a key as the member who made it: it reads what you may in the workspace's projects, and with the write scope changes it, but nothing of the accounts or the workspace itself."
+      description="A program calls Emudoc with a key as the member who made it: it reads what you may in the projects, and with the write scope changes it, but nothing of the accounts or of Settings."
     >
       {shown && <NewKey made={shown} onDone={() => setShown(null)} />}
       <form onSubmit={submit} className="space-y-3">
@@ -479,7 +488,7 @@ function ApiKeysSection({ me }: { me: Me }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-[13px] text-muted">The workspace has no API keys yet.</p>
+          <p className="mt-3 text-[13px] text-muted">There are no API keys yet.</p>
         ))}
     </Section>
   )
@@ -501,8 +510,8 @@ function NewKey({ made, onDone }: { made: ApiKeyMade; onDone: () => void }) {
   return (
     <div className="mb-4 space-y-3 text-[13px]">
       <Notice tone="warn">
-        Copy the key “{made.name}” now: it is not shown again. Whoever holds it acts as you in the workspace's
-        projects, so keep it where you keep passwords.
+        Copy the key “{made.name}” now: it is not shown again. Whoever holds it acts as you in the projects, so
+        keep it where you keep passwords.
       </Notice>
       <code className="block rounded-md border border-line bg-sunken px-3 py-2 font-mono text-xs break-all select-all">{made.key}</code>
       <p className="text-muted">
@@ -608,7 +617,7 @@ function WebhooksSection() {
     <Section
       id="webhooks"
       title="Webhooks"
-      description="Emudoc posts what happens in the workspace's projects to your programs' addresses as it happens, each event signed with the webhook's secret: a document indexed, or not."
+      description="Emudoc posts what happens in the projects to your programs' addresses as it happens, each event signed with the webhook's secret: a document indexed, or not."
     >
       {shown && <NewSecret made={shown} onDone={() => setShown(null)} />}
       <WebhookForm
@@ -637,7 +646,7 @@ function WebhooksSection() {
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-[13px] text-muted">The workspace has no webhooks yet.</p>
+          <p className="mt-3 text-[13px] text-muted">There are no webhooks yet.</p>
         ))}
     </Section>
   )
@@ -909,12 +918,12 @@ function DeliveryLog({ hook }: { hook: Webhook }) {
 
 function MembersSection({ me }: { me: Me }) {
   const members = useQuery({ queryKey: MEMBERS_KEY, queryFn: organizations.members })
-  const handOver = me.role === 'owner' ? ' Handing it over makes another member its owner, and you an admin.' : ''
+  const handOver = me.role === 'owner' ? ' Handing over makes another member an owner, and you an admin.' : ''
 
   return (
     <Section
       title="Members"
-      description={`Everyone who works in the workspace. Viewers read its projects and ask questions, members also change them, admins also manage the members, and owners the owners too.${handOver}`}
+      description={`Everyone who works in Emudoc. Viewers read the projects and ask questions, members also change them, admins also manage the members, and owners the owners too.${handOver}`}
     >
       {members.isPending && <Loading />}
       {members.isError && <Notice tone="bad">{members.error.message}</Notice>}
@@ -1016,7 +1025,7 @@ function MemberRow({ me, member }: { me: Me; member: Member }) {
       {open === 'remove' && (
         <div className="mt-3 max-w-md space-y-3">
           <Notice tone="warn">
-            Remove {name} from {me.organization.name}? Their private chats in its projects go, the chats they shared stay.
+            Remove {name}? Their private chats in the projects go, the chats they shared stay.
             Only an invitation lets them back in.
           </Notice>
           {remove.isError && <Notice tone="bad">{remove.error.message}</Notice>}
@@ -1169,8 +1178,7 @@ function HandOverForm({ me, successor, onClose }: { me: Me; successor: Member; o
   return (
     <form onSubmit={submit} className="mt-3 max-w-sm space-y-3">
       <Notice tone="warn">
-        {successor.name || successor.email} becomes an owner of {me.organization.name}, and you an admin: only an owner
-        can make you one again.
+        {successor.name || successor.email} becomes an owner, and you an admin: only an owner can make you one again.
       </Notice>
       {me.has_password ? (
         <PasswordField
@@ -1227,7 +1235,7 @@ function InvitationsSection({ me }: { me: Me }) {
     <Section
       id="invitations"
       title="Invitations"
-      description={`Invite someone by their email address: ${mailed ? 'the link they are sent' : 'the link shown here once you invite them, which you pass on yourself since this workspace sends no email,'} lets them join with the role you choose, and makes their account if they have none. An invitation runs out after a week unless it is accepted or revoked first.`}
+      description={`Invite someone by their email address: ${mailed ? 'the link they are sent' : 'the link shown here once you invite them, which you pass on yourself since this Emudoc sends no email,'} lets them join with the role you choose, and makes their account if they have none. An invitation runs out after a week unless it is accepted or revoked first.`}
     >
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <InputField

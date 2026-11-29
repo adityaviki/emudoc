@@ -16,6 +16,12 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Emudoc no longer talks of a workspace. What its page held is now **Settings**, in the menu
+  behind your initials: your team's name, the members and invitations, the settings, the audit
+  log, API keys, webhooks and share links, with the usage page under it. The header still shows
+  your team's name, as a plain title. Old links to the workspace's page and its help page lead to
+  Settings.
+
 - In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
   Pin, Rename and Delete, which were three separate buttons before.
 - **Search all projects** is in the bar at the top of every page, inside a project too, where
@@ -30,6 +36,13 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
   with its button that opens the file.
 - The library's search box now reads "Search files by name or content", which says what it
   finds: the files whose names hold your words and the passages that do.
+
+### Admins
+
+- The page that was the workspace's is at `/settings` (`/organization` and the pages under it
+  redirect there), and its help article at `/help/settings`. `maintenance create-admin` takes the
+  team's name as `--team`; `--workspace` still works. The internal routes under
+  `/api/organization` and `/api/v1` are unchanged.
 
 ## 0.2.0 (2026-11-27)
 
