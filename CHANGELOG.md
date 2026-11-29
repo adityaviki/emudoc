@@ -16,6 +16,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
+  Pin, Rename and Delete, which were three separate buttons before.
 - **Search all projects** is in the bar at the top of every page, inside a project too, where
   the library's own box still searches that project alone; on a phone inside a project it is a
   magnifying glass beside the project's name. Its box on the projects page is gone, and on the

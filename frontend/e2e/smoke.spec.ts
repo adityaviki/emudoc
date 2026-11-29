@@ -1342,19 +1342,26 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   })
 
   await test.step('pin a chat to the top of the list, and start a chat, reach the box and stop an answer by the keyboard', async () => {
-    // Pinned, a chat leads the list under "Pinned", the focus following its row there, and stays so after a reload.
+    // Pinned from its row's "…", a menu inside the list that leaves it open, a chat leads the list under "Pinned", the
+    // focus following its row's "…" there, and stays so after a reload.
     const chats = page.getByRole('button', { name: /^Compare invoice\.md and second-invoice\.md/ })
     await chats.click()
     const credit = page.getByRole('listitem').filter({ hasText: 'What does the credit note in the archive say?' })
-    await credit.getByRole('button', { name: 'Pin chat' }).click()
-    await expect(credit.getByRole('button', { name: 'Unpin chat' })).toBeFocused()
+    const creditMenu = credit.getByRole('button', { name: 'More actions for What does the credit note in the archive say?' })
+    await creditMenu.click()
+    await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toBeFocused()
+    await expect(page.getByRole('menuitem', { name: 'Rename', exact: true })).toBeVisible()
+    await expectAccessible(page, "a chat's menu in the chat list")
+    await page.getByRole('menuitem', { name: 'Pin', exact: true }).click()
+    await expect(creditMenu).toBeFocused()
     await expect(page.getByText('Pinned', { exact: true })).toBeVisible()
     await expectAccessible(page, 'the chat list with a pinned chat')
     await page.reload()
     await chats.click()
     await expect(page.getByText('Pinned', { exact: true })).toBeVisible()
-    await credit.getByRole('button', { name: 'Unpin chat' }).click()
-    await expect(credit.getByRole('button', { name: 'Pin chat' })).toBeFocused()
+    await creditMenu.click()
+    await page.getByRole('menuitem', { name: 'Unpin', exact: true }).click()
+    await expect(creditMenu).toBeFocused()
     await expect(page.getByText('Pinned', { exact: true })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(chats).toBeFocused()

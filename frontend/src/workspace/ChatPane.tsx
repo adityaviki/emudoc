@@ -18,6 +18,7 @@ import {
   ListTree,
   Lock,
   MessagesSquare,
+  MoreHorizontal,
   Pencil,
   Pin,
   PinOff,
@@ -134,8 +135,8 @@ function ChatHeader({ pinned, own, shared, activeId }: ChatHeaderProps) {
   // Where the list opens: set from the button's position when it is clicked.
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   const button = useRef<HTMLButtonElement>(null)
-  // The chat whose pin was pressed last: its row moves between the list's parts, and the focus
-  // follows it there.
+  // The chat pinned or unpinned last: its row moves between the list's parts, and the focus
+  // follows it there, to its "…".
   const [moved, setMoved] = useState<number | null>(null)
   const active = [...pinned, ...own, ...shared].find((chat) => chat.id === activeId)
   const mine = active?.user_id === me.id ? active : undefined
@@ -149,7 +150,7 @@ function ChatHeader({ pinned, own, shared, activeId }: ChatHeaderProps) {
   // at all, the list says how to start one.
   const ownShown = own.length > 0 || !pinned.some((chat) => chat.user_id === me.id)
   const row = (chat: Chat) => {
-    const props = { chat, active: chat.id === activeId, onOpen: close, focusPin: chat.id === moved, onPin: setMoved }
+    const props = { chat, active: chat.id === activeId, onOpen: close, focusMenu: chat.id === moved, onPin: setMoved }
     return chat.user_id === me.id ? <ChatRow key={chat.id} {...props} /> : <SharedChatRow key={chat.id} {...props} />
   }
 
@@ -285,23 +286,57 @@ interface ChatRowProps {
   chat: Chat
   active: boolean
   onOpen: () => void
-  // Whether the row's pin takes the focus as it mounts: it was pressed, and the row moved.
-  focusPin: boolean
+  // Whether the row's "…" takes the focus as it mounts: the chat was pinned or unpinned, and the row moved.
+  focusMenu: boolean
   onPin: (chatId: number) => void
 }
 
-/** The actions a row shows while hovered or focused, and always on the open chat's row. */
-function rowActions(active: boolean): string {
-  return `flex shrink-0 pr-0.5 ${active ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`
+/** A row's look: sunken while the chat is open, hovered or its menu is open. */
+function rowLook(active: boolean): string {
+  return `group flex items-center rounded-md ${active ? 'bg-sunken' : 'hover:bg-sunken has-aria-expanded:bg-sunken'}`
 }
 
 /**
- * Pin the chat to the top of the member's chat list, or take it back among the others. Each
- * reader pins for themselves, so a chat another member shared is pinned as the member's own is.
+ * The "…" at a row's end, opening what the row offers as a menu: a layer inside the list's own (Floating), so choosing
+ * leaves the list open. Shown while the row is hovered or focused, on the open chat's row, while its menu is open and
+ * where the pointer is a finger.
  */
-function PinButton({ chat, focused, onPin }: { chat: Chat; focused: boolean; onPin: (chatId: number) => void }) {
-  const queryClient = useQueryClient()
+function RowMenu({ chat, active, focused, items }: { chat: Chat; active: boolean; focused: boolean; items: MenuItem[] }) {
   const button = useRef<HTMLButtonElement>(null)
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  useEffect(() => {
+    if (focused) button.current?.focus()
+  }, [focused])
+  const open = anchor !== null
+  return (
+    <span
+      className={`flex shrink-0 pr-0.5 ${active || open ? '' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100'}`}
+    >
+      <IconButton
+        ref={button}
+        label={`More actions for ${chat.title || 'New chat'}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={open ? 'bg-sunken text-ink' : ''}
+        onClick={(event) => setAnchor(open ? null : event.currentTarget.getBoundingClientRect())}
+      >
+        <MoreHorizontal className="size-4" />
+      </IconButton>
+      {anchor && (
+        <Floating anchor={anchor} onClose={() => setAnchor(null)} ignore={button} alignEnd>
+          <Menu items={items} onClose={() => setAnchor(null)} />
+        </Floating>
+      )}
+    </span>
+  )
+}
+
+/**
+ * Pin the chat to the top of the member's chat list, or take it back among the others: the menu's item. Each reader pins
+ * for themselves, so a chat another member shared is pinned as the member's own is.
+ */
+function usePinItem(chat: Chat, onPin: (chatId: number) => void): MenuItem {
+  const queryClient = useQueryClient()
   const listKey = ['chats', chat.project_id]
   const pin = useMutation({
     mutationFn: (pinned: boolean) => (pinned ? api.pinChat(chat.id) : api.unpinChat(chat.id)),
@@ -314,30 +349,24 @@ function PinButton({ chat, focused, onPin }: { chat: Chat; focused: boolean; onP
     },
     onError: (_error, _pinned, context) => queryClient.setQueryData(listKey, context?.previous),
   })
-  useEffect(() => {
-    if (focused) button.current?.focus()
-  }, [focused])
-  return (
-    <IconButton
-      ref={button}
-      label={chat.pinned ? 'Unpin chat' : 'Pin chat'}
-      onClick={() => {
-        onPin(chat.id)
-        pin.mutate(!chat.pinned)
-      }}
-    >
-      {chat.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
-    </IconButton>
-  )
+  return {
+    label: chat.pinned ? 'Unpin' : 'Pin',
+    icon: chat.pinned ? PinOff : Pin,
+    onSelect: () => {
+      onPin(chat.id)
+      pin.mutate(!chat.pinned)
+    },
+  }
 }
 
 /** A chat another member shared with the project: theirs to rename and delete, so only opened and pinned here. */
-function SharedChatRow({ chat, active, onOpen, focusPin, onPin }: ChatRowProps) {
+function SharedChatRow({ chat, active, onOpen, focusMenu, onPin }: ChatRowProps) {
   const workspace = useWorkspace()
   const streaming = useStreaming(chat.id)
+  const pin = usePinItem(chat, onPin)
   const title = chat.title || 'New chat'
   return (
-    <li className={`group flex items-center rounded-md ${active ? 'bg-sunken' : 'hover:bg-sunken'}`}>
+    <li className={rowLook(active)}>
       <button
         type="button"
         onClick={() => {
@@ -353,19 +382,18 @@ function SharedChatRow({ chat, active, onOpen, focusPin, onPin }: ChatRowProps) 
       {streaming ? (
         <Spinner className="mr-2.5 size-3.5 shrink-0" />
       ) : (
-        <span className={rowActions(active)}>
-          <PinButton chat={chat} focused={focusPin} onPin={onPin} />
-        </span>
+        <RowMenu chat={chat} active={active} focused={focusMenu} items={[pin]} />
       )}
     </li>
   )
 }
 
-function ChatRow({ chat, active, onOpen, focusPin, onPin }: ChatRowProps) {
+function ChatRow({ chat, active, onOpen, focusMenu, onPin }: ChatRowProps) {
   const workspace = useWorkspace()
   const project = workspace.project
   const queryClient = useQueryClient()
   const streaming = useStreaming(chat.id)
+  const pin = usePinItem(chat, onPin)
   const [renaming, setRenaming] = useState(false)
   const rename = useMutation({
     mutationFn: (title: string) => api.renameChat(chat.id, title),
@@ -397,8 +425,14 @@ function ChatRow({ chat, active, onOpen, focusPin, onPin }: ChatRowProps) {
   }
 
   const title = chat.title || 'New chat'
+  const items: MenuItem[] = [
+    pin,
+    { label: 'Rename', icon: Pencil, onSelect: () => setRenaming(true) },
+    'separator',
+    { label: 'Delete', icon: Trash2, danger: true, disabled: remove.isPending, onSelect: () => remove.mutate() },
+  ]
   return (
-    <li className={`group flex items-center rounded-md ${active ? 'bg-sunken' : 'hover:bg-sunken'}`}>
+    <li className={rowLook(active)}>
       {renaming ? (
         <input
           autoFocus
@@ -431,17 +465,7 @@ function ChatRow({ chat, active, onOpen, focusPin, onPin }: ChatRowProps) {
       {streaming ? (
         <Spinner className="mr-2.5 size-3.5 shrink-0" />
       ) : (
-        !renaming && (
-          <span className={rowActions(active)}>
-            <PinButton chat={chat} focused={focusPin} onPin={onPin} />
-            <IconButton label="Rename chat" onClick={() => setRenaming(true)}>
-              <Pencil className="size-3.5" />
-            </IconButton>
-            <IconButton label="Delete chat" danger disabled={remove.isPending} onClick={() => remove.mutate()}>
-              <Trash2 className="size-3.5" />
-            </IconButton>
-          </span>
-        )
+        !renaming && <RowMenu chat={chat} active={active} focused={focusMenu} items={items} />
       )}
     </li>
   )

@@ -4,7 +4,7 @@
 
 import { Check } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { leavesLayer } from '../focus.ts'
@@ -30,6 +30,14 @@ interface FloatingProps {
   className?: string
 }
 
+/**
+ * Adds a layer opened from inside another to that one and every layer around it, and returns what takes it out: a press or
+ * a scroll in it is then inside them all, so a row's menu in the chat list leaves the list open.
+ */
+type Adopt = (layer: HTMLElement) => () => void
+
+const Nested = createContext<Adopt | null>(null)
+
 /** What Tab stops at inside an element, in order. */
 function tabStops(element: HTMLElement): HTMLElement[] {
   return [
@@ -41,13 +49,33 @@ function tabStops(element: HTMLElement): HTMLElement[] {
  * A layer over the page, which closes on Escape, a click outside, a scroll, a resize and the
  * window's blur. It takes the focus as it opens, unless something in it took it first or it is a
  * preview, and gives it back to its opener when it closes with the focus inside; Tab past its
- * last stop goes on from the opener, and Shift+Tab before its first goes back to the opener.
+ * last stop goes on from the opener, and Shift+Tab before its first goes back to the opener. A
+ * layer opened from inside it, such as a row's menu in a list that is a layer, counts as inside it.
  */
 export function Floating({ anchor, onClose, children, alignEnd, ignore, opener, preview, className = '' }: FloatingProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null)
   // Read once, as the layer opens, before anything in it takes the focus.
   const back = useRef<HTMLElement | null>(null)
+  // The layers opened from inside this one, wherever their portals put them, and the one this was opened from.
+  const nested = useRef(new Set<HTMLElement>())
+  const adoptAround = useContext(Nested)
+  const adopt = useCallback<Adopt>(
+    (layer) => {
+      nested.current.add(layer)
+      const leave = adoptAround?.(layer)
+      return () => {
+        nested.current.delete(layer)
+        leave?.()
+      }
+    },
+    [adoptAround],
+  )
+
+  useLayoutEffect(() => {
+    const layer = ref.current
+    if (layer && adoptAround) return adoptAround(layer)
+  }, [adoptAround])
 
   useLayoutEffect(() => {
     const layer = ref.current
@@ -91,9 +119,10 @@ export function Floating({ anchor, onClose, children, alignEnd, ignore, opener, 
   }, [anchor, alignEnd])
 
   useEffect(() => {
+    const inside = (target: Node) => ref.current?.contains(target) || [...nested.current].some((layer) => layer.contains(target))
     function onPointerDown(event: PointerEvent) {
       const target = event.target as Node
-      if (ref.current?.contains(target) || ignore?.current?.contains(target)) return
+      if (inside(target) || ignore?.current?.contains(target)) return
       onClose()
     }
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -101,7 +130,7 @@ export function Floating({ anchor, onClose, children, alignEnd, ignore, opener, 
     }
     // What scrolls under the layer moves its anchor away; a list of its own scrolling does not.
     function onScroll(event: Event) {
-      if (event.target instanceof Node && ref.current?.contains(event.target)) return
+      if (event.target instanceof Node && inside(event.target)) return
       onClose()
     }
     window.addEventListener('pointerdown', onPointerDown, true)
@@ -147,7 +176,7 @@ export function Floating({ anchor, onClose, children, alignEnd, ignore, opener, 
       style={position ? { left: position.left, top: position.top } : { left: 0, top: 0, opacity: 0 }}
       className={`fixed z-50 overflow-hidden rounded-lg border border-line bg-surface shadow-xl shadow-ink/8 outline-none ${className}`}
     >
-      {children}
+      <Nested.Provider value={adopt}>{children}</Nested.Provider>
     </div>,
     document.body,
   )
