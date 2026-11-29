@@ -3,6 +3,7 @@ import {
   ArrowUp,
   BookOpen,
   ChevronDown,
+  ChevronRight,
   Copy,
   ExternalLink,
   FilePen,
@@ -31,7 +32,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { api, pageLabel, sectionPath, sourceLabel } from '../api.ts'
 import type { Chat, ChatScope, ScopeIn, Source, StepFile, TextFormat } from '../api.ts'
@@ -957,11 +958,7 @@ function Answer({ message, currency, onOpen, onReconnect, onRetry, onRegenerate,
   return (
     <div className="space-y-2.5">
       {message.steps.length > 0 && (
-        <ul className="space-y-1">
-          {message.steps.map((step) => (
-            <StepLine key={step.id} step={step} onOpenFile={onOpenFile} />
-          ))}
-        </ul>
+        <Steps steps={message.steps} live={message.status === 'streaming'} onOpenFile={onOpenFile} />
       )}
       {message.offline ? (
         <p className="flex items-center gap-2 text-sm text-muted">
@@ -1173,6 +1170,53 @@ function describeStep({ name, input }: Step): string {
     default:
       return 'Took a step'
   }
+}
+
+/**
+ * An answer's steps folded into one line that opens them: how many, and the one a tool is taking while the answer is
+ * written, so a long answer's dozen readings do not stand between the question and its answer. A step that wrote a file of My
+ * files stays in sight while they are folded, since its button opens the file.
+ */
+function Steps({ steps, live, onOpenFile }: { steps: Step[]; live: boolean; onOpenFile?: (file: StepFile) => void }) {
+  const [open, setOpen] = useState(false)
+  const list = useId()
+  const last = steps[steps.length - 1]
+  // The step a tool is taking now, named beside the count until it is done.
+  const running = live && last.summary === undefined
+  const wrote = steps.filter((step) => step.file)
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? list : undefined}
+        onClick={() => setOpen((shown) => !shown)}
+        className="flex max-w-full items-start gap-1.5 rounded text-left text-[13px] text-muted transition hover:text-ink"
+      >
+        <ChevronRight className={`mt-0.5 size-3.5 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+        <span className="min-w-0">
+          {steps.length === 1 ? '1 step' : `${steps.length} steps`}
+          {running && ` · ${describeStep(last)}`}
+        </span>
+        {running && <Spinner className="mt-0.5 size-3.5 shrink-0" />}
+      </button>
+      {open ? (
+        <ul id={list} className="mt-1.5 ml-[7px] space-y-1 border-l border-line pl-3">
+          {steps.map((step) => (
+            <StepLine key={step.id} step={step} onOpenFile={onOpenFile} />
+          ))}
+        </ul>
+      ) : (
+        wrote.length > 0 && (
+          <ul className="mt-1.5 space-y-1">
+            {wrote.map((step) => (
+              <StepLine key={step.id} step={step} onOpenFile={onOpenFile} />
+            ))}
+          </ul>
+        )
+      )}
+    </div>
+  )
 }
 
 function StepLine({ step, onOpenFile }: { step: Step; onOpenFile?: (file: StepFile) => void }) {

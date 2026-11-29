@@ -16,6 +16,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- An answer's steps, each search and reading the agent made, now fold into one line above the
+  answer, such as "10 steps", which opens them when you click it. While the answer is written
+  the line names the step under way, and a step that wrote a file into My files stays in sight,
+  with its button that opens the file.
 - The library's search box now reads "Search files by name or content", which says what it
   finds: the files whose names hold your words and the passages that do.
 

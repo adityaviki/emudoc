@@ -303,6 +303,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const citation = page.getByRole('button', { name: '1', exact: true })
     await expect(citation).toBeVisible({ timeout: 30_000 })
     await expect(citation).toHaveAttribute('title', 'Service contract · 4 Termination')
+    // Its steps fold into one line, which opens them.
+    const steps = page.getByRole('button', { name: /^\d+ steps?$/ })
+    await expect(steps).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByText(/Searched for "How much notice/)).toHaveCount(0)
+    await steps.click()
+    await expect(steps).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByText(/Searched for "How much notice/)).toBeVisible()
     await expect(page.getByText("Either party may end this contract by giving ninety days' written notice to the other.")).toBeVisible()
     await expect(page.getByText('Thinking')).toHaveCount(0)
@@ -916,7 +922,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const composer = page.getByPlaceholder('Ask a question about these documents')
     await composer.fill('Write a Word document about the invoice.')
     await composer.press('Enter')
-    // The step names the file, written as it went, and opens it.
+    // The step names the file, written as it went, and opens it: in sight while the other steps are folded.
     const open = page.getByRole('button', { name: 'Open Notes on the invoice.docx' })
     await expect(open).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Wrote "Notes on the invoice" into My files')).toBeVisible()
