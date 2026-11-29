@@ -1,6 +1,7 @@
 // The searches: a project's, in its library (workspace/SearchResults.tsx, workspace/url.ts holds its address), its box's
-// words; and the search of every project a member sees (backend/app/api/search.py), a page of its own at /search beside
-// the projects: its address, what narrows it in words, and where a hit opens.
+// words; and the search of every project a member sees (backend/app/api/search.py), from the top bar's box
+// (components/HeaderSearch.tsx) to a page of its own at /search: its address, what narrows it in words, and where a hit
+// opens.
 
 import type { Project, SearchAllFilter, SearchAllHit } from './api.ts'
 import { EMPTY_FILTER, datesProblem, filterParts, listed } from './library.ts'
@@ -10,6 +11,9 @@ export const SEARCH_PATH = '/search'
 
 /** The library's search box, which the search's "Search within these" gives the focus to. */
 export const LIBRARY_SEARCH = 'library-search'
+
+/** The top bar's box, the search of every project, which its page gives the focus to as it opens. */
+export const ALL_SEARCH = 'all-search'
 
 export const EMPTY_SEARCH_ALL: SearchAllFilter = { projects: [], types: [], after: null, before: null }
 

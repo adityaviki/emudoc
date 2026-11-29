@@ -23,6 +23,7 @@ import type { Me } from './api.ts'
 import { ME_KEY, MeContext, forgetUser, loginPath, useMe, useMeQuery } from './auth.ts'
 import { describeConnection } from './connection.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { HeaderSearch } from './components/HeaderSearch.tsx'
 import { Floating, Menu } from './components/Menu.tsx'
 import type { MenuItem } from './components/Menu.tsx'
 import { ThemeToggle } from './components/ThemeToggle.tsx'
@@ -150,8 +151,8 @@ function Shell() {
             <WorkspaceName />
             <ProjectSwitcher />
           </div>
-          {/* The project's search is its library's; every project's, the projects page's. */}
-          <div className="flex-1" />
+          {/* Every project's search, on every page, between them; a project's own is its library's. */}
+          <HeaderSearch />
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <ServiceStatus />
             <HelpMenu />
