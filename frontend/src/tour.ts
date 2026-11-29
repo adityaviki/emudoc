@@ -38,11 +38,6 @@ export function workspaceTour(sample: boolean): TourStep[] {
       body: 'Ask about the documents. An answer cites the passages it relies on, and each citation opens its document there: check them, since a model can be wrong.',
     },
     {
-      target: 'organization',
-      title: 'Your workspace',
-      body: 'The team’s workspace. Its page holds its members, invitations and settings.',
-    },
-    {
       target: 'notifications',
       title: 'Notices',
       body: 'Told here: an upload indexed while you were away, or the month’s pages or questions running low.',
@@ -50,7 +45,7 @@ export function workspaceTour(sample: boolean): TourStep[] {
     {
       target: 'account',
       title: 'Your account',
-      body: 'Your account, the workspace’s members and usage, and this tour again whenever you want it.',
+      body: 'Your account, Settings with the members, invitations and usage, and this tour again whenever you want it.',
     },
   ]
 }

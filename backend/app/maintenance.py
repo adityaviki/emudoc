@@ -577,7 +577,7 @@ def housekeeping(storage: Storage) -> None:
             SUPPRESSED_FOR.days,
         )
     if chats:
-        log.info("Housekeeping: deleted %s chats kept past the workspace's retention", chats)
+        log.info("Housekeeping: deleted %s chats kept past the days chosen in Settings", chats)
     if emptied.projects or emptied.folders or emptied.documents or emptied.chats:
         log.info(
             "Housekeeping: deleted for good what was in the trash for %s days: %s projects, "
@@ -589,7 +589,9 @@ def housekeeping(storage: Storage) -> None:
             emptied.chats,
         )
     if audited:
-        log.info("Housekeeping: deleted %s audit log rows kept past the workspace's days", audited)
+        log.info(
+            "Housekeeping: deleted %s audit log rows kept past the days chosen in Settings", audited
+        )
     if credentials:
         log.info(
             "Housekeeping: removed %s sessions and links that ended more than %s days ago",
@@ -823,7 +825,7 @@ def create_admin_report(
     one. Refused once any user exists. The caller commits."""
     email = _address(email)
     if not (workspace_name := workspace_name.strip()):
-        raise RuntimeError("Give the workspace a name, such as your team's: --workspace 'Acme'.")
+        raise RuntimeError("Give your team's name: --team 'Acme'.")
     account = set_up(session, email, name.strip(), None, workspace_name)
     # The command made it, so the row names no member as its maker.
     audit_event(
@@ -1305,16 +1307,21 @@ def main(argv: list[str] | None = None) -> None:
     )
     admin = commands.add_parser(
         "create-admin",
-        help="make the install's first account and its workspace, as the setup page does",
-        description="Make the install's first account, its admin, an owner of a new workspace "
-        "that starts with the sample project, as the setup page does, for an install set up by "
+        help="make the install's first account and name the team, as the setup page does",
+        description="Make the install's first account, its admin, and name the team, which "
+        "starts with the sample project, as the setup page does, for an install set up by "
         "a script. The account has no password: open the link the command prints to choose "
         "one, within a day. Refused once the install has any account.",
     )
     admin.add_argument("email", metavar="ADDRESS", help="the admin's address")
     admin.add_argument("--name", default="", help="the admin's name")
+    # --workspace is the flag's name from before 2026-11-29, which scripts may still pass.
     admin.add_argument(
-        "--workspace", default="Workspace", help="the workspace's name (%(default)s)"
+        "--team",
+        "--workspace",
+        dest="workspace",
+        default="Team",
+        help="the team's name, shown in the header and the mail (%(default)s)",
     )
     resetting = commands.add_parser(
         "reset-password",

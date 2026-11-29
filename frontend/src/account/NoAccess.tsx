@@ -1,6 +1,6 @@
-// Shown instead of the app to a member an admin removed from the workspace: the account stays, in
-// no workspace, until an admin invites its address again, whose link brings it back
-// (backend/app/api/deps.py). Signing out is all it can do here.
+// Shown instead of the app to a member an admin removed: the account stays, with no access, until an
+// admin invites its address again, whose link brings it back (backend/app/api/deps.py). Signing
+// out is all it can do here.
 
 import type { Outsider } from '../api.ts'
 import { useSignOut } from '../auth.ts'
@@ -8,7 +8,7 @@ import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { Button } from '../components/ui.tsx'
 import { AuthCard } from './shared.tsx'
 
-export function NoWorkspace({ me }: { me: Outsider }) {
+export function NoAccess({ me }: { me: Outsider }) {
   const signOut = useSignOut()
 
   return (
@@ -22,12 +22,11 @@ export function NoWorkspace({ me }: { me: Outsider }) {
           Emudoc
         </div>
         <AuthCard
-          title="You are not in a workspace"
+          title="You no longer have access"
           intro={
             <>
-              The account <span className="font-medium text-ink">{me.email}</span> no longer belongs to this server’s
-              workspace: an admin removed it. Ask an admin of the workspace to invite you again. The invitation’s link
-              brings you back, signed in as you are now.
+              An admin removed the account <span className="font-medium text-ink">{me.email}</span> from this Emudoc. Ask an
+              admin to invite you again. The invitation’s link brings you back, signed in as you are now.
             </>
           }
         >

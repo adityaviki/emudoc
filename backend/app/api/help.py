@@ -52,14 +52,14 @@ router = APIRouter(tags=["help"])
 
 # What a sole owner or admin is told, with nobody else to write to and no SUPPORT_EMAIL.
 NOBODY_ELSE = (
-    "You are this workspace's only owner or admin, so a message from here would come back to "
+    "You are the only owner or admin, so a message from here would come back to "
     "you. To have the help menu write to someone, set SUPPORT_EMAIL on the server to their "
     "address, or make another member an admin."
 )
 # What a message sent where the install mails nothing is told, which the menu does not offer.
 NO_MAIL = (
-    "This workspace sends no email, so the help menu cannot send a message. Write from your own "
-    "email to the address the help pages name, or to one of the workspace's owners or admins."
+    "This Emudoc sends no email, so the help menu cannot send a message. Write from your own "
+    "email to the address the help pages name, or to one of the owners or admins."
 )
 # The longest browser description a message carries; a real one is a few hundred characters.
 BROWSER_CHARS = 300
@@ -122,7 +122,7 @@ def send_feedback(body: FeedbackIn, account: AccountDep, request: Request, sessi
     details = (
         f"Account: user {user.id}, "
         f"address {'confirmed' if user.email_verified_at else 'not confirmed'}",
-        f"Workspace: {organization.name} ({organization.slug}), id {organization.id}, where "
+        f"Team: {organization.name} ({organization.slug}), id {organization.id}, where "
         f"they are {account.role}",
         f"Page: {origin}{body.page}",
         failed,

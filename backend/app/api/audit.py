@@ -38,8 +38,7 @@ from app.storage import content_disposition
 router = APIRouter(tags=["audit"])
 
 ADMINS_ONLY = (
-    "Only the owners and admins of the workspace can read its audit log. Ask one of them "
-    "for what you need."
+    "Only the owners and admins can read the audit log. Ask one of them for what you need."
 )
 # The rows the file is read in at a time.
 BATCH = 1000

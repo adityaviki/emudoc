@@ -1,6 +1,6 @@
 // The question mark in the header: the way to the help pages (src/help/HelpPage.tsx), the status page and the code's
 // source, and to write for help from
-// wherever the member is, to SUPPORT_EMAIL or the workspace's owners and admins, with the page
+// wherever the member is, to SUPPORT_EMAIL or the organisation's owners and admins, with the page
 // and the last request that failed attached (src/help/feedback.ts, backend/app/api/help.py). What they typed is kept while the panel is
 // closed, which a click elsewhere or a switch to another window does, until it is sent. Where the install mails nothing, the
 // menu offers no way to write and is its links alone (the owner's word of 2026-11-27); the help pages say whom to write to
@@ -119,7 +119,7 @@ function HelpLink({ href, icon: Icon, children }: { href: string; icon: LucideIc
   )
 }
 
-/** The way to write for help, under the links, headed by whom it goes to: SUPPORT_EMAIL, else the workspace's admins. */
+/** The way to write for help, under the links, headed by whom it goes to: SUPPORT_EMAIL, else the organisation's admins. */
 function WriteSection({ supportEmail, children }: { supportEmail: string | null; children: ReactNode }) {
   return (
     <div className="border-t border-line">

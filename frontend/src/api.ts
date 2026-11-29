@@ -679,7 +679,7 @@ export interface HelpArticle {
   text: string
 }
 
-/** Where members write for help (backend/app/api/help.py): SUPPORT_EMAIL, or none where the help menu writes to the workspace's owners and admins. */
+/** Where members write for help (backend/app/api/help.py): SUPPORT_EMAIL, or none where the help menu writes to the organisation's owners and admins. */
 export interface Help {
   support_email: string | null
   /** The status page outside the deployment, which says whether it is up; none where it names none. */
@@ -710,7 +710,7 @@ export interface Feedback {
   failed: FailedRequest | null
 }
 
-/** A message posted from the help menu: the reference it went under, for the member to quote, and the address an answer comes from, null for the workspace's owners and admins. */
+/** A message posted from the help menu: the reference it went under, for the member to quote, and the address an answer comes from, null for the organisation's owners and admins. */
 export interface FeedbackSent {
   reference: string
   to: string | null
@@ -875,7 +875,7 @@ export interface Languages {
   default: string
 }
 
-/** What the workspace used over one UTC day, or one month from its first day: the pages its uploads brought in, the questions it asked, and what all its work cost, null to members and while nothing has a known cost. */
+/** What the organisation used over one UTC day, or one month from its first day: the pages its uploads brought in, the questions it asked, and what all its work cost, null to members and while nothing has a known cost. */
 export interface Metered {
   start: string
   pages: number
@@ -883,7 +883,7 @@ export interface Metered {
   cost_micros: number | null
 }
 
-/** What the workspace holds now, and what it used, day by day and month by month, in UTC (backend/app/api/usage.py). */
+/** What the organisation holds now, and what it used, day by day and month by month, in UTC (backend/app/api/usage.py). */
 export interface UsagePage {
   /** The first day of the month the last of `months` counts, and of the next. */
   month: string
@@ -1018,7 +1018,7 @@ export interface Me {
   notices: NoticeChoice[]
   email_verified: boolean
   mfa_enabled: boolean
-  /** Whether the workspace requires two-factor sign-in and the account signs in without it; until it is set up, the app offers only that and signing out. */
+  /** Whether the organisation requires two-factor sign-in and the account signs in without it; until it is set up, the app offers only that and signing out. */
   mfa_due: boolean
   /** Providers the account can sign in through, such as "google". */
   identities: string[]
@@ -1028,15 +1028,15 @@ export interface Me {
   has_password: boolean
   /** When the account will be deleted, if its user asked; until then the app offers only to keep it. */
   deletion_due_at: string | null
-  /** Whether the user hid the projects page's list of first steps and ended the workspace's tour, for every organisation. */
+  /** Whether the user hid the projects page's list of first steps and ended a project's tour, for every organisation. */
   checklist_hidden: boolean
   tour_seen: boolean
 }
 
-/** A signed-in user an admin removed from the workspace: in none until invited again (backend/app/api/deps.py), which is all the app shows them. */
+/** A signed-in user an admin removed from the organisation: in none until invited again (backend/app/api/deps.py), which is all the app shows them. */
 export type Outsider = Omit<Me, 'organization' | 'role'> & { organization: null; role: null }
 
-/** Whoever is signed in: a member of the workspace, or one removed from it. */
+/** Whoever is signed in: a member of the organisation, or one removed from it. */
 export type SignedIn = Me | Outsider
 
 /** The first steps the projects page lists (backend/app/onboarding.py), in its order. */
@@ -1604,7 +1604,7 @@ export const auth = {
   },
   options: () => request<AuthOptions>('/auth/options'),
   /**
-   * Makes the install's first account, its admin, an owner of the workspace named `workspace`, and signs it in; a
+   * Makes the install's first account, its admin, an owner of the organisation named `workspace`, and signs it in; a
    * 409 once any account exists (backend/app/signups.py).
    */
   setup: (body: {
@@ -1628,7 +1628,7 @@ export const auth = {
     request<Me>('/auth/signup/finish', json('POST', body)),
   /** What an invitation's link is for; an expired one too, a gone one is a 400. */
   invitation: (token: string) => request<InvitationLink>('/auth/invitation', json('POST', { token })),
-  /** Joins the workspace an invitation to the signed-in account's address is to, a member removed from it too. */
+  /** Joins the organisation an invitation to the signed-in account's address is to, a member removed from it too. */
   acceptInvitation: (token: string) => request<Me>('/auth/invitation/accept', json('POST', { token })),
   /** Makes an account for an invitation's address, a member of that organisation alone, and signs it in. */
   signUpInvited: (body: { token: string; name: string; password: string; time_zone: string }) =>
@@ -1708,9 +1708,9 @@ export function oauthStartUrl(provider: string, next: string, timeZone: string, 
 }
 
 /**
- * The workspace: its name, settings, members and their roles, owner, invitations and API keys.
+ * The organisation (Settings): its name, settings, members and their roles, owner, invitations and API keys.
  * Mirrors backend/app/api/organizations.py, backend/app/api/invitations.py and
- * backend/app/api/apikeys.py; each change of the workspace answers with the account as `auth.me` does.
+ * backend/app/api/apikeys.py; each change of the organisation answers with the account as `auth.me` does.
  */
 export const organizations = {
   /** Owners and admins only: its name or its settings; what is left out stays, a null language goes back to the deployment's and a null number of days keeps until deleted. */
@@ -1720,7 +1720,7 @@ export const organizations = {
   members: () => request<Member[]>('/organization/members'),
   /** Owners and admins only, for another member whose role is within their own, to a role within it. */
   changeRole: (userId: number, role: Role) => request<Member>(`/organization/members/${userId}`, json('PATCH', { role })),
-  /** As `changeRole`; the member's private chats in its projects go, and they keep their account in no workspace until invited again. */
+  /** As `changeRole`; the member's private chats in its projects go, and they keep their account in no organisation until invited again. */
   removeMember: (userId: number) => request<void>(`/organization/members/${userId}`, { method: 'DELETE' }),
   /** As `changeRole`, for another member: a link that sets their password, which stops their earlier ones. */
   resetLink: (userId: number) => request<HandedLink>(`/organization/members/${userId}/reset-link`, { method: 'POST' }),
@@ -1760,17 +1760,17 @@ export const organizations = {
   shareLinks: () => request<OrganizationShareLink[]>('/organization/share-links'),
   webhookDeliveries: (id: number, before: number | null = null) =>
     request<WebhookDeliveries>(`/organization/webhooks/${id}/deliveries${before === null ? '' : `?before=${before}`}`),
-  /** Every member: what the workspace holds and used, with the history; what it cost to owners and admins alone. */
+  /** Every member: what the organisation holds and used, with the history; what it cost to owners and admins alone. */
   usage: () => request<UsagePage>('/organization/usage'),
   /** The organisation's first steps that the member's role is offered, and which it took. */
   onboarding: () => request<Onboarding>('/organization/onboarding'),
 }
 
-// The Administration page, the workspace's owners and admins alone: what the maintenance commands
+// The Administration page, the organisation's owners and admins alone: what the maintenance commands
 // print (backend/app/api/admin.py, the Admin* models in backend/app/schemas.py). Amounts are
 // millionths of the currency, as the server keeps them.
 
-/** What the workspace's work cost over a span of days, against DAILY_SPEND_CAP (null for none). */
+/** What the organisation's work cost over a span of days, against DAILY_SPEND_CAP (null for none). */
 export interface Cost {
   cost_micros: number | null
   calls: number
@@ -1888,7 +1888,7 @@ export const admin = {
   costs: (days: number) => request<Costs>(`/organization/costs?days=${days}`),
   jobs: () => request<Jobs>('/organization/jobs'),
   services: () => request<Services>('/organization/services'),
-  /** Run the workspace's failed jobs again by id, or every one for null. */
+  /** Run the organisation's failed jobs again by id, or every one for null. */
   requeue: (jobIds: number[] | null) => request<Requeued>('/organization/jobs/requeue', json('POST', { job_ids: jobIds })),
   /** Switch a provider off for every process of the install, or on again. */
   switchProvider: (name: string, off: boolean) =>
@@ -1919,7 +1919,7 @@ export const api = {
   helpArticles: () => request<HelpArticle[]>('/help/articles'),
   /** Public: what a share link shows, and its view's cookie; a 401 asks for its password, a 404 says it stopped. */
   openShared: (token: string, password?: string) => request<Shared>('/shared', json('POST', { token, password })),
-  /** Mails the member's message to SUPPORT_EMAIL or the workspace's owners and admins; a 429 says when they may write again, a 409 that a sole admin has nobody to write to. */
+  /** Mails the member's message to SUPPORT_EMAIL or the organisation's owners and admins; a 429 says when they may write again, a 409 that a sole admin has nobody to write to. */
   sendFeedback: (feedback: Feedback) => request<FeedbackSent>('/feedback', json('POST', feedback)),
   /** Owners and admins only; anyone else gets a 403. The page older than the row `before`, of the rows the filter picks. */
   audit: (filter: AuditFilter, before: number | null = null, limit = 50) => {

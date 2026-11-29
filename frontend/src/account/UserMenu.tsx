@@ -1,4 +1,4 @@
-import { Compass, LogOut, ServerCog, ShieldCheck, Users } from 'lucide-react'
+import { Compass, LogOut, ServerCog, Settings, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useMatch, useNavigate } from 'react-router'
 import { isWithin } from '../api.ts'
@@ -8,8 +8,8 @@ import type { MenuItem } from '../components/Menu.tsx'
 import { useVersion } from '../hooks.ts'
 import { takeTour } from '../tour.ts'
 
-/** The signed-in user's initials in the header, opening the way to the account page, the
- * organisation's, its Administration page for an owner or admin, the tour of a project's workspace while one is open, and out, above the version
+/** The signed-in user's initials in the header, opening the way to the account page, Settings, the
+ * Administration page for an owner or admin, the tour of a project's workspace while one is open, and out, above the version
  * that runs. */
 export function UserMenu() {
   const me = useMe()
@@ -23,7 +23,7 @@ export function UserMenu() {
 
   const items: MenuItem[] = [
     { label: 'Account and security', icon: ShieldCheck, onSelect: () => navigate('/account') },
-    { label: 'Workspace', icon: Users, onSelect: () => navigate('/organization') },
+    { label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
     ...(isWithin('admin', me.role) ? [{ label: 'Administration', icon: ServerCog, onSelect: () => navigate('/admin') } satisfies MenuItem] : []),
     // The tour points at a workspace's parts, so it is offered where they are.
     ...(inProject ? [{ label: 'Take the tour', icon: Compass, onSelect: takeTour } satisfies MenuItem] : []),

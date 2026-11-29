@@ -1,5 +1,5 @@
 // What a message from the help menu carries besides the member's words, and whom it goes to
-// (backend/app/api/help.py): SUPPORT_EMAIL where the server names one, else the workspace's owners
+// (backend/app/api/help.py): SUPPORT_EMAIL where the server names one, else the organisation's owners
 // and admins. It carries where they were, as the page's path and the ids its query names,
 // and the request the page last saw refused or failed. Never the query's words, which hold a
 // search, nor anything else the page shows. Each part keeps to what the server takes
@@ -46,14 +46,14 @@ export function attachedWords(failed: FailedRequest | null): string {
   return `Sent with your name and address, this page's address and Emudoc's version${request}, so that whoever answers can find what you met.`
 }
 
-/** The form's heading: to SUPPORT_EMAIL, the server's address for help, or else to the workspace's owners and admins. */
+/** The form's heading: to SUPPORT_EMAIL, the server's address for help, or else to the organisation's owners and admins. */
 export function writeHeading(supportEmail: string | null): string {
-  return supportEmail ? 'Write to support' : "Write to your workspace's admins"
+  return supportEmail ? 'Write to support' : 'Write to your admins'
 }
 
-/** Where a message went (`FeedbackSent.to`): the address, or the workspace's owners and admins for none. */
+/** Where a message went (`FeedbackSent.to`): the address, or the organisation's owners and admins for none. */
 export function sentTo(to: string | null): string {
-  return to ?? "your workspace's admins"
+  return to ?? 'your admins'
 }
 
 /**
@@ -62,6 +62,6 @@ export function sentTo(to: string | null): string {
  */
 export function stillStuck(mail: boolean, supportEmail: string | null): string {
   if (mail) return 'Still stuck? The question mark in the header says whom to write to.'
-  const whom = supportEmail ?? "one of your workspace's owners or admins"
+  const whom = supportEmail ?? 'one of the owners or admins'
   return `Still stuck? Write to ${whom} from your own email.`
 }

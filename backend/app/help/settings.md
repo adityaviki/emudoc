@@ -1,22 +1,22 @@
-# The workspace, members and roles
+# Settings, members and roles
 
-The workspace is your team's place in Emudoc: its projects, its members, its settings and its
-audit log. The header names it, and a click on its name opens [its page](/organization), as
-"Workspace" in the menu behind your initials does.
+[Settings](/settings), in the menu behind your initials, hold your team's name, which the header
+shows, the members and their roles, the invitations, what the owners and admins choose for
+everyone, the audit log, API keys and webhooks.
 
 ## Roles
 
 | Role | May |
 | --- | --- |
-| Viewer | read every project the workspace lets them see, search, ask, download, and keep their own My files |
+| Viewer | read every project they may see, search, ask, download, and keep their own My files |
 | Member | as a viewer, and make projects, upload, organise, delete, export, make share links, and choose who sees a project |
-| Admin | as a member, and see every project, invite, change members' roles and remove them, choose the workspace's settings, make API keys and webhooks, read the audit log and open the Administration page |
+| Admin | as a member, and see every project, invite, change members' roles and remove them, choose the settings, make API keys and webhooks, read the audit log and open the Administration page |
 | Owner | as an admin, and do all of that to the owners too, and hand ownership over |
 
-Owners and admins change a role or remove a member under Members on the workspace's page, never
+Owners and admins change a role or remove a member under Members in Settings, never
 one above their own, nor their own. "Hand over…", an owner's, makes another member an owner and
-themselves an admin. A member removed keeps their account, but no longer reaches the workspace:
-only a new invitation brings them back. The workspace always has an owner: the last one hands
+themselves an admin. A member removed keeps their account, but no longer reaches anything in
+Emudoc: only a new invitation brings them back. There is always an owner: the last one hands
 ownership over before deleting their account.
 
 ## Inviting
@@ -37,9 +37,10 @@ they share them.
 
 ## Settings and security
 
-Everyone reads the workspace's settings on its page; its owners and admins choose them:
+Everyone reads the settings in Settings; the owners and admins choose them:
 
-- **Language of its documents**: the one documents without one of their own are searched and
+- **Your team's name**, which the header and the mail Emudoc sends show.
+- **Language of the documents**: the one documents without one of their own are searched and
   read in ([A document's details](/help/documents)).
 - **Chats kept**: until they are deleted, or a number of days after their last question.
 - **Audit log kept**: $audit_days days until they choose fewer or more. The audit log, under
@@ -53,17 +54,16 @@ so the page asks first.
 
 ## Usage and costs
 
-Every member reads what the workspace holds (its projects, documents, storage and members) and
-its pages indexed and questions asked, by day and by month, on its
-[usage page](/organization/usage), which "See what it holds and has used" on the workspace's page
-opens. Days and months are in UTC. A document without pages, such as a Word file or a
+Every member reads what Emudoc holds (the projects, documents, storage and members) and the
+pages indexed and questions asked, by day and by month, on the [usage page](/settings/usage),
+which "See what Emudoc holds and has used" in Settings opens. Days and months are in UTC. A document without pages, such as a Word file or a
 spreadsheet, counts a page for every $chars_per_page characters of its text, and the sample
 project counts for nothing. Owners and admins see there what the models cost too.
 
 ## The Administration page
 
-The workspace's owners and admins have an [Administration page](/admin), from the menu behind
-their initials or the workspace's page: under Jobs, the background work, what failed and why, to
+The owners and admins have an [Administration page](/admin), from the menu behind their
+initials or Settings: under Jobs, the background work, what failed and why, to
 run again; under Services, how the AI models and the other services stand, with a switch that
 stops a model provider at once; under Costs, what the models cost, by day and by kind of work.
 Running failed documents again and switching a provider are written in the audit log, under the
@@ -72,7 +72,7 @@ name of whoever did it.
 ## API keys
 
 Owners and admins make API keys for programs under API keys, up to $max_keys. A key acts as the
-member who made it, in the workspace's projects alone, either reading or reading and changing,
+member who made it, in the projects alone, either reading or reading and changing,
 for 30 or 90 days, a year or until revoked$api_rate. The key is shown once. A key that reads and
 changes is what the upload client sends a folder or a scanner's files with
 ([Uploading and organising documents](/help/documents)).
@@ -89,7 +89,7 @@ those that call an API from a flow, read the API as an OpenAPI document,
 
 ## Webhooks
 
-A webhook tells a program what happens in the workspace as it happens, so that it need not ask
+A webhook tells a program what happens in Emudoc as it happens, so that it need not ask
 the API again and again. Owners and admins add one under Webhooks, up to $max_webhooks: the
 program's address, starting with `https://`, and the events it is told of:
 

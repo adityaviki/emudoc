@@ -106,7 +106,7 @@ def spending_email(spent: int, cap: int) -> tuple[str, str]:
         "At the cap, every question is refused and every indexing stage that needs a model waits; "
         "it resets at midnight UTC.\n\n"
         f"In the backend directory, `{COSTS_COMMAND}` prints what today's work cost, and "
-        f"`{USAGE_COMMAND}` the workspace's use per day; the providers' consoles have the bill "
+        f"`{USAGE_COMMAND}` the team's use per day; the providers' consoles have the bill "
         "itself. To stop the spending at once, set DISABLED_PROVIDERS and restart the app.\n"
     )
     return subject, body

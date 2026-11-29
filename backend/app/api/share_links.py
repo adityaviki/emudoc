@@ -76,7 +76,7 @@ from app.share_links import (
 router = APIRouter(tags=["share links"])
 public = APIRouter(tags=["share links"])
 
-ADMINS_ONLY = "Only the workspace's owners and admins can see all of its share links."
+ADMINS_ONLY = "Only the owners and admins can see every share link."
 # How many of the organisation's links its owners and admins are shown, the newest first.
 LISTED = 200
 PAUSED = (

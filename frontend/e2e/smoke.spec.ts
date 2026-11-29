@@ -17,13 +17,13 @@ import { STANDIN, heldTurns, holdNextTurn, hooksReceived, refuseEmbeddings, rele
 // cites and print the contract as it reads, upload a folder,
 // whose panel follows each file while its request is held, and put it in the trash, export the project,
 // download it and open the bell's notice that it is ready, leave the account's menu by the
-// keyboard, choose the workspace's settings, read them in its audit log and download it, invite a colleague as a
+// keyboard, open Settings from it and choose the settings, read them in the audit log and download it, invite a colleague as a
 // viewer from its Invitations, who makes an account from the invitation's link, copied since the run mails nothing, ends her tour, finds
 // the project and is offered no change to it until made a member, then find in her help menu, the run mailing nothing,
-// the workspace's admin to write to, by a mail that carries the page, read the help pages from the menu, filled in
+// the admin to write to, by a mail that carries the page, read the help pages from the menu, filled in
 // from what the run does, and follow an article's link into the app, make a read key, which reads the
 // versioned API and its contract, add a webhook, then make the project private, which she no longer finds until chosen for it, and share the chat, which the
-// colleague then reads but does not ask in; then read when each member was last seen, and on the workspace's
+// colleague then reads but does not ask in; then read when each member was last seen, and on the
 // Administration page its jobs, services and costs, and switch the model's provider off and on
 // again; and last, upload an invoice, whose event is posted to the webhook, signed, and its
 // delivery logged, and a second invoice of the same order, a Word
@@ -47,7 +47,7 @@ const SECOND_INVOICE = join(import.meta.dirname, 'fixtures', 'second-invoice.md'
 const THIRD_INVOICE = join(import.meta.dirname, 'fixtures', 'third-invoice.md')
 // A folder of two delivery notes, one of them in a folder of its own.
 const DELIVERIES = join(import.meta.dirname, 'fixtures', 'deliveries')
-// The project the workspace the setup makes starts with (backend/app/sample).
+// The project the setup's organisation starts with (backend/app/sample).
 const SAMPLE = 'Sample: Acme supplier contract'
 
 /** "New folder" from the menu of the heading "Project files", its "More actions" (the colleague's step right-clicks the listing's space). */
@@ -81,11 +81,11 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page).toHaveURL(/\/setup$/)
     await expect(page.getByRole('heading', { name: 'Set up Emudoc' })).toBeVisible()
     await expectAccessible(page, 'the setup page')
-    await page.getByLabel('Workspace name').fill('Analytical Engines')
+    await page.getByLabel('Your team’s name').fill('Analytical Engines')
     await page.getByLabel('Your name').fill('Ada Lovelace')
     await page.getByLabel('Email', { exact: true }).fill(address)
     await page.getByLabel('Password', { exact: true }).fill('a sentence to remember')
-    await page.getByRole('button', { name: 'Create the workspace' }).click()
+    await page.getByRole('button', { name: 'Set up Emudoc' }).click()
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
     await expect(page.getByText(SAMPLE)).toBeVisible()
     await expectAccessible(page, 'the projects page')
@@ -116,13 +116,13 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page).toHaveURL(/\/projects\/\d+$/)
     // The first project opened shows the tour: the sample takes no uploads, so it has no card.
     const tour = page.getByRole('dialog')
-    await expect(tour).toContainText('1 of 6')
+    await expect(tour).toContainText('1 of 5')
     await expect(tour).toContainText('The library')
     await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
     await expectAccessible(page, 'the tour')
     await page.getByRole('button', { name: 'Next', exact: true }).click()
     // Then the library's search box, under the library's buttons.
-    await expect(tour).toContainText('2 of 6')
+    await expect(tour).toContainText('2 of 5')
     await expect(tour).toContainText('Find files by their names')
     const seen = page.waitForResponse((response) => response.url().endsWith('/api/auth/onboarding'))
     await page.getByRole('button', { name: 'Skip the tour' }).click()
@@ -575,7 +575,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible()
   })
 
-  await test.step("leave the account's menu by the keyboard, and choose the workspace's settings, read them in its audit log and download it", async () => {
+  await test.step("leave the account's menu by the keyboard, open Settings from it and choose the settings, read them in the audit log and download it", async () => {
     // From the projects page: a menu closes when anything scrolls, as the passage still may.
     await page.getByRole('link', { name: 'Emudoc', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
@@ -586,19 +586,23 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.keyboard.press('Shift+Tab')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(account).toBeFocused()
-    // The header names the workspace, which opens its page.
-    await page.getByRole('link', { name: 'Analytical Engines' }).click()
-    await expect(page.getByRole('heading', { name: 'Analytical Engines', level: 1 })).toBeVisible()
-    // Its settings: the language its documents are searched in, and chats kept for less time than
+    // The header names the team, a name and no link; Settings are the account's menu's.
+    await expect(page.getByRole('banner').getByText('Analytical Engines', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Analytical Engines' })).toHaveCount(0)
+    await account.click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+    // The settings: the language the documents are searched in, and chats kept for less time than
     // until they are deleted, which says what it deletes before it is saved.
-    const language = page.getByLabel('Language of its documents')
+    const language = page.getByLabel('Language of the documents')
     const changed = page.waitForResponse((response) => response.url().endsWith('/api/organization') && response.request().method() === 'PATCH')
     await language.selectOption('german')
     expect((await changed).status()).toBe(200)
     await expect(language).toHaveValue('german')
     await page.getByLabel('Chats kept').selectOption('7')
     await expect(page.getByText(/more than 7 days old are deleted within six hours/)).toBeVisible()
-    await expectAccessible(page, "an organisation's page")
+    await expectAccessible(page, 'the Settings page')
     // The page saves a sign-in's days by a button of the same name: this is the one beside the select.
     const save = page.getByRole('button', { name: 'Save', exact: true })
     const chatDays = page.locator('div').filter({ has: page.getByLabel('Chats kept') }).filter({ has: save }).last()
@@ -607,7 +611,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     expect((await kept).status()).toBe(200)
     await expect(page.getByLabel('Chats kept')).toHaveValue('7')
     await expect(chatDays.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
-    // Each change is in its audit log, which an owner reads by what was done, and downloads.
+    // Each change is in the audit log, which an owner reads by what was done, and downloads.
     await page.getByRole('link', { name: 'Audit log' }).click()
     await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible()
     await page.getByLabel('What').selectOption('settings_changed')
@@ -625,14 +629,14 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     expect(header).toBe('occurred_at,action,user_id,user_name,user_email,ip,project_id,project_name,target_type,target_id,detail')
     expect(rows.map((row) => row.split(',')[1])).toEqual(['settings_changed', 'settings_changed'])
     // The language back to the default, so that the steps after search the documents as before.
-    await page.goto('/organization')
+    await page.goto('/settings')
     const restored = page.waitForResponse((response) => response.url().endsWith('/api/organization') && response.request().method() === 'PATCH')
-    await page.getByLabel('Language of its documents').selectOption('')
+    await page.getByLabel('Language of the documents').selectOption('')
     expect((await restored).status()).toBe(200)
   })
 
   await test.step('invite a viewer, who makes an account from the link, reads, and is made a member', async () => {
-    // From the workspace's page, which the step before leaves open.
+    // From Settings, which the step before leaves open.
     const invitations = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Invitations', exact: true }) })
     const colleague = `grace.${Date.now()}@example.com`
     await invitations.getByLabel('Email', { exact: true }).fill(colleague)
@@ -655,12 +659,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await grace.getByLabel('Password', { exact: true }).fill('another sentence to remember')
     await grace.getByRole('button', { name: 'Create account' }).click()
     await expect(grace.getByText('Supplier contracts')).toBeVisible()
-    await expect(grace.getByRole('link', { name: 'Analytical Engines' })).toBeVisible()
+    await expect(grace.getByRole('banner').getByText('Analytical Engines', { exact: true })).toBeVisible()
     // A viewer reads and asks: the pages offer no change the server would refuse.
     await expect(grace.getByRole('button', { name: 'New project' })).toHaveCount(0)
     await grace.getByText('Supplier contracts').click()
     // Her first project's tour, which Escape ends; a viewer uploads nothing, so it has no card.
-    await expect(grace.getByRole('dialog')).toContainText('1 of 6')
+    await expect(grace.getByRole('dialog')).toContainText('1 of 5')
     const seen = grace.waitForResponse((response) => response.url().endsWith('/api/auth/onboarding'))
     await grace.keyboard.press('Escape')
     expect((await seen).status()).toBe(200)
@@ -697,8 +701,8 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await grace.keyboard.press('Escape')
   })
 
-  await test.step('read what the organisation holds and has used', async () => {
-    await page.getByRole('link', { name: 'See what it holds and has used' }).click()
+  await test.step('read what Emudoc holds and has used', async () => {
+    await page.getByRole('link', { name: 'See what Emudoc holds and has used' }).click()
     await expect(page.getByRole('heading', { name: 'Usage', exact: true })).toBeVisible()
     const section = (title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
     // Both members; the sample not counted; the two questions asked, with no limit beside them.
@@ -716,7 +720,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // The code's source, which the AGPL has the deployment offer: a checkout's is the public repository. It shows once
     // the menu knows what the server offers, and so whether it mails.
     await expect(help.getByRole('link', { name: 'Source code', exact: true })).toHaveAttribute('href', 'https://github.com/adityaviki/emudoc')
-    await expect(help.getByText("Write to your workspace's admins", { exact: true })).toHaveCount(0)
+    await expect(help.getByText('Write to your admins', { exact: true })).toHaveCount(0)
     await expect(help.getByRole('button', { name: 'Send' })).toHaveCount(0)
     await expectAccessible(grace, 'the help menu')
     await grace.keyboard.press('Escape')
@@ -732,7 +736,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(menu).toHaveCount(0)
     await expect(page.getByRole('heading', { level: 1, name: 'Help', exact: true })).toBeVisible()
     // The menu offering no way to write where the run mails nothing, the pages' last line says whom to write to.
-    await expect(page.getByText("Still stuck? Write to one of your workspace's owners or admins from your own email.", { exact: true })).toBeVisible()
+    await expect(page.getByText('Still stuck? Write to one of the owners or admins from your own email.', { exact: true })).toBeVisible()
     await expectAccessible(page, 'the help pages')
     await page.getByLabel('Search the help').fill('zip file')
     await expect(page.getByRole('link', { name: /^Getting started/ })).toHaveCount(0)
@@ -745,7 +749,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // What the run does not do it does not promise: it mails nothing, and has a status page.
     await page.getByRole('link', { name: 'All help' }).click()
     await page.getByRole('link', { name: /^Getting help/ }).click()
-    await expect(article).toContainText("This workspace sends no email, so the menu sends no message: write to one of the workspace's owners or admins from your own email")
+    await expect(article).toContainText('This Emudoc sends no email, so the menu sends no message: write to one of the owners or admins from your own email')
     await expect(article.getByRole('link', { name: 'its status page' })).toHaveAttribute('href', 'https://status.example.com')
     await page.goBack()
     await page.getByRole('link', { name: /^Your data/ }).click()
@@ -754,7 +758,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   })
 
   await test.step('make a read key, which a program lists the projects with and changes nothing by, beside the upload client, and read the contract the API publishes', async () => {
-    await page.goto('/organization')
+    await page.goto('/settings')
     const keys = page.locator('section').filter({ has: page.getByRole('heading', { name: 'API keys', exact: true }) })
     await keys.getByLabel('Name', { exact: true }).fill('Invoices sync')
     await keys.getByRole('button', { name: 'Make a key' }).click()
@@ -843,11 +847,11 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   })
 
   await test.step("read when the members were last seen, open the Administration page, and switch a provider", async () => {
-    // Its owner's audit log, read whole, holds every kind of row the workspace has, its export's among them.
-    await page.goto('/organization/audit')
+    // The owner's audit log, read whole, holds every kind of row there is, the export's among them.
+    await page.goto('/settings/audit')
     await expect(page.getByRole('listitem').filter({ hasText: 'Exported a project' })).toContainText('Supplier contracts')
     // The members, each with when they were last seen.
-    await page.goto('/organization')
+    await page.goto('/settings')
     const members = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Members', exact: true }) })
     await expect(members.getByRole('listitem').filter({ hasText: 'Grace Hopper' })).toContainText('last seen')
     // The administration, from the account's menu, which offers it to owners and admins.
@@ -877,8 +881,8 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await ollama.getByRole('button', { name: 'Switch ollama on' }).click()
     await expect(ollama.getByRole('cell').nth(2)).toHaveText('on')
     await expect(ollama.getByRole('button', { name: 'Switch ollama off' })).toBeVisible()
-    // Each switch is a row of the workspace's audit log.
-    await page.goto('/organization/audit')
+    // Each switch is a row of the audit log.
+    await page.goto('/settings/audit')
     const switched = page.getByRole('listitem').filter({ hasText: 'Switched a model provider' })
     await expect(switched.filter({ hasText: 'ollama off' })).toHaveCount(1)
     await expect(switched.filter({ hasText: 'ollama on again' })).toHaveCount(1)
@@ -900,7 +904,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // What a receiver checks: the HMAC of the time and the body as sent, with the secret.
     const { t, v1 } = Object.fromEntries(hooked.signature.split(',').map((part) => part.split('=')))
     expect(createHmac('sha256', hookSecret).update(`${t}.${hooked.body}`).digest('hex')).toBe(v1)
-    await page.goto('/organization')
+    await page.goto('/settings')
     await webhooks.getByRole('button', { name: 'Deliveries' }).click()
     const log = webhooks.getByRole('region', { name: 'Deliveries to 127.0.0.1:18001' })
     await expect(log.getByRole('listitem').first()).toContainText('Delivered')
@@ -964,7 +968,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await listed.getByRole('button', { name: /^Notes on the invoice\.docx/ }).click()
     await expect(tabs.getByRole('tab', { name: /^Notes on the invoice\.docx/ })).toHaveCount(1)
     await expect(tab).toHaveAttribute('aria-selected', 'true')
-    await page.goto('/organization/audit')
+    await page.goto('/settings/audit')
     await page.getByLabel('What').selectOption('my_file_added')
     await expect(page.getByRole('listitem').filter({ hasText: 'by the agent in a chat' })).toContainText('a Word document, by the agent in a chat')
   })
@@ -1126,7 +1130,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.getByRole('button', { name: 'Back to the library' }).click()
     await expect(page.getByRole('treeitem', { name: /Delivery note DN-118\.txt/ })).toBeVisible()
     await expect(page.getByRole('treeitem', { name: /delivery-note-118\.md/ })).toBeVisible()
-    await page.goto('/organization/audit')
+    await page.goto('/settings/audit')
     await page.getByLabel('What').selectOption('mailbox_changed')
     await expect(page.getByRole('listitem').filter({ hasText: 'Changed a project’s address' })).toContainText('from 1 sender and its members, 1 added')
 
@@ -1152,7 +1156,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.getByRole('button', { name: 'Back to the library' }).click()
     await expect(page.getByRole('treeitem', { name: /credit-note-CN-12\.md/ })).toBeVisible()
     await expect(page.getByRole('treeitem', { name: /^Archive/ })).toBeVisible()
-    await page.goto('/organization/audit')
+    await page.goto('/settings/audit')
     await page.getByLabel('What').selectOption('connector_changed')
     await expect(page.getByRole('listitem').filter({ hasText: 'Changed a connected folder' })).toContainText(
       'Google Drive, Supplier files, into the project’s root',
@@ -1261,11 +1265,11 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await elsewhere.close()
 
     // The organisation's owners and admins see its links, and read each opening in the audit log, by nobody it knows.
-    await page.goto('/organization')
+    await page.goto('/settings')
     await expect(page.getByRole('listitem').filter({ hasText: 'An answer of a chat in Supplier contracts' })).toContainText('opened once')
     await expect(page.getByLabel(/^Let members share documents and answers by link/)).toBeChecked()
     await expectAccessible(page, "the organisation's share links")
-    await page.goto('/organization/audit')
+    await page.goto('/settings/audit')
     await page.getByLabel('What').selectOption('share_link_viewed')
     await expect(page.getByRole('listitem').filter({ hasText: 'Opened a share link' }).filter({ hasText: 'an answer' })).toContainText(
       'Someone with the link',

@@ -601,7 +601,7 @@ class Holdings:
                 labels=["status"],
             ),
             "stored": GaugeMetricFamily(
-                "emudoc_stored_bytes", "The bytes of the uploaded originals the workspace keeps."
+                "emudoc_stored_bytes", "The bytes of the uploaded originals Emudoc keeps."
             ),
             "jobs": GaugeMetricFamily(
                 "emudoc_jobs",

@@ -64,9 +64,9 @@ embedding the passages on the CPU is the slow part ("The embeddings endpoint", "
 
    This starts Postgres with pgvector, applies the migrations, and starts the API, a worker and
    the embeddings server, which downloads its model's 334 MB the first time.
-4. Open `APP_URL`. A new install opens its setup page, which makes the first admin and the
-   workspace ("The first run, and who signs up"): set it up before the address is public. Then
-   invite the team from the workspace's page.
+4. Open `APP_URL`. A new install opens its setup page, which makes the first admin and names
+   the team ("The first run, and who signs up"): set it up before the address is public. Then
+   invite the team from Settings.
 5. Back it up every night, `docker compose run --rm backup` from a timer, copy the backups off
    the server, and try a restore once ("Backups").
 
@@ -1237,14 +1237,14 @@ is served.
 
 ## The sample project
 
-The workspace the setup makes ("The first run, and who signs up") starts with a project named
+The install the setup makes ("The first run, and who signs up") starts with a project named
 "Sample: Acme supplier contract": a supplier's contract, three of its invoices, the price list,
 the delivery log, an email and meeting notes, which a question can read against each other (an
 invoice that bills 340 pallets without the contract's discount, two late deliveries). Everyone
 who joins later, by an invitation or a sign-up, finds it there; a member removed from their last
 organisation is given one of their own without it. `SAMPLE_PROJECT=false` turns it off.
 
-Nothing is indexed as the workspace is made. The image carries the files and what the pipeline
+Nothing is indexed as the install is set up. The image carries the files and what the pipeline
 made of them (`backend/app/sample/index.json`: blocks, outline, passages, summaries, facts), and
 the setup copies them in its own transaction: the files into the storage under the new
 documents' keys, the rows with new ids. So the copy calls no model and costs the organisation
@@ -1252,7 +1252,7 @@ nothing of its month; only the vectors are the deployment's, made by each docume
 which runs the embed stage alone at once (a few seconds against the compose file's server, the
 passages found by their words meanwhile) and records its `embed` usage as any document's does.
 The scan stage says the file is the app's own. The usage page leaves the project and its
-documents out of what the workspace holds, and it takes no uploads (409); its questions count as
+documents out of what Emudoc holds, and it takes no uploads (409); its questions count as
 any do, and a member deletes it like any project. The
 audit log records the copy as the app's own `sample_added`.
 
@@ -1280,15 +1280,15 @@ no search engine should list: `/robots.txt` turns every crawler away, and every 
 
 An install starts with no account (`backend/app/signups.py`). Until one exists every page sends
 to `/setup`, where whoever runs the install types the admin's name, address
-and password and the team's name. The page makes the account, its address confirmed, an owner of
-the workspace named so, which starts with the sample project ("The sample project"), and signs
+and password and the team's name. The page makes the account, its address confirmed, its owner,
+and names the team so, which starts with the sample project ("The sample project"), and signs
 it in. It is refused once any account exists, under a lock, so that two browsers at once make
 one admin. Until then whoever reaches the install first makes themselves its admin, so set it
 up before its address is public, or from the shell. A script makes the same without a browser,
 with no password, and prints the link that sets one:
 
 ```bash
-maintenance create-admin ada@example.com --name "Ada Lovelace" --workspace Acme   # refused once any account exists; the link works once, within a day
+maintenance create-admin ada@example.com --name "Ada Lovelace" --team Acme   # refused once any account exists; the link works once, within a day
 ```
 
 After that, people come in by invitation. The owner or admin who invites someone, or sends an
@@ -1303,16 +1303,17 @@ server's shell prints one:
 maintenance reset-password grace@example.com   # the link, working once within a day; the account's earlier ones stop
 ```
 
-The install holds that one workspace: nobody starts another, leaves it, joins it by their
-address's domain or deletes it. A member an owner or admin removes keeps their account, in no
-workspace, and signing in shows them a page that says so and to ask an admin; an invitation to
-their address brings them back.
+The install holds that one team, an organisation in the code, whose name, members and settings
+its owners and admins change in Settings (`/settings`); the screens name no workspace. Nobody
+starts another, leaves it, joins it by their address's domain or deletes it. A member an owner
+or admin removes keeps their account with no access, and signing in shows them a page that says
+so and to ask an admin; an invitation to their address brings them back.
 
 `SIGNUP_OPEN` is off by default: the sign-up form refuses every address alike, with a sentence
 that says to ask the team's admin, and a first sign-in through Google or Microsoft makes no
 account; the sign-in page offers no account either, and says to ask the team's admin for an
 invitation. Set to `true`, anyone who reaches the install signs up by the link mailed
-to their address, or through a provider, and joins the workspace as a member; a sign-up link
+to their address, or through a provider, and joins the team as a member; a sign-up link
 stops working once the sign-up is closed again. Either change
 takes effect at once, with no release.
 
@@ -1830,7 +1831,7 @@ once its lease runs out. Through Resend that is once: the message's key goes as 
   too ("Change address…"), an owner or admin moving their own at once once their password
   confirms it. The help menu sends nothing and offers no way to write, its links alone, the
   help pages' "Getting help" naming whom to write to from one's own mail, and the notices are
-  told in the app alone, the account page and the workspace's offering no email choice. Nobody
+  told in the app alone, the account page and Settings offering no email choice. Nobody
   can finish a sign-up, which `SIGNUP_OPEN` would offer. Every start says so, and the
   Administration page's services show the mail as none.
 
@@ -2010,7 +2011,7 @@ sync puts in the trash are rows of their own.
 
 A connector pauses, and its member connects it again, when the service no longer takes the grant
 (the member took the access back, or it lapsed), or when the member no longer may change the project;
-it goes, its grant with it, when they are removed from the workspace or their account is deleted, and
+it goes, its grant with it, when they are removed or their account is deleted, and
 when a member disconnects it, which gives the grant back to the service. Its documents stay in the
 library either way. A project in the trash holds its syncs back, which the page says. A connector whose
 folder was never chosen is forgotten after a day. The log names a connector by its id, never a
@@ -2072,7 +2073,7 @@ production refuses.
 ## Webhooks
 
 An organisation's owners and admins give its programs addresses to hear of its work at
-(`backend/app/webhooks.py`; the organisation page's Webhooks section says how a program checks a signature): `document.ready` and
+(`backend/app/webhooks.py`; the Webhooks section of Settings says how a program checks a signature): `document.ready` and
 `document.failed` once a document's indexing ended and none is to run after it. The end of the
 job that brings each about announces it, and each delivery is a job of its own,
 `deliver_webhook`, with the indexers: the body is the versioned API's document in an envelope (`{id, type, created_at, data}`, listed in the contract's `webhooks`), signed
@@ -2100,8 +2101,8 @@ summary and how far it is indexed) goes to a company the organisation chose.
 What the app removes on its own, in the worker's housekeeping round (a minute after start, then
 every six hours), and so what a team can tell its members is kept, and for how long:
 
-- **Chats** are kept until a member deletes them, unless the workspace's owners and admins
-  choose a number of days on its page (`organizations.chat_days`); then they go once their last
+- **Chats** are kept until a member deletes them, unless the owners and admins choose a
+  number of days in Settings (`organizations.chat_days`); then they go once their last
   question is older (`prune_chats` in `backend/app/retention.py`), and a chat whose answer is
   still being written stays until it is settled. A chat in the trash goes at whichever comes
   first, this or the trash's 30 days.
@@ -2122,9 +2123,9 @@ every six hours), and so what a team can tell its members is kept, and for how l
   until the try is done with it.
 - **Invitations** go when they are accepted or revoked, and an expired one 30 days after it
   expired, with the address it was sent to (`backend/app/invitations.py`).
-- **Audit log rows** go once they are older than the workspace keeps them
+- **Audit log rows** go once they are older than Settings keep them
   (`organizations.audit_days`, `prune_audit` in `backend/app/audit.py`): a year until its owners
-  and admins choose fewer or more days, or none to keep them until the workspace goes. A row
+  and admins choose fewer or more days, or none to keep them until the install goes. A row
   holds the client's address it was recorded from; an account's purge clears it from the rows
   of that account.
 - **A deleted account** goes 14 days after its user asked (`DELETION_GRACE` in
@@ -2138,8 +2139,8 @@ every six hours), and so what a team can tell its members is kept, and for how l
   log names accounts by id only.
 - **What the notices were about** ("Mail"): an upload's row, which names who sent
   its files, stays as long as its project, and forgets them when their account goes; a notice in
-  a member's notification centre goes after `NOTIFICATION_DAYS` (90), read or not, and those
-  about the workspace when they are removed from it.
+  a member's notification centre goes after `NOTIFICATION_DAYS` (90), read or not, and a
+  member's when they are removed.
 
 Backups (and a bucket's object versions) keep a purged account until they expire, so that window,
 `BACKUP_DAYS`, is the outer bound of a deletion. A restore must not bring the account back, so each purge leaves a record in the storage, `erasures/users/<id>-<created>.json`,
@@ -2150,7 +2151,7 @@ must leave `erasures/` as it is: restored to an older point, it forgets the purg
 ("Backups", below). The records are kept for good. They say nothing about the person, and
 backups may be kept for any length of time.
 
-The workspace itself is not deleted from the app, since it is the install: drop the database and
+The team itself is not deleted from the app, since it is the install: drop the database and
 the storage to start over.
 
 Logs carry no email address of the app's making: a refused sign-in names the address by its
@@ -2949,7 +2950,7 @@ value.
 | `emudoc_jobs{kind,state}` | Jobs `due` (to be claimed now), `waiting` (a retry's backoff, or the next UTC day), `running`, and `failed` (kept 30 days for `failed-jobs`) |
 | `emudoc_job_oldest_due_seconds{kind}` | How long the oldest due job has waited for a worker: the backlog's age |
 | `emudoc_answers_in_flight` | Answers queued or being written (`MAX_ANSWERS` holds each organisation to 20) |
-| `emudoc_stored_bytes` | The bytes of the uploaded originals the workspace keeps |
+| `emudoc_stored_bytes` | The bytes of the uploaded originals Emudoc keeps |
 | `emudoc_spent_today{currency}`, `emudoc_daily_spend_cap{currency}` | The known cost of the models' work since midnight UTC (`MODEL_PRICES`), and `DAILY_SPEND_CAP` (0 for none) |
 | `emudoc_db_table_rows{table,state}` | Each of the app's tables' rows, `live` and `dead` (waiting for vacuum), as the server's statistics estimate them ("Vacuum") |
 | `emudoc_db_oldest_transaction_seconds` | How long the app's role's oldest open transaction has been holding vacuum back; 0 for none |
@@ -3010,7 +3011,7 @@ Per organisation, the figures are the usage rows the app records as it works, no
 `python -m app.maintenance costs`, run as the operator's other commands are ("The image"),
 prints what each organisation's model use cost over the last 30 days, or `--days`, up to today
 in UTC, costliest first, all of them together against `DAILY_SPEND_CAP`. An install holds
-one workspace, so its row and the total agree; a database that holds several, as development's
+one team, so its row and the total agree; a database that holds several, as development's
 may, lists each:
 
 ```text
@@ -3061,8 +3062,8 @@ from then on, and "unpriced" means tokens without one: expected of an embeddings
 deployment's own, as above, which no provider bills, and a gap in the daily cap for a
 model a provider bills. `usage <slug>` breaks one organisation down by day, kind and unit,
 the questions asked among them (`answer` in `questions`, one a question, written as it is
-asked); the workspace's members read its pages and questions by day and by month on its usage
-page (`/organization/usage`), and its owners and admins what the models cost there too.
+asked); the members read its pages and questions by day and by month on the usage page
+(`/settings/usage`), and the owners and admins what the models cost there too.
 The command reads the database and changes nothing; an organisation is named by its slug and
 name, never a member's address. `costs --days 1` is today's, which the spending warning
 ("What the worker mails") names.
@@ -3278,14 +3279,14 @@ with a release, never by hand (the contract is `backend/app/api/v1/openapi.json`
 
 Members write for help from that menu: a problem, a question or an idea, in their own words.
 Where `SUPPORT_EMAIL` names an address, a team's helpdesk, the app mails it there; otherwise
-it mails each of the workspace's owners and admins but the member who wrote, a mail each, and
+it mails each of the owners and admins but the member who wrote, a mail each, and
 a sole owner or admin is told the message would come back to them. It goes from `MAIL_FROM`,
 with a `Reply-To` of the member's address, so a reply from whoever reads it goes to them. The
 subject is the app's own words and a reference, "A member reports a problem, reference
 3f9c…", and the body their words with what its reader needs to find what they met:
 
 - their name and address, whether the address is confirmed, their user id and role;
-- the workspace's name, slug and id, and the member's role in it;
+- the team's name, slug and id (the organisation's in the code), and the member's role in it;
 - the page they wrote from, as its path with the ids its query names (an open chat's, a
   folder's), never a search's words;
 - the reference of the last request the page saw refused or failed, and its status;
@@ -3300,7 +3301,7 @@ nothing of it: no table, no audit row, no log line holds the member's words. The
 answers with the reference and where the message went; a member writes `RATE_FEEDBACK`
 messages an hour (10), past which the menu says when to try again. Where no relay is set
 ("Mail"), the message would reach the log by its subject alone, so the menu sends none: it names
-`SUPPORT_EMAIL`, or else the workspace's owners and admins, to write to from the member's own
+`SUPPORT_EMAIL`, or else the owners and admins, to write to from the member's own
 mail, each a link to a mail that carries the page and the failed request's reference.
 
 ### The status page
@@ -3340,22 +3341,21 @@ offers its own source: it publishes its copy where its members can reach it and 
 
 ## The Administration page
 
-The workspace's owners and admins read on its Administration page (`/admin`, from the account's
-menu or the workspace page) what the maintenance commands print, in a browser and without a
+The owners and admins read on the Administration page (`/admin`, from the account's menu or
+Settings) what the maintenance commands print, in a browser and without a
 shell on the machine: the job queue, the running jobs with their leases, the dead letters with
 why each failed and the workers seen in the last day, with a warning when none runs (`jobs`,
 `failed-jobs`); the models and services: the models each variable names, the providers and
 which are switched off, the embeddings endpoint, the scanner, the storage, the database, and
 everything the worker's watch sees wrong now, asked afresh, with since when it has been mailing
-each ("What the worker mails"); and what the workspace's model use cost over 7, 30 or 90 days
-against `DAILY_SPEND_CAP`, by kind of work and model (`costs`). The workspace page's members
-list says when each member was last seen, to the owners and admins alone. What the page shows is
-what the commands print, never what a document, a question or an answer says. The jobs and the
-costs are the workspace's own, with the jobs of no organisation such as mail about an account;
+each ("What the worker mails"); and what the models cost over 7, 30 or 90 days against
+`DAILY_SPEND_CAP`, by kind of work and model (`costs`). The members list in Settings says when
+each member was last seen, to the owners and admins alone. What the page shows is what the
+commands print, never what a document, a question or an answer says. The jobs and the costs are
+the team's own, with the jobs of no organisation such as mail about an account;
 the workers, the models and the services are the install's.
 
-It changes two things, as the commands do, each a row of the workspace's audit log naming the
-admin:
+It changes two things, as the commands do, each a row of the audit log naming the admin:
 
 - **Failed documents queued again.** Under Jobs, "Run again" on a failed index job, or "Run
   every failed document again", queues each document from the stage it stopped at, as
@@ -3373,8 +3373,8 @@ admin:
 
 The page is the members' app's own, held by role: a member or a viewer is refused its routes
 (`/api/organization/jobs`, `/services`, `/costs`, `/providers/…`) with 403 and sees no link to
-it. Two-factor sign-in for the admins is the workspace's choice, "Require two-factor sign-in"
-on the workspace page, which holds everyone who works in it.
+it. Two-factor sign-in for the admins is a choice in Settings, "Require two-factor sign-in",
+which holds everyone who works in Emudoc.
 
 ## Runbooks
 
@@ -3595,8 +3595,8 @@ The spending warning ("Emudoc has spent 80 % of …"), `EmudocSpendNearCap`, or 
 budget alert:
 
 1. `maintenance costs --days 1`: what today's work cost, by kind of work and model;
-   `maintenance usage <slug>` breaks the workspace's down by day, kind and unit.
-2. `DAILY_SPEND_CAP` holds the workspace at the day's cap (questions refused, indexing held
+   `maintenance usage <slug>` breaks the team's down by day, kind and unit.
+2. `DAILY_SPEND_CAP` holds Emudoc at the day's cap (questions refused, indexing held
    until midnight UTC); raised in the settings, it takes effect at the next start.
 3. A provider switched off on the Administration page (or `DISABLED_PROVIDERS`) stops its bill
    at once.
@@ -3798,9 +3798,9 @@ is); "needed for" is what one choice brings with it.
 | `SENTRY_ENVIRONMENT` | `ENVIRONMENT` | | What the tracker files the reports under |
 | `LOCAL_ACCOUNT` | `false` | refused when true | Requests without a session act as a local owner, for development |
 | `APP_URL` | the request's origin | required | Where members reach the app: the links in mail, the OAuth redirect |
-| `SIGNUP_OPEN` | `false` | | Whether anyone who reaches the install may make an account, which joins the workspace ("The first run, and who signs up") |
+| `SIGNUP_OPEN` | `false` | | Whether anyone who reaches the install may make an account, which joins the team ("The first run, and who signs up") |
 | `SESSION_DAYS` | `30` | | How long a sign-in lasts; an organisation may sign its members in again sooner |
-| `SAMPLE_PROJECT` | `true` | | Whether the workspace the setup makes starts with the sample project ("The sample project") |
+| `SAMPLE_PROJECT` | `true` | | Whether the install the setup makes starts with the sample project ("The sample project") |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | the proxy's address | uvicorn's: whose `X-Forwarded-*` headers are believed ("TLS at a reverse proxy") |
 | `TMPDIR` | `/tmp` | | Where uploads pass through and a worker copies an original to ("The image") |
 | `EMUDOC_VERSION` | `unknown` in an image built without `VERSION`, `development` in a checkout | | The image's `VERSION`, which `/api/health` names; not set by hand |
@@ -3935,7 +3935,7 @@ and the like), named on its models' pages.
 
 | Variable | Default | In production | What |
 | --- | --- | --- | --- |
-| `SUPPORT_EMAIL` | none | | Where members write for help, from the app's help menu, in place of the workspace's owners and admins ("Support"); the mail to an address an account left names it |
+| `SUPPORT_EMAIL` | none | | Where members write for help, from the app's help menu, in place of the team's owners and admins ("Support"); the mail to an address an account left names it |
 | `STATUS_PAGE_URL` | none | | The status page outside the deployment that the help menu links to ("The status page") |
 | `SOURCE_URL` | none | | Where the source of the running code is, which the help menu's "Source code" offers every member as the AGPL asks; unset, the public repository at the running release's tag ("The source code") |
 | `BACKUP_DAYS` | none | | How long the backups are kept: `backup` removes its older ones, and the bucket's earlier versions are held to it ("Backups") |

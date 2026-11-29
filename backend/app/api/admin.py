@@ -58,7 +58,7 @@ from app.usage import OrganizationCost, model_costs, organization_costs
 from app.watch import look
 
 ADMINS_ONLY = (
-    "Only the owners and admins of the workspace can open its administration: the jobs, the "
+    "Only the owners and admins can open the Administration page: the jobs, the "
     "services, the model providers and what the models cost. Ask one of them, if something "
     "there needs doing."
 )

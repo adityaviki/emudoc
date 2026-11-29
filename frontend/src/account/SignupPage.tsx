@@ -21,7 +21,7 @@ const ASK_AGAIN = (
  * The start of a new account: the address alone, which is mailed the link to the page that makes
  * the account (FinishSignupPage). The server answers alike whether the address has an account or
  * not, and this page says the same either way; the mail tells an address that has one how to sign
- * in instead. An account made through a provider needs no link. The account joins the team's workspace. While
+ * in instead. An account made through a provider needs no link. The account joins the team. While
  * sign-up is closed, as an install starts, the page says to ask the team's admin (backend/app/signups.py).
  */
 export function SignupPage() {
@@ -88,7 +88,7 @@ export function SignupPage() {
   return (
     <AuthCard
       title="Create your account"
-      intro="You join your team's workspace, to upload documents into and ask questions about."
+      intro="You join your team in Emudoc, to upload documents and ask questions about them."
       footer={signIn}
     >
       <ProviderButtons next={next} verb="Sign up" />
@@ -183,8 +183,8 @@ export function FinishSignupPage() {
       title="Finish creating your account"
       intro={
         <>
-          For <span className="font-medium text-ink">{email}</span>. You join your team's workspace, to upload documents
-          into and ask questions about.
+          For <span className="font-medium text-ink">{email}</span>. You join your team in Emudoc, to upload documents
+          and ask questions about them.
         </>
       }
     >

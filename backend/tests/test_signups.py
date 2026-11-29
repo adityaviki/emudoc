@@ -118,7 +118,7 @@ def test_two_setups_at_once_make_one_admin(client, session, signed_in_only):
 
 def test_the_setup_needs_a_workspace_name_and_a_password(client, signed_in_only):
     blank = set_up(client, workspace="   ")
-    assert blank.status_code == 400 and "Give the workspace a name" in blank.json()["detail"]
+    assert blank.status_code == 400 and "Type your team's name" in blank.json()["detail"]
     short = set_up(client, password="short")
     assert short.status_code == 422
     # Nothing was made by any of them.
@@ -128,7 +128,7 @@ def test_the_setup_needs_a_workspace_name_and_a_password(client, signed_in_only)
 def test_the_create_admin_command_sets_up_the_install_with_a_link_to_its_password(
     client, session, capsys, signed_in_only
 ):
-    main(["create-admin", "Ada@Example.com", "--name", "Ada", "--workspace", "Acme"])
+    main(["create-admin", "Ada@Example.com", "--name", "Ada", "--team", "Acme"])
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith(
         "ada@example.com is the admin of Acme, which starts with the sample project. Open this "

@@ -103,8 +103,8 @@ reading got one wrong, set it yourself with "Edit details" on the document's tab
 kept whenever the document is read again or given a new version, and the dialog shows what the
 reading found beside it, with "Use the reading" to take that again. A type is kept in lower case,
 as the reading writes it. A document whose words are too few to tell its language, such as a log
-of dates and amounts, is searched in the language the workspace chose on its page; so is one
-whose language you set to the workspace's.
+of dates and amounts, is searched in the language chosen in Settings; so is one whose
+language you set to "As in Settings".
 
 The language also says how a document's dates and amounts are read into its facts: in a German
 invoice "03.04.2026" is the 3rd of April and "1.250" is one thousand two hundred and fifty, where
@@ -144,8 +144,8 @@ The upload client sends a folder from your computer into a project, its folders 
 goes on sending each file a scanner saves to a folder. It is one file,
 [emudoc_upload.py]($upload_client), which Python $oldest_python or later runs: a Mac's own
 `python3` will do, and on Windows install Python and type `py` in place of `python3`. It needs an
-API key that reads and writes, which an owner or admin makes on the workspace's page
-([The workspace, members and roles](/help/workspace)), in the variable `$key_variable`
+API key that reads and writes, which an owner or admin makes in Settings
+([Settings, members and roles](/help/settings)), in the variable `$key_variable`
 rather than on the command line (`export $key_variable=emk_…` on a Mac or Linux, `set
 $key_variable=emk_…` on Windows). Then:
 

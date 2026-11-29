@@ -13,7 +13,7 @@ describe('feedbackPage', () => {
   it('keeps the path and the ids of what is open, in the order the workspace names them', () => {
     expect(feedbackPage('/projects/12/documents/34', '?page=3&chat=7')).toBe('/projects/12/documents/34?chat=7&page=3')
     expect(feedbackPage('/projects/12', '?chat=new&trash')).toBe('/projects/12?chat=new&trash=')
-    expect(feedbackPage('/organization/usage', '')).toBe('/organization/usage')
+    expect(feedbackPage('/settings/usage', '')).toBe('/settings/usage')
   })
 
   it("leaves out a search's words and anything that is not an id", () => {
@@ -52,11 +52,11 @@ describe('attachedWords', () => {
 })
 
 describe('whom the help menu writes to', () => {
-  it("is the server's address for help where it names one, else the workspace's owners and admins", () => {
+  it("is the server's address for help where it names one, else the owners and admins", () => {
     expect(writeHeading('help@example.com')).toBe('Write to support')
-    expect(writeHeading(null)).toBe("Write to your workspace's admins")
+    expect(writeHeading(null)).toBe('Write to your admins')
     expect(sentTo('help@example.com')).toBe('help@example.com')
-    expect(sentTo(null)).toBe("your workspace's admins")
+    expect(sentTo(null)).toBe('your admins')
   })
 })
 
@@ -64,6 +64,6 @@ describe('where the install mails nothing', () => {
   it("has the help pages name whom to write to from the member's own mail, where the menu offers no way", () => {
     expect(stillStuck(true, null)).toBe('Still stuck? The question mark in the header says whom to write to.')
     expect(stillStuck(false, 'help@example.com')).toBe('Still stuck? Write to help@example.com from your own email.')
-    expect(stillStuck(false, null)).toBe("Still stuck? Write to one of your workspace's owners or admins from your own email.")
+    expect(stillStuck(false, null)).toBe('Still stuck? Write to one of the owners or admins from your own email.')
   })
 })

@@ -1,5 +1,5 @@
 // The bell in the header: how many of the user's notices are unread, asked every minute, and the
-// notification centre it opens, their notices of the workspace, the newest first. Opening one
+// notification centre it opens, their notices of the organisation, the newest first. Opening one
 // marks it read and goes to its page. While the browser is told to show the notices as they come
 // (the account page), one that arrives while the tab is hidden is shown as the browser's own
 // notification too.

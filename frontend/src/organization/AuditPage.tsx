@@ -35,15 +35,15 @@ export function AuditPage() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl px-6 py-10">
-        <Link to="/organization" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
+        <Link to="/settings" className="inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
           <ArrowLeft className="size-3.5" />
-          {me.organization.name}
+          Settings
         </Link>
         <div className="mt-3 mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Audit log</h1>
             <p className="mt-1 text-[13px] text-muted">
-              Who signed in, changed, shared or deleted what in {me.organization.name}, and when. It never holds what a
+              Who signed in, changed, shared or deleted what, and when. It never holds what a
               document or a question says.
             </p>
           </div>
@@ -54,7 +54,7 @@ export function AuditPage() {
           )}
         </div>
         {!admin ? (
-          <Notice tone="info">Only the owners and admins of the workspace read its audit log.</Notice>
+          <Notice tone="info">Only the owners and admins read the audit log.</Notice>
         ) : (
           <>
             <div className="mb-4 grid gap-2 text-[13px] sm:grid-cols-[2fr_1fr_1fr]">

@@ -197,7 +197,7 @@ CODE_UNCHECKABLE = (
 MFA_FIRST = "Sign in with your password first."
 WRONG_PASSWORD = "The password is not right."
 TYPE_EMAIL = "Type the email address of your account to confirm."
-NAME_THE_WORKSPACE = "Give the workspace a name: your team's or your company's."
+NAME_THE_WORKSPACE = "Type your team's name, or your company's."
 UNKNOWN_ZONE = "Choose a time zone from the list, such as Europe/Berlin or UTC."
 SAME_ADDRESS = "That is your account's address already. Type the new one."
 LOCAL_ADDRESS = (
@@ -212,9 +212,9 @@ ADDRESS_TAKEN = (
 # by an owner or admin (`make_email_link` in app/api/organizations.py), and an owner or admin,
 # with nobody above them to ask, moves at once.
 ASK_FOR_THE_LINK = (
-    "This workspace sends no email, so a new address cannot be confirmed by a link mailed to it. "
-    "Ask one of its owners or admins for the link that moves your account, which they make from "
-    "the members list on the workspace's page."
+    "This Emudoc sends no email, so a new address cannot be confirmed by a link mailed to it. "
+    "Ask one of the owners or admins for the link that moves your account, which they make from "
+    "the members list in Settings."
 )
 ADDRESS_HELD = "That address is another Emudoc account's already. Choose another."
 # Whom the old address is told to write to when its account moved without its owner asking,
@@ -239,7 +239,7 @@ INVITATION_HAS_ACCOUNT = (
 )
 LOCAL_INVITATION = (
     "The local account cannot accept an invitation: without a session there is nothing to keep "
-    "the workspace it joins in. Sign in with an account to accept the invitation."
+    "the team it joins in. Sign in with an account to accept the invitation."
 )
 # What a guess is refused with once its guesser has used up the hour's failed sign-ins
 # (`_refuse_paused`): the browsers that have not signed in with the address together, whether
@@ -260,7 +260,7 @@ PAUSED_SESSION = (
 # The new password that ends a pause: reset through a mailed link, or, where the install mails
 # nothing, through a link one of the workspace's owners or admins makes (app/signups.py).
 RESET_MAILED = "reset your password from the sign-in page"
-RESET_HANDED = "ask one of your workspace's admins for a link that sets a new password"
+RESET_HANDED = "ask one of the admins for a link that sets a new password"
 
 
 class Guesser(NamedTuple):

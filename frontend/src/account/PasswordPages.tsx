@@ -33,7 +33,7 @@ export function ForgotPasswordPage() {
     return (
       <AuthCard title="Ask your admin for a link" footer={BACK_TO_LOGIN}>
         <p className="text-[13px] leading-relaxed text-muted">
-          This workspace sends no email, so the link to set a new password comes from one of its owners or admins. Ask
+          This Emudoc sends no email, so the link to set a new password comes from one of the owners or admins. Ask
           one of them to make you one: they find it beside your name in the members list.
         </p>
       </AuthCard>

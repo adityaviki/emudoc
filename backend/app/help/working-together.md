@@ -4,7 +4,7 @@
 
 The library shows two lists under its search box, each opened and closed by its heading. **My
 files** holds your own Word documents and Excel workbooks in the project, which only you see:
-nobody else does, the workspace's owners and admins included. **Project files**, below it, holds
+nobody else does, the owners and admins included. **Project files**, below it, holds
 the documents and folders every member of the project sees.
 Right-click the My files heading or the list's empty space for "Upload files" and "Upload a
 folder", up to $my_files files in a project, and "New folder": keep them in folders of your own as
@@ -46,6 +46,6 @@ document and lets its file be downloaded; an answer's shows the question, the an
 passages it cites, and nothing else of the project. A document or an answer has up to
 $share_links links running, each listed under "Links running" with how often it was opened, and
 "Revoke" stops one at once. Whoever may change the project makes links; the member who made one
-revokes it, as the workspace's owners and admins may, who see every running link on the
-workspace's page under Share links and can turn sharing by link off for everyone. A link stops
+revokes it, as the owners and admins may, who see every running link in Settings under
+Share links and can turn sharing by link off for everyone. A link stops
 too when the member who made it is removed, becomes a viewer or no longer sees the document.

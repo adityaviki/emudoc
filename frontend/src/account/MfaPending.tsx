@@ -1,4 +1,4 @@
-// Shown instead of the app while the workspace requires two-factor sign-in and the account signs in
+// Shown instead of the app while Settings require two-factor sign-in and the account signs in
 // without it (backend/app/security.py): it can set up an authenticator app or sign out; the server
 // refuses it everything else (get_secured_account in backend/app/api/deps.py).
 

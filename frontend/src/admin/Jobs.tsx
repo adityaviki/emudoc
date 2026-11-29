@@ -1,4 +1,4 @@
-// The `jobs` and `failed-jobs` commands' report for the workspace: each kind's jobs by state,
+// The `jobs` and `failed-jobs` commands' report for the organisation: each kind's jobs by state,
 // the running ones with their leases, the dead letters with why each failed, whose documents are
 // queued again from here as `failed-jobs --requeue` queues them, and the workers seen lately.
 

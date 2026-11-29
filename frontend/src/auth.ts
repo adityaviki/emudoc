@@ -20,12 +20,12 @@ function whoIsSignedIn(): Promise<SignedIn | null> {
   return auth.me()
 }
 
-/** Whoever is signed in, a member removed from the workspace too; null when nobody is. */
+/** Whoever is signed in, a member removed from the organisation too; null when nobody is. */
 export const MeContext = createContext<SignedIn | null>(null)
 
 /**
  * The signed-in member. Only pages inside the signed-in shell may ask, which shows a member removed from the
- * workspace nothing else, so there always is one.
+ * organisation nothing else, so there always is one.
  */
 export function useMe(): Me {
   const me = useContext(MeContext)
