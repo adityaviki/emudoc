@@ -14,6 +14,11 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ## Unreleased
 
+### Users
+
+- The library's search box now reads "Search files by name or content", which says what it
+  finds: the files whose names hold your words and the passages that do.
+
 ## 0.2.0 (2026-11-27)
 
 ### Users

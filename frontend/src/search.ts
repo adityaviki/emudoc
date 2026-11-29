@@ -104,4 +104,4 @@ export function hitUrl(hit: Pick<SearchAllHit, 'project_id' | 'document_id' | 'p
  * What the library's box searches, as its placeholder says: the files' names and the documents' text, or, while the
  * search's filter narrows its passages, within those documents.
  */
-export const librarySearchPlaceholder = (narrowed: boolean) => (narrowed ? 'Search within these documents' : 'Search names and text')
+export const librarySearchPlaceholder = (narrowed: boolean) => (narrowed ? 'Search within these documents' : 'Search files by name or content')
