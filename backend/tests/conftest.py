@@ -159,8 +159,8 @@ os.environ["PWNED_PASSWORDS_URL"] = ""
 os.environ["SMTP_URL"] = os.environ["RESEND_API_KEY"] = ""
 os.environ["RESEND_WEBHOOK_SECRET"] = os.environ["MAIL_EVENTS_QUEUE"] = ""
 os.environ["INBOUND_DOMAIN"] = os.environ["INBOUND_MAIL_QUEUE"] = ""
-# No model has a price, whatever `.env` says; a test sets its own with
-# `monkeypatch.setattr(get_settings(), "model_prices", …)`.
+# No model has a price, whatever `.env` says (nor from the app's table, below); a test sets its
+# own with `monkeypatch.setattr(get_settings(), "model_prices", …)`.
 os.environ["MODEL_PRICES"] = ""
 # The authenticators' secrets are encrypted with development's key, whatever `.env` names;
 # tests/test_encrypted.py sets keys of its own.
@@ -193,6 +193,7 @@ from pydantic_ai.messages import (  # noqa: E402
 from pydantic_ai.usage import RequestUsage, RunUsage  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+import app.prices  # noqa: E402
 from app import config as app_config  # noqa: E402
 from app.accounts import Account, local_account  # noqa: E402
 from app.api.deps import SAME_APP_HEADER, SessionDep, get_person  # noqa: E402
@@ -225,6 +226,9 @@ from app.switches import switched_off  # noqa: E402
 # in the suite it copies nothing, so a developer's model keys reach no test, which call no
 # provider. tests/test_llm.py points it at a file of its own.
 app_config.ENV_FILE = STORAGE_ROOT / "no.env"
+# No model has a price the app ships with either (app/prices.py): the suite's models are in its
+# table, and every usage row would carry a cost. tests/test_prices.py puts the table back.
+app.prices.TABLE = STORAGE_ROOT / "no-prices.json"
 
 # The standard test string every scanner flags, in two halves so that this file itself is not
 # flagged by one; a test writes it whole into a file to have that file quarantined.

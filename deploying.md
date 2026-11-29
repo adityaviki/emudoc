@@ -983,10 +983,20 @@ each configured model what the app asks of it.
 
 **What they cost.** The team pays its providers directly. Indexing reads each document once, a
 request or a few for a short one and a request a page for a scan; an answer is a few requests,
-up to `AGENT_MAX_TURNS` (12). `MODEL_PRICES` gives each model's price per million tokens in and
-out (`google:gemini-3.5-flash-lite=0.30/2.50`), so that every usage row carries its cost: the
-cost shows under each answer and document, on the usage page and the Administration page, and
-`maintenance costs` prints it by kind of work and model. `DAILY_SPEND_CAP` is the most a day may
+up to `AGENT_MAX_TURNS` (12). Every usage row carries its cost by the model's price per million
+tokens in and out: the cost shows under each answer and document, on the usage page and the
+Administration page, and `maintenance costs` prints it by kind of work and model. The app ships
+a table of prices (`backend/app/prices.py`), what Gemini's API, Vertex AI, Anthropic, OpenAI and
+OpenRouter list for their models in USD, read from LiteLLM's table and OpenRouter's list on the
+day the table says, so a model of theirs needs no price typed: the start names the prices it
+took from the table and that day ("Priced by the app's table, read on 2026-11-29, in USD per
+million tokens in/out: google:gemini-3.5-flash-lite 0.3/2.5; …"). `MODEL_PRICES` names a price
+of its own (`google:gemini-3.5-flash-lite=0.30/2.50`), which wins over the table: for a model
+it does not hold, such as one on the deployment's own machines (`ollama:` or another server
+that speaks OpenAI's API) or the embeddings', for one the team pays otherwise than its
+provider lists, or for a price changed since the table was read, which the next release
+follows. The table counts only while `PRICE_CURRENCY` is USD; in another currency every price
+is `MODEL_PRICES`'s. `DAILY_SPEND_CAP` is the most a day may
 spend by those prices: past it, questions are refused and indexing waits until midnight UTC
 ("The models are spending fast"). Set a budget at each provider too (Google Cloud's billing
 budgets for a Gemini key, the Anthropic console's spend limits, OpenRouter's credit limit): the
@@ -1001,7 +1011,8 @@ four settings, an alias its provider moves to a newer model when it likes: a nam
 `openrouter/auto`. Behind an alias the model changes without a release of the deployment, and
 with it the price (`MODEL_PRICES` is keyed by the name) and the answers. Name the version the
 provider lists, as `google:gemini-3.5-flash-lite`. Changing a model is then a release of its
-own: the setting, its key, its price in `MODEL_PRICES`, and `python -m app.maintenance models`,
+own: the setting, its key, its price (the app's table, or `MODEL_PRICES`), and `python -m
+app.maintenance models`,
 below.
 
 **A fallback.** `INDEX_FALLBACK_MODEL` and `AGENT_FALLBACK_MODEL` name the model asked when the
@@ -1029,8 +1040,9 @@ bill while Claude indexes and answers. A fallback is sent what its primary is, s
 everything a primary is: its provider's terms must forbid training on what it is sent,
 `GOOGLE_PAID_TIER` says so of a `google:` one, its address may not be plain HTTP off the
 own network, and its key must be in the environment: a start refuses a fallback that cannot be
-set up, as it would its primary. It needs its price in `MODEL_PRICES`, or what it answers
-counts nothing against the spending cap: production refuses `DAILY_SPEND_CAP` without one. A production start without a fallback for a kind of work
+set up, as it would its primary. It needs a price, from the app's table or `MODEL_PRICES`, or
+what it answers counts nothing against the spending cap: production refuses `DAILY_SPEND_CAP`
+without one. A production start without a fallback for a kind of work
 warns, saying what stops while the model cannot answer; a deployment that keeps to one
 provider on purpose lives with the line. The process says at start which models do the work:
 "Documents are indexed by google:gemini-3.5-flash-lite, and by anthropic:claude-haiku-5-5 when
@@ -1062,17 +1074,17 @@ facts of a short delivery note and the number on a page the app draws (a model t
 images would fail every scan), a model for answering one turn with the agent's tools, in which it
 must call one (one that answers without would answer questions without reading the documents).
 It prints each request's outcome, how long it took and what the model used, says when a model
-has no price in `MODEL_PRICES`, records nothing as an organisation's usage, and exits with 1 when
+has no price, in `MODEL_PRICES` or the app's table, records nothing as an organisation's usage, and exits with 1 when
 a model failed or answered in a way the app cannot use:
 
 ```text
 INDEX_MODEL: ollama:qwen3-vl:4b
   ok      an indexing request: read note 12 and 40 pallets (13.1 s)
   ok      a scanned page: read 'Invoice 4711' (41.1 s)
-          2 calls, 1,278 tokens in, 2,177 out; MODEL_PRICES has no price for it, so the daily spending cap counts none
+          2 calls, 1,278 tokens in, 2,177 out; no price in MODEL_PRICES or the app's table, so the daily spending cap counts none
 AGENT_MODEL: ollama:qwen3.5:4b
   ok      a turn with the agent's tools: called list_documents (11.5 s)
-          1 call, 1,645 tokens in, 150 out; MODEL_PRICES has no price for it, so the daily spending cap counts none
+          1 call, 1,645 tokens in, 150 out; no price in MODEL_PRICES or the app's table, so the daily spending cap counts none
 AGENT_FALLBACK_MODEL: ollama:gemma3:4b
   FAILED  a turn with the agent's tools: The request to gemma3:4b failed (400). The provider's error code: invalid_request_error. (0.0 s)
 ollama:gemma3:4b did not answer as the app asks; until it does, the work above fails or falls back. Fix the setting or the key, or name another model.
@@ -1217,7 +1229,8 @@ these places (October 2026):
 The mail goes to the provider account's address, so make it the operator's shared one (the
 `ALERT_EMAIL` address serves), not one person's. When a retirement is announced, name the
 replacement as the fallback first and run `models`; then make it the primary, put the old one's
-replacement or another provider's model in the fallback, and move `MODEL_PRICES`. A model that
+replacement or another provider's model in the fallback, and move any price `MODEL_PRICES`
+names for them. A model that
 retires unnoticed fails with 404, and the fallback answers while the log says the model "was not
 found, or is served no longer"; the next start warns of it, or refuses when no model of its work
 is served.
@@ -3042,7 +3055,8 @@ and pages drawn ask no prompt and are in no line.
 A day that reached the cap is one on which every question was refused and indexing waited
 for midnight UTC; the answers are those that called a model, counted once
 however many runs they took, and the pages those its uploads brought in. A cost is what the
-rows were priced at when they were recorded (`MODEL_PRICES`), so a price added later counts
+rows were priced at when they were recorded (`MODEL_PRICES`, or the app's table), so a price
+added later counts
 from then on, and "unpriced" means tokens without one: expected of an embeddings server of the
 deployment's own, as above, which no provider bills, and a gap in the daily cap for a
 model a provider bills. `usage <slug>` breaks one organisation down by day, kind and unit,
@@ -3488,9 +3502,10 @@ A new model is a release of its own, tried as a fallback first:
 1. It must keep the app's promises: terms that forbid training on what it is sent, billing
    on and `GOOGLE_PAID_TIER` for a `google:` one ("What leaves the deployment"), and a version
    in its name, not an alias.
-2. Name it as the fallback of its kind of work, with its key where the secrets are and its
-   price in `MODEL_PRICES` (production refuses `DAILY_SPEND_CAP` with a model it cannot price),
-   and release.
+2. Name it as the fallback of its kind of work, with its key where the secrets are and, unless
+   the app's table prices it (the start says which prices it took from there), its price in
+   `MODEL_PRICES` (production refuses `DAILY_SPEND_CAP` with a model it cannot price), and
+   release.
 3. `maintenance models`: every model answers as the app asks, the new one among them.
 4. Make it the primary, with the old one or another provider's model as its fallback, and
    release; `maintenance golden` says it answers the sample's questions as known.
@@ -3733,7 +3748,7 @@ the database would let a guesser skip most candidates at SHA-1's speed. Empty ch
     model "has no fallback" unless the deployment keeps to one provider on purpose. `docker
     compose -f deploy/compose.yml run --rm --no-deps worker python -m app.maintenance models`
     ends with "Every model answered as the app asks it" and exits with 0, with no line saying
-    `MODEL_PRICES` has no price for a model.
+    a model has no price.
 16. The API's and the worker's logs say at start "Metrics are served at http://0.0.0.0:9464/metrics",
     the worker's "with the database's figures". From the machine, `docker compose -f
     deploy/compose.yml exec worker python -c "import urllib.request;
@@ -3844,7 +3859,7 @@ is); "needed for" is what one choice brings with it.
 | `AGENT_EFFORT` | `medium` | | How hard the agent's model thinks |
 | `INDEX_EFFORT` | `low` | | How hard the indexing model thinks |
 | `AGENT_MAX_TURNS` | `12` | | The rounds of tool calls one answer may make |
-| `MODEL_PRICES` | none | needed for `DAILY_SPEND_CAP` | Each model's price per million tokens in and out |
+| `MODEL_PRICES` | none | needed for `DAILY_SPEND_CAP` | Each model's price per million tokens in and out, over the app's table of prices (USD) |
 | `PRICE_CURRENCY` | `USD` | | The prices' currency |
 | `DAILY_SPEND_CAP` | `0` | | What every organisation together may spend a day; 0 for no limit |
 | `DISABLED_PROVIDERS` | none | | The kill switch: providers switched off, by prefix |
