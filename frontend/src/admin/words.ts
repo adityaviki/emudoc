@@ -1,7 +1,7 @@
 // How the Administration page words its figures, as the maintenance commands print them
 // (backend/app/maintenance.py): costs in the deployment's currency, spans of time, counts.
 
-import type { Cost, Job, Worker } from '../api.ts'
+import type { Cost, Job, ModelChoice, Worker } from '../api.ts'
 
 /** An amount of millionths of the currency: to the cent, or to four places below a cent, as a cheap model's answer costs a tenth of one. */
 export function amount(micros: number, currency: string): string {
@@ -58,4 +58,21 @@ export function workerStands(worker: Worker, takenAt: string): string {
   if (worker.running) return `running, seen ${ago(worker.last_seen_at, takenAt)}`
   if (worker.stopped_at) return `stopped ${ago(worker.stopped_at, takenAt)}`
   return `not seen for ${span(seconds(worker.last_seen_at, takenAt))}`
+}
+
+/** The work a model setting does, as the Models view names it. */
+export function modelWork(choice: Pick<ModelChoice, 'role' | 'fallback'>): string {
+  const work = choice.role === 'index' ? 'Reading the documents' : 'Answering'
+  return choice.fallback ? `${work}, when that model cannot` : work
+}
+
+/**
+ * A `provider:model` name split for the Models view's two fields: its provider, and the model as the
+ * provider lists it. A name of no provider the view knows starts at the first of them.
+ */
+export function splitModel(name: string, providers: string[]): { provider: string; model: string } {
+  const at = name.indexOf(':')
+  const provider = at > 0 ? name.slice(0, at) : ''
+  if (providers.includes(provider)) return { provider, model: name.slice(at + 1) }
+  return { provider: providers[0] ?? '', model: '' }
 }

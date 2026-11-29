@@ -37,6 +37,7 @@ from sqlalchemy import delete, select
 
 from app.agent.loop import run_agent
 from app.answers import ANSWER_PROMPT_VERSION, Reply
+from app.choices import chosen
 from app.config import Settings, listing
 from app.db import SessionLocal
 from app.draft_export import CITATION
@@ -279,7 +280,8 @@ def run_golden(
     """Ask each question of the agent over a copy of the sample project, in an organisation
     made for the run and deleted after it with whatever the run recorded, and have each answer
     judged. Refused with `RuntimeError` without a model."""
-    llm = llm or LLM(settings)
+    # The models as the Administration page chose them where the settings leave them.
+    llm = llm or LLM(settings, chosen=chosen)
     if not llm.available:
         raise RuntimeError(
             f"The golden questions are answered by a model, and none answers: {llm.problem()}"

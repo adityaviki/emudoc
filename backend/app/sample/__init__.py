@@ -40,6 +40,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.audit import audit_event
+from app.choices import chosen
 from app.config import Settings, get_settings
 from app.db import SessionLocal
 from app.embeddings import Embedder
@@ -339,7 +340,8 @@ def indexed_files(
     searches alone; nor the scanner, since the files are the app's own. Refused with
     `RuntimeError` without a model.
     """
-    llm = llm or LLM(settings)
+    # The models as the Administration page chose them where the settings leave them.
+    llm = llm or LLM(settings, chosen=chosen)
     if not llm.available:
         raise RuntimeError(f"The files are indexed by a model, and none answers: {llm.problem()}")
     slug = re.sub(r"\W+", "-", name.lower())

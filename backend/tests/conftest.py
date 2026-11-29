@@ -197,6 +197,7 @@ import app.prices  # noqa: E402
 from app import config as app_config  # noqa: E402
 from app.accounts import Account, local_account  # noqa: E402
 from app.api.deps import SAME_APP_HEADER, SessionDep, get_person  # noqa: E402
+from app.choices import chosen  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import Base, SessionLocal, alembic_config, engine  # noqa: E402
 from app.embeddings import EmbeddingError  # noqa: E402
@@ -304,6 +305,12 @@ class FakeLLM:
         # Facts every reply that reads a document adds to those the fake finds itself.
         self.more_facts: list[ExtractedFact] = []
         self.lookups: list[Served] = []
+        self.listing: tuple[list[str], str | None] = ([], None)
+
+    @property
+    def settings(self):
+        # The models as the settings name them: the fake reads no choices of the page.
+        return get_settings()
 
     def problem(self) -> str | None:
         return None if self.available else MISSING_KEY
@@ -311,6 +318,10 @@ class FakeLLM:
     def check(self) -> None:
         if not self.available:
             raise LLMUnavailable(MISSING_KEY)
+
+    def listed(self, prefix: str) -> tuple[list[str], str | None]:
+        # What a provider lists to choose from on the Administration page: what a test says.
+        return self.listing
 
     def served(self) -> list:
         # What the providers said when the start looked the models up (`LLM.served`): nothing
@@ -909,18 +920,20 @@ def session():
         # The spending warnings belong to no organisation, so they are named too,
         # and so are the request counts of the rate limits, which the test client's one
         # address would otherwise carry from test to test, the watch's alerts, the addresses
-        # the mail provider said to spare, the providers an operator switched off and the
-        # workers seen, which a test's worker leaves running for the next test's status. The
-        # jobs go with the organisations they reference.
+        # the mail provider said to spare, the providers an operator switched off, the models
+        # and keys chosen on the Administration page and the workers seen, which a test's
+        # worker leaves running for the next test's status. The jobs go with the organisations
+        # they reference.
         session_.execute(
             text(
                 "TRUNCATE projects, organizations, users, spend_alerts, rate_limits, "
-                "watch_alerts, mail_suppressions, provider_switches, workers "
-                "RESTART IDENTITY CASCADE"
+                "watch_alerts, mail_suppressions, provider_switches, model_choices, "
+                "provider_keys, workers RESTART IDENTITY CASCADE"
             )
         )
         session_.commit()
         switched_off.forget()
+        chosen.forget()
         # Ids start over, so the files and rendered pages of an earlier test's documents would
         # be served for a new test's; the storage is emptied with the tables.
         shutil.rmtree(STORAGE_ROOT, ignore_errors=True)

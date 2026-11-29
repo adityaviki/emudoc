@@ -964,8 +964,19 @@ transcribe scanned pages; `AGENT_MODEL` answers in the Ask tab. Each is written
 `provider:model`, each may have a fallback, and every one of them is a company the documents
 are sent to ("What leaves the deployment").
 
+**In the settings, or on the Administration page.** The four settings that name a model, and the
+providers' keys, live in the server's settings, as below, or are chosen by the owners and
+admins on the Administration page's Models ("The Administration page"), without a restart and
+without a shell. A setting the server names wins and shows there as locked: a team that keeps its
+models in its deployment's files leaves them there, one that hands them to its admins takes
+`AGENT_MODEL` and `INDEX_MODEL` out of `.env` (or leaves them blank), and the keys too if the
+admins are to give them. A model chosen on the page is held to everything below as a setting is,
+and tried before it is kept.
+
 **The providers and their keys.** A model is named by its provider's prefix, and the provider
-reads its key from the environment:
+reads its key from the environment, or from the page for the four whose key it keeps (`google:`,
+`anthropic:`, `openai:`, `openrouter:`; Vertex AI's service account and a server's address stay
+the environment's):
 
 | Prefix | Provider | Its key |
 | --- | --- | --- |
@@ -1002,18 +1013,20 @@ spend by those prices: past it, questions are refused and indexing waits until m
 budgets for a Gemini key, the Anthropic console's spend limits, OpenRouter's credit limit): the
 app counts what it knows the price of, and the provider counts the bill.
 
-**Pinned.** Production refuses to start with `AGENT_MODEL` or `INDEX_MODEL` unset: the default
-(`google:gemini-3.5-flash-lite` in October 2026) moves with the app's releases, and Google
-showed what a provider does with a model on its own schedule when, on 18 September 2026, it
-stopped serving Gemini 2.5 to accounts that had not used it. It refuses as well, for any of the
-four settings, an alias its provider moves to a newer model when it likes: a name ending in
+**Pinned.** Production never runs on the default model (`google:gemini-3.5-flash-lite` in
+October 2026), which moves with the app's releases; Google showed what a provider does with a
+model on its own schedule when, on 18 September 2026, it stopped serving Gemini 2.5 to accounts
+that had not used it. A model neither the settings nor the Administration page names is none: a
+production start says "No model is chosen for indexing: an owner or admin chooses one on the
+Administration page's Models, or INDEX_MODEL names one. Until then the app runs without the
+model: …", and starts, so that a new install's admin can sign in and choose one. Production
+refuses, for any of the four settings and any model the page would keep, an alias its provider moves to a newer model when it likes: a name ending in
 `latest` (`gemini-flash-latest`, `chatgpt-4o-latest`, a `:latest` tag) and OpenRouter's
 `openrouter/auto`. Behind an alias the model changes without a release of the deployment, and
 with it the price (`MODEL_PRICES` is keyed by the name) and the answers. Name the version the
 provider lists, as `google:gemini-3.5-flash-lite`. Changing a model is then a release of its
-own: the setting, its key, its price (the app's table, or `MODEL_PRICES`), and `python -m
-app.maintenance models`,
-below.
+own: the setting or the page's choice, its key, its price (the app's table, or `MODEL_PRICES`),
+and `python -m app.maintenance models`, below, which tries the models as the page chose them.
 
 **A fallback.** `INDEX_FALLBACK_MODEL` and `AGENT_FALLBACK_MODEL` name the model asked when the
 first cannot answer. It is asked when the first model's provider is down or overloaded (429,
@@ -1635,8 +1648,9 @@ the disks' keys are the deployment's, the same for every organisation.
 
 The disk's encryption protects a disk taken away, not a copy of the database: a dump, a backup,
 a restore drill's scratch copy, a read through a leaked password. So what in the database would
-let its holder act as a member, the authenticators' secrets of two-factor sign-in and the grants
-members gave to read the folders they connected ("Connected folders"), the app encrypts itself (AES-256-GCM, each value bound to its row, so a value copied into another
+let its holder act as a member, the authenticators' secrets of two-factor sign-in, the grants
+members gave to read the folders they connected ("Connected folders"), the webhooks' secrets and
+the model providers' keys given on the Administration page, the app encrypts itself (AES-256-GCM, each value bound to its row, so a value copied into another
 account's row decrypts nowhere; `backend/app/keyring.py`, `backend/app/encrypted.py`), with
 keys from `ENCRYPTION_KEYS`, which the database never sees. Passwords and session tokens are
 hashes and need no key.
@@ -3355,7 +3369,8 @@ commands print, never what a document, a question or an answer says. The jobs an
 the team's own, with the jobs of no organisation such as mail about an account;
 the workers, the models and the services are the install's.
 
-It changes two things, as the commands do, each a row of the audit log naming the admin:
+It changes these, as the commands and the settings do, each a row of the audit log naming the
+admin:
 
 - **Failed documents queued again.** Under Jobs, "Run again" on a failed index job, or "Run
   every failed document again", queues each document from the stage it stopped at, as
@@ -3370,11 +3385,27 @@ It changes two things, as the commands do, each a row of the audit log naming th
   also a line of the log, `User 7 switched the model provider google off`. `maintenance models`
   asks every model whatever the page says, which is how to try a provider before switching it
   on.
+- **The models and the providers' keys.** Under Models, each of the four settings that name a
+  model shows the model that does the work, its price, and where it comes from: the server's
+  settings, which win and lock it, or the page, by whom and when. Where the settings leave one
+  unset, the admin picks a provider and a model, the list the provider gives offered as they
+  type, and "Try and keep" holds it to what production refuses of a setting (a `provider:model`
+  name, no moving alias, a fallback not its own model, a price while `DAILY_SPEND_CAP` is set, no
+  plain HTTP off the own network), then asks it what `maintenance models` asks of a model for
+  that work, a few thousand tokens, and keeps it only when it answered as the app asks; every
+  process takes it within five seconds (`model_choices`, read as the switches are), and the log
+  says `User 7 chose anthropic:claude-haiku-5-5 for INDEX_FALLBACK_MODEL on the Administration
+  page`. A fallback may be made none. Under Providers' keys, a key for Gemini's API, Anthropic,
+  OpenAI or OpenRouter is kept encrypted with `ENCRYPTION_KEYS` (`provider_keys`, "The
+  encryption keys"), used while the environment holds none for its provider, never shown again,
+  and removed with a question first; Google's comes with whether billing is on for its project,
+  which counts as `GOOGLE_PAID_TIER` does while that is unset. The audit log keeps that a key was
+  given, never the key.
 
 The page is the members' app's own, held by role: a member or a viewer is refused its routes
-(`/api/organization/jobs`, `/services`, `/costs`, `/providers/…`) with 403 and sees no link to
-it. Two-factor sign-in for the admins is a choice in Settings, "Require two-factor sign-in",
-which holds everyone who works in Emudoc.
+(`/api/organization/jobs`, `/services`, `/costs`, `/models…`, `/providers/…`) with 403 and sees
+no link to it. Two-factor sign-in for the admins is a choice in Settings, "Require two-factor
+sign-in", which holds everyone who works in Emudoc.
 
 ## Runbooks
 
@@ -3505,10 +3536,13 @@ A new model is a release of its own, tried as a fallback first:
 2. Name it as the fallback of its kind of work, with its key where the secrets are and, unless
    the app's table prices it (the start says which prices it took from there), its price in
    `MODEL_PRICES` (production refuses `DAILY_SPEND_CAP` with a model it cannot price), and
+   release. Where the page chooses the models, "Try and keep" on the fallback's row under
+   Models, with the provider's key under Providers' keys, does this step and the next without a
    release.
 3. `maintenance models`: every model answers as the app asks, the new one among them.
 4. Make it the primary, with the old one or another provider's model as its fallback, and
-   release; `maintenance golden` says it answers the sample's questions as known.
+   release, or choose both on the page; `maintenance golden` says it answers the sample's
+   questions as known.
 5. Over the next days, `maintenance costs` by model and the answers' service level say what it
    costs and how soon it begins.
 
@@ -3852,8 +3886,8 @@ is); "needed for" is what one choice brings with it.
 
 | Variable | Default | In production | What |
 | --- | --- | --- | --- |
-| `AGENT_MODEL` | `google:gemini-3.5-flash-lite` | required, by its version | The model that answers ("The models") |
-| `INDEX_MODEL` | `google:gemini-3.5-flash-lite` | required, by its version | The model that reads the documents |
+| `AGENT_MODEL` | `google:gemini-3.5-flash-lite` | by its version, or chosen on the Administration page; no default | The model that answers ("The models"), winning over the page's choice |
+| `INDEX_MODEL` | `google:gemini-3.5-flash-lite` | by its version, or chosen on the Administration page; no default | The model that reads the documents, winning over the page's choice |
 | `AGENT_FALLBACK_MODEL` | none | a warning without | Asked when `AGENT_MODEL` cannot answer |
 | `INDEX_FALLBACK_MODEL` | none | a warning without | Asked when `INDEX_MODEL` cannot answer |
 | `AGENT_EFFORT` | `medium` | | How hard the agent's model thinks |
@@ -3864,11 +3898,11 @@ is); "needed for" is what one choice brings with it.
 | `DAILY_SPEND_CAP` | `0` | | What every organisation together may spend a day; 0 for no limit |
 | `DISABLED_PROVIDERS` | none | | The kill switch: providers switched off, by prefix |
 | `GOOGLE_PAID_TIER` | `false` | a warning without, for a `google:` model | Billing is on for the Gemini key's project, so Google trains on nothing it is sent |
-| `GOOGLE_API_KEY`, `GEMINI_API_KEY` | none | a secret, for a `google:` model | The Gemini API's key |
+| `GOOGLE_API_KEY`, `GEMINI_API_KEY` | none | a secret, for a `google:` model, unless given on the Administration page | The Gemini API's key |
 | `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` | `us-central1` for the location | needed for a `google-cloud:` model | Vertex AI's service account, project and location |
-| `ANTHROPIC_API_KEY` | none | a secret, for an `anthropic:` model | Anthropic's key |
-| `OPENROUTER_API_KEY` | none | a secret, for an `openrouter:` model | OpenRouter's key |
-| `OPENAI_API_KEY` | none | a secret, for an `openai:` model | OpenAI's key, or that of the server `OPENAI_BASE_URL` names |
+| `ANTHROPIC_API_KEY` | none | a secret, for an `anthropic:` model, unless given on the Administration page | Anthropic's key |
+| `OPENROUTER_API_KEY` | none | a secret, for an `openrouter:` model, unless given on the Administration page | OpenRouter's key |
+| `OPENAI_API_KEY` | none | a secret, for an `openai:` model, unless given on the Administration page | OpenAI's key, or that of the server `OPENAI_BASE_URL` names |
 | `OPENAI_BASE_URL`, `OLLAMA_BASE_URL` | OpenAI's; an Ollama on this machine | over `https://` off the own network | Another address for `openai:` models, or Ollama's for `ollama:` ones |
 
 Other providers Pydantic AI supports read their own variables (`MISTRAL_API_KEY`, `GROQ_API_KEY`

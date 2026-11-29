@@ -68,6 +68,9 @@ export const ACTIONS: Record<AuditAction, [label: string, kind: AuditKind]> = {
   organization_deletion_cancelled: ['Took back the deletion', 'organization'],
   settings_changed: ['Changed a setting', 'organization'],
   provider_switched: ['Switched a model provider', 'organization'],
+  model_chosen: ['Chose a model', 'organization'],
+  provider_key_set: ["Gave a model provider's key", 'organization'],
+  provider_key_removed: ["Removed a model provider's key", 'organization'],
   flag_changed: ['Feature flag changed', 'organization'],
   audit_exported: ['Downloaded the audit log', 'organization'],
   api_key_created: ['Made an API key', 'organization'],
@@ -248,6 +251,8 @@ export function describeDetail(event: AuditEvent, names: ReadonlyMap<number, str
   else if (CONNECTOR_ACTIONS.has(event.action)) parts.push(describeConnector(detail))
   else if (WEBHOOK_ACTIONS.has(event.action)) parts.push(describeWebhookChange(detail))
   else if (event.action === 'provider_switched') parts.push(`${String(detail.provider)} ${detail.off ? 'off' : 'on again'}`)
+  else if (event.action === 'model_chosen') parts.push(`${String(detail.variable)}: ${detail.name ? String(detail.name) : 'none'}${detail.was ? `, was ${String(detail.was)}` : ''}`)
+  else if (event.action === 'provider_key_set' || event.action === 'provider_key_removed') parts.push(String(detail.provider))
   else if (event.action === 'document_review_changed') parts.push(`${review(detail.from)} → ${review(detail.to)}`)
   else if (event.action === 'document_assigned') parts.push(describeAssignment(detail, names))
   // A new version of another type took its extension, and its name before is a file's, as it was.

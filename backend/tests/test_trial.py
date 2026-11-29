@@ -156,7 +156,7 @@ def test_the_command_exits_with_1_when_a_model_fails(monkeypatch, capsys):
         BACKUP: FunctionModel(stream_function=answerer(calls_a_tool=False).stream_function),
     }
     monkeypatch.setattr(
-        maintenance, "try_models", lambda settings: try_models(settings, scripted(models))
+        maintenance, "try_models", lambda settings, build: try_models(settings, scripted(models))
     )
     with pytest.raises(SystemExit) as stop:
         maintenance.main(["models"])

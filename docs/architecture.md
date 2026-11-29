@@ -114,7 +114,10 @@ An answer is a job (`backend/app/answers.py`): the worker writes its events to t
 events, so an answer goes on when the page or the API that served it goes away, and the page
 picks it up again from where it was. Every call to a model goes through `backend/app/llm.py`,
 which falls back to another provider's model when the first cannot answer, counts the tokens and
-their cost (`usage.py`, `costs.py`), and stops at the day's spending cap (`spending.py`).
+their cost (`usage.py`, `costs.py`, the prices from `prices.py`'s table or `MODEL_PRICES`), and
+stops at the day's spending cap (`spending.py`). Which models it asks are the settings', or
+where those leave them, what the owners and admins chose on the Administration page
+(`choices.py`), which every process reads again within seconds.
 
 ## Who may do what
 

@@ -22,6 +22,7 @@ import tempfile
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
+from app.choices import chosen
 from app.config import (
     AGENT,
     BUNDLED_LIBPQ,
@@ -103,7 +104,7 @@ def prepare(settings: Settings, services: Services | None = None) -> Services:
     if services is None:
         export_env_file(settings)
         services = Services(
-            LLM(settings, switched_off),
+            LLM(settings, switched_off, chosen),
             Embedder(settings),
             storage_from_settings(settings),
             scanner_from_settings(settings),
@@ -111,14 +112,14 @@ def prepare(settings: Settings, services: Services | None = None) -> Services:
             converter_from_settings(settings),
         )
     # Before the first request to the bucket, which would already cross the network.
-    check_transport(settings, services.storage, os.environ)
+    check_transport(services.llm.settings, services.storage, os.environ)
     services.storage.check()
     report_encryption(services.storage)
     check_versions(settings, services.storage)
     warn_about_old_layout(services.storage)
     check_scanner(settings, services.scanner)
     check_mail(settings)
-    check_model(settings, services.llm)
+    check_model(services.llm.settings, services.llm)
     check_embedder(settings, services.embedder)
     # Last: a start refused for its settings, a mistyped EMBEDDING_MODEL among them, must not
     # first queue every document to be embedded again.
@@ -189,6 +190,9 @@ def check_model(settings: Settings, llm: LLM) -> None:
     """
     for role, work in ((INDEX, "Documents are indexed"), (AGENT, "Questions are answered")):
         primary, *fallbacks = settings.models_for(role)
+        if not primary.name:
+            # Said with what it stops, below (`llm.check`).
+            continue
         if fallbacks:
             log.info(
                 "%s by %s, and by %s when it cannot answer", work, primary.name, fallbacks[0].name

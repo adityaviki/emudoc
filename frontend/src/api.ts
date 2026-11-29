@@ -1228,6 +1228,9 @@ export type AuditAction =
   | 'my_folder_renamed'
   | 'my_folder_deleted'
   | 'my_file_moved'
+  | 'model_chosen'
+  | 'provider_key_set'
+  | 'provider_key_removed'
 
 /** One row of the organisation's audit log, which its owners and admins read. */
 export interface AuditEvent {
@@ -1884,6 +1887,52 @@ export interface Services {
   database: { version: string; role: string; vector: string | null; iterative_scans: boolean; timeouts: Record<string, string> }
 }
 
+/**
+ * One of the four settings that name a model, as the Models view shows it: the model that does the
+ * work, and where it comes from: the server's settings (`locked`, which win), the page (by whom and
+ * when), or neither. Its price per million tokens in/out, null for none.
+ */
+export interface ModelChoice {
+  variable: string
+  role: 'index' | 'agent'
+  fallback: boolean
+  name: string
+  locked: boolean
+  chosen_by: string | null
+  chosen_at: string | null
+  price: string | null
+  price_from_table: boolean
+}
+
+/** A provider whose key the page may keep, and where its key comes from; never the key. */
+export interface ProviderKey {
+  provider: string
+  variable: string
+  locked: boolean
+  given: boolean
+  given_by: string | null
+  given_at: string | null
+  paid_tier: boolean
+  paid_tier_locked: boolean
+}
+
+export interface ModelsChosen {
+  models: ModelChoice[]
+  keys: ProviderKey[]
+  /** The prefixes a model may be named by. */
+  providers: string[]
+  currency: string
+  /** DAILY_SPEND_CAP is set: a model without a price cannot be chosen. */
+  capped: boolean
+  model_problem: string | null
+}
+
+/** The models a provider lists to choose from, as provider:model, or why its list could not be read. */
+export interface AvailableModels {
+  models: string[]
+  error: string | null
+}
+
 export const admin = {
   costs: (days: number) => request<Costs>(`/organization/costs?days=${days}`),
   jobs: () => request<Jobs>('/organization/jobs'),
@@ -1893,6 +1942,15 @@ export const admin = {
   /** Switch a provider off for every process of the install, or on again. */
   switchProvider: (name: string, off: boolean) =>
     request<Provider[]>(`/organization/providers/${encodeURIComponent(name)}`, json('PUT', { off })),
+  models: () => request<ModelsChosen>('/organization/models'),
+  available: (provider: string) => request<AvailableModels>(`/organization/models/available?provider=${encodeURIComponent(provider)}`),
+  /** Try the model and keep it for `variable` once it answered as the app asks; an empty name makes a fallback none. */
+  chooseModel: (variable: string, name: string) =>
+    request<ModelsChosen>(`/organization/models/${encodeURIComponent(variable)}`, json('PUT', { name })),
+  giveKey: (provider: string, apiKey: string, paidTier: boolean) =>
+    request<ModelsChosen>(`/organization/providers/${encodeURIComponent(provider)}/key`, json('PUT', { api_key: apiKey, paid_tier: paidTier })),
+  removeKey: (provider: string) =>
+    request<ModelsChosen>(`/organization/providers/${encodeURIComponent(provider)}/key`, { method: 'DELETE' }),
 }
 
 /**

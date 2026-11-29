@@ -2,10 +2,12 @@
 
 `COLUMNS` names each column whose values would let a copy of the database act as a member: the
 authenticators' secrets of two-factor sign-in, the grants members gave to read the folders
-they connected (app/connectors/), and the secrets the organisations' webhooks are signed with
-(app/webhooks.py), which would let a copy sign as Emudoc. The code that writes such a value
-encrypts it for its row (`encrypt`) and the code that reads it decrypts it (`decrypt`), so the
-rows hold nothing a dump or a backup can use without ENCRYPTION_KEYS. A value kept as it was
+they connected (app/connectors/), the secrets the organisations' webhooks are signed with
+(app/webhooks.py), which would let a copy sign as Emudoc, and the model providers' keys an admin
+gave on the Administration page (app/choices.py), which would let it spend on the account. The
+code that writes such a value encrypts it for its row (`encrypt`) and the code that reads it
+decrypts it (`decrypt`), so the rows hold nothing a dump or a backup can use without
+ENCRYPTION_KEYS. A value kept as it was
 before its column was encrypted still reads as it is, until `encrypt_secrets` encrypts it.
 
 `encrypt_secrets` is the `encrypt-secrets` command: it encrypts with the first key every value
@@ -88,7 +90,15 @@ WEBHOOK_SECRETS = Column(
     "their webhooks are sent nothing",
     "an owner or admin of the organisation rolls the webhook's secret on its page",
 )
-COLUMNS = (TOTP_SECRETS, CONNECTOR_TOKENS, WEBHOOK_SECRETS)
+PROVIDER_KEYS = Column(
+    "provider_keys",
+    "api_key",
+    "model provider's key",
+    "its provider's models are not asked",
+    "their providers' models are not asked",
+    "an owner or admin gives the key again on the Administration page's Models",
+)
+COLUMNS = (TOTP_SECRETS, CONNECTOR_TOKENS, WEBHOOK_SECRETS, PROVIDER_KEYS)
 
 
 def keys() -> Keyring:

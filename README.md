@@ -33,8 +33,9 @@ provider you choose.
   or watches one, by mail to a project's own address, from Google Drive, Dropbox or OneDrive
   folders, or through the API.
 - **Run it yourself**: one image and one compose file, a setup page on the first visit, backups
-  in one command, an Administration page for the jobs, the services and what the models cost, a
-  daily spending cap, an audit log, a versioned API with keys, and webhooks.
+  in one command, an Administration page for the jobs, the services, the models and their keys
+  and what the models cost, a daily spending cap, an audit log, a versioned API with keys, and
+  webhooks.
 
 A new install starts with a sample project, a supplier's contract with three of its invoices,
 the price list, the delivery log, an email and meeting notes, so the first question can be asked

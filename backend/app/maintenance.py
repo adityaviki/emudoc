@@ -102,7 +102,8 @@ from app.audit import audit_event, prune_audit
 from app.auth import CREDENTIAL_HISTORY, prune_credentials
 from app.backup import describe_backup, describe_brought, restore_backup, take_backup
 from app.bounces import SUPPRESSED_FOR, prune_suppressions
-from app.config import export_env_file, get_settings
+from app.choices import Choices
+from app.config import effective, export_env_file, get_settings
 from app.connectors.sync import prune_connectors
 from app.db import MIGRATION_LOCK, SessionLocal, check_schema, engine, unbounded
 from app.deadletters import NamedJob, describe, failed_jobs, named_jobs, requeue
@@ -165,7 +166,7 @@ from app.storage import (
     storage_from_settings,
 )
 from app.trash import TRASH_DAYS, purge_trash
-from app.trial import describe_trials, try_models
+from app.trial import describe_trials, trial_llm, try_models
 from app.usage import (
     DailyUsage,
     OrganizationCost,
@@ -1633,8 +1634,13 @@ def main(argv: list[str] | None = None) -> None:
             # Each request's outcome is in the lines below; the model layer's and the HTTP
             # clients' own lines would only say it again.
             logging.getLogger().setLevel(logging.ERROR)
-            trials = try_models(settings)
-            for line in describe_trials(trials, settings):
+            # The models as the Administration page chose them where the settings leave them,
+            # each asked with the page's key for its provider; the settings alone when the
+            # database cannot be read (app/choices.py).
+            given = Choices()()
+            models = effective(settings, given)
+            trials = try_models(models, build=lambda alone: trial_llm(alone, given))
+            for line in describe_trials(trials, models):
                 print(line)
             if any(trial.failed for trial in trials):
                 sys.exit(1)

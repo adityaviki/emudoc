@@ -2386,6 +2386,70 @@ class ProviderSwitchIn(BaseModel):
     off: bool
 
 
+class ModelChoiceOut(BaseModel):
+    """One of the four settings that name a model, as the Models view shows it (app/choices.py):
+    the model that does the work, and where it comes from: the server's settings, which win and
+    lock it, the page, by whom and when, or neither (development's default, or in production
+    none)."""
+
+    variable: str
+    role: str
+    fallback: bool
+    name: str
+    locked: bool
+    chosen_by: str | None
+    chosen_at: dt.datetime | None
+    # What it costs per million tokens in and out, in PRICE_CURRENCY, and whether the app's
+    # table gives the price rather than MODEL_PRICES; None without a price.
+    price: str | None
+    price_from_table: bool
+
+
+class ProviderKeyOut(BaseModel):
+    """A provider whose key the page may keep, and where its key comes from: the server's
+    environment, which wins, the page, by whom and when, or nowhere. Never the key."""
+
+    provider: str
+    variable: str
+    locked: bool
+    given: bool
+    given_by: str | None
+    given_at: dt.datetime | None
+    # For google: whether billing is on for the key's Google Cloud project (GOOGLE_PAID_TIER),
+    # and whether the environment says so, which wins.
+    paid_tier: bool
+    paid_tier_locked: bool
+
+
+class AdminModelsOut(BaseModel):
+    models: list[ModelChoiceOut]
+    keys: list[ProviderKeyOut]
+    # The prefixes a model may be named by, the page's list to choose from.
+    providers: list[str]
+    currency: str
+    # Whether DAILY_SPEND_CAP is set, which a model without a price may not be chosen under.
+    capped: bool
+    model_problem: str | None
+
+
+class ModelChoiceIn(BaseModel):
+    # As provider:model; empty for a fallback chosen to be none.
+    name: str = Field(max_length=200)
+
+
+class ProviderKeyIn(BaseModel):
+    api_key: str = Field(min_length=1, max_length=500)
+    paid_tier: bool = False
+
+
+class AvailableModelsOut(BaseModel):
+    """The models a provider lists, to choose from, with what stops the list when it cannot be
+    read (a key rejected, the provider out of reach)."""
+
+    models: list[str]
+    error: str | None
+
+
 class ConcernOut(BaseModel):
     """What the worker's watch sees wrong now (app/watch.py), with since when it was raised and
     mailed, None for one the watch has not looked at yet."""

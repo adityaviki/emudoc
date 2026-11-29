@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Cost, Job, Worker } from '../api.ts'
 import {
+  modelWork,
+  splitModel,
   ago,
   amount,
   count,
@@ -89,5 +91,18 @@ describe('time', () => {
   it('counts with the noun that fits', () => {
     expect(count(1, 'member')).toBe('1 member')
     expect(count(1200, 'job')).toBe('1,200 jobs')
+  })
+
+  it('names the work of each model setting', () => {
+    expect(modelWork({ role: 'index', fallback: false })).toBe('Reading the documents')
+    expect(modelWork({ role: 'agent', fallback: true })).toBe('Answering, when that model cannot')
+  })
+
+  it("splits a model's name at its provider, a model of OpenRouter or Ollama keeping its own slashes and colons", () => {
+    const providers = ['google', 'anthropic', 'openrouter', 'ollama']
+    expect(splitModel('openrouter:google/gemini-2.5-flash:nitro', providers)).toEqual({ provider: 'openrouter', model: 'google/gemini-2.5-flash:nitro' })
+    expect(splitModel('ollama:qwen3.5:4b', providers)).toEqual({ provider: 'ollama', model: 'qwen3.5:4b' })
+    expect(splitModel('', providers)).toEqual({ provider: 'google', model: '' })
+    expect(splitModel('mistral:large', providers)).toEqual({ provider: 'google', model: '' })
   })
 })

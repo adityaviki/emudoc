@@ -148,6 +148,14 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The owners and admins choose the models and give the providers' keys on the
+  Administration page's new Models view, without a restart or a shell: each model is held to what
+  production refuses and tried as `maintenance models` tries it before it is kept, every process
+  takes it within seconds, and a key for Gemini's API, Anthropic, OpenAI or OpenRouter is kept
+  encrypted with `ENCRYPTION_KEYS`. A model or key the server's settings name still wins, and shows
+  there as locked. Production no longer refuses to start with `AGENT_MODEL` or `INDEX_MODEL`
+  unset: it starts without a model, says so, and its admins choose one. Each choice and key is in
+  the audit log, never the key.
 - The app now ships a table of the models' prices, what Gemini's API, Vertex AI, Anthropic,
   OpenAI and OpenRouter list in USD, so `MODEL_PRICES` is needed only for a model the table does
   not hold (Ollama's, the embeddings'), a price the team pays otherwise, or one changed since the

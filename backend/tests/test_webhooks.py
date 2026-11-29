@@ -586,7 +586,7 @@ def test_a_secret_is_encrypted_afresh_when_the_keys_rotate(
     keyed(old)
     hook = add(client)
     keyed(new, old)
-    *_, done = encrypt_secrets()
+    done = next(outcome for outcome in encrypt_secrets() if outcome.column is WEBHOOK_SECRETS)
     assert (done.column, done.earlier) == (WEBHOOK_SECRETS, 1)
     assert key_of(session.get(Webhook, hook["id"], populate_existing=True).secret) == (
         fingerprint(new)

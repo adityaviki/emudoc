@@ -1,6 +1,7 @@
 import os
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -87,9 +88,10 @@ PAGES = {
     "source_url": "SOURCE_URL is the address of the code's source, such as "
     "https://git.example.com/team/emudoc",
 }
-# The model a development checkout runs when .env names none. Production refuses to run on it
-# (`Settings.production_problems`): a default moves with the code and the provider retires
-# models on a schedule of its own, so a deployment names the model it was tried with.
+# The model a development checkout runs when neither .env nor the Administration page names one.
+# Production never runs on it (`effective`): a default moves with the code and the provider
+# retires models on a schedule of its own, so a deployment names the model it was tried with, in
+# its settings or on the page.
 DEFAULT_MODEL = "google:gemini-3.5-flash-lite"
 # Names a provider moves to a newer model when it likes: Google's `gemini-flash-latest`,
 # OpenAI's `chatgpt-4o-latest`, Anthropic's former `-latest` aliases, a `:latest` tag, and
@@ -328,7 +330,8 @@ class Settings(BaseSettings):
 
     # The model behind structure inference, summaries, facts, OCR and the agent, as
     # provider:model. Each provider reads its own key from the environment (see .env.example).
-    # Production refuses the defaults and the aliases a provider moves (MOVING_ALIAS).
+    # Unset, the Administration page chooses it (app/choices.py), and production runs on no
+    # default. Production refuses the aliases a provider moves (MOVING_ALIAS).
     agent_model: str = DEFAULT_MODEL
     index_model: str = DEFAULT_MODEL
     # The model asked instead when the one above cannot answer: its provider is down,
@@ -933,19 +936,9 @@ class Settings(BaseSettings):
             "the worker's requests for the mail sent to projects' addresses",
         ):
             problems.append(problem)
-        unset = [
-            variable
-            for variable, name in (("INDEX_MODEL", "index_model"), ("AGENT_MODEL", "agent_model"))
-            if name not in self.model_fields_set or not getattr(self, name)
-        ]
-        if unset:
-            problems.append(
-                f"{listing(unset)} {'is' if len(unset) == 1 else 'are'} not set, so the "
-                f"deployment would run on the default, {DEFAULT_MODEL}, which a release of the "
-                "app may change and its provider may stop serving on a schedule of its own; "
-                "name the model the deployment was tried with, as provider:model, and try it "
-                "with `python -m app.maintenance models`."
-            )
+        # A model the environment leaves unset is the Administration page's to choose
+        # (app/choices.py), never development's default (`effective`): the start, which reads
+        # the page's choices, says when neither names one (app/startup.py).
         for model in self.models:
             if moving_alias(model.name):
                 problems.append(
@@ -1041,6 +1034,77 @@ def model_provider(name: str) -> str:
 def moving_alias(name: str) -> bool:
     """Whether the `provider:model` name is an alias the provider moves (MOVING_ALIAS)."""
     return MOVING_ALIAS.search(name.partition(":")[2]) is not None
+
+
+# The settings that name a model, by variable, with their fields: those the Administration page
+# may choose while the environment leaves them unset (app/choices.py).
+MODEL_FIELDS = {
+    "INDEX_MODEL": "index_model",
+    "AGENT_MODEL": "agent_model",
+    "INDEX_FALLBACK_MODEL": "index_fallback_model",
+    "AGENT_FALLBACK_MODEL": "agent_fallback_model",
+}
+# The providers whose key the page may keep, with the variable each reads it from otherwise.
+KEY_VARIABLES = {
+    "google": "GOOGLE_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+}
+
+
+@dataclass(frozen=True)
+class Chosen:
+    """What the owners and admins chose on the Administration page (app/choices.py):
+    a model for some of MODEL_FIELDS' variables (an empty name a fallback chosen to be none),
+    a key for some of KEY_VARIABLES' providers, and whether billing is on for the google key's
+    project. `version` changes with any of them, so a reader can tell it has something new."""
+
+    models: Mapping[str, str] = field(default_factory=dict)
+    keys: Mapping[str, str] = field(default_factory=dict)
+    paid_tier: bool = False
+    version: tuple[object, ...] = ()
+
+
+NOTHING_CHOSEN = Chosen()
+
+
+def locked_models(settings: Settings) -> frozenset[str]:
+    """The model variables the environment (or `.env`) names a model in, which win over the
+    page: a blank one is unset, as everywhere else."""
+    return frozenset(
+        variable
+        for variable, name in MODEL_FIELDS.items()
+        if name in settings.model_fields_set and getattr(settings, name)
+    )
+
+
+def locked_keys(environ: Mapping[str, str] = os.environ) -> frozenset[str]:
+    """The providers whose key the environment holds, which wins over the page's: in development
+    `.env`'s, copied into the environment at start (`export_env_file`)."""
+    return frozenset(
+        provider for provider, name in KEY_VARIABLES.items() if environ.get(name, "").strip()
+    )
+
+
+def effective(settings: Settings, chosen: Chosen) -> Settings:
+    """The settings with the page's choices where the environment leaves a model unset: what
+    names the models that do the work, read by everything that asks which they are. In
+    production a primary neither names is none, never development's default, which a release
+    may change: the app starts without it and says so (app/startup.py). The page's word on the
+    google key's billing counts while GOOGLE_PAID_TIER is unset."""
+    update: dict[str, object] = {}
+    locked = locked_models(settings)
+    for variable, name in MODEL_FIELDS.items():
+        if variable in locked:
+            continue
+        if variable in chosen.models:
+            update[name] = chosen.models[variable]
+        elif settings.environment == "production" and not variable.endswith("_FALLBACK_MODEL"):
+            update[name] = ""
+    if chosen.paid_tier and "google_paid_tier" not in settings.model_fields_set:
+        update["google_paid_tier"] = True
+    return settings.model_copy(update=update) if update else settings
 
 
 def listing(names: list[str]) -> str:
