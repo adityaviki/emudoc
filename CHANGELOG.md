@@ -136,6 +136,12 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The app now ships a table of the models' prices, what Gemini's API, Vertex AI, Anthropic,
+  OpenAI and OpenRouter list in USD, so `MODEL_PRICES` is needed only for a model the table does
+  not hold (Ollama's, the embeddings'), a price the team pays otherwise, or one changed since the
+  table was read; a price it names still wins. With it, `DAILY_SPEND_CAP` works without typing a
+  price for those providers' models. The start names the prices it took from the table and the
+  day they were read. The table counts only while `PRICE_CURRENCY` is USD.
 - A start now looks each model up by name with its provider, which costs no tokens: a model name
   mistyped or retired, or a key the provider rejects, stops the start when no other model of the
   same work is served, and is a warning when its fallback is. Gemini's API, Anthropic, OpenAI,

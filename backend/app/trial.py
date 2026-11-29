@@ -43,6 +43,8 @@ PAGE_TEXT = "Invoice 4711"
 PAGE_NUMBER = "4711"
 # The smallest cost `money` shows, in millionths.
 CENT = 10_000
+# What a trial says of a model without a price: it answers outside the daily spending cap.
+NO_PRICE = "no price in MODEL_PRICES or the app's table, so the daily spending cap counts none"
 TOOL_TURN = (
     "This is a check that you can call tools. Call list_documents once, with no folder, and "
     "nothing else."
@@ -215,5 +217,5 @@ def _spent(trial: Trial, settings: Settings) -> str:
         return f"{used}, {money(cost) if not 0 < cost < CENT else 'under ' + money(CENT)}"
     if trial.name not in settings.prices:
         # A model without a price answers outside the daily spending cap (app/spending.py).
-        return f"{used}; MODEL_PRICES has no price for it, so the daily spending cap counts none"
+        return f"{used}; {NO_PRICE}"
     return used

@@ -41,6 +41,8 @@ from app.mail import mailer_from_settings, sent_through
 from app.maintenance import check_embeddings, requeue_stale_embeddings, warn_about_old_layout
 from app.network import MODEL_BASE_URLS, plain_http_problem, trust_store_problem
 from app.postgres import check_database
+from app.prices import shipped as shipped_prices
+from app.prices import written
 from app.sample import check_sample
 from app.scanning import check_scanner, scanner_from_settings
 from app.search import check_fts_language
@@ -202,6 +204,16 @@ def check_model(settings: Settings, llm: LLM) -> None:
                     UNANSWERED[role],
                     primary.variable.removesuffix("_MODEL"),
                 )
+    if from_table := sorted({m.name for m in settings.models if settings.price_from_table(m.name)}):
+        # The table ages with the release, so the start says which prices it gave and when
+        # they were read.
+        log.info(
+            "Priced by the app's table, read on %s, in %s per million tokens in/out: %s; "
+            "MODEL_PRICES names a price of its own to change one",
+            shipped_prices().read,
+            settings.price_currency,
+            ", ".join(f"{name} {written(settings.prices[name])}" for name in from_table),
+        )
     if settings.environment != "production":
         return
     gemini = [model.variable for model in settings.models if model_provider(model.name) == "google"]

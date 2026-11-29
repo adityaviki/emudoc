@@ -279,9 +279,9 @@ def test_a_spend_cap_without_prices_is_refused_in_production(deployment):
     with pytest.raises(SystemExit) as stop:
         load_settings(**deployment)
     assert stop.value.code.splitlines()[1] == (
-        "  - DAILY_SPEND_CAP is set, but MODEL_PRICES has no price for AGENT_FALLBACK_MODEL "
-        "anthropic:claude-haiku-5-5, so what it answers would count nothing against the cap; "
-        "add its price."
+        "  - DAILY_SPEND_CAP is set, but neither MODEL_PRICES nor the app's table of prices has "
+        "a price for AGENT_FALLBACK_MODEL anthropic:claude-haiku-5-5, so what it answers would "
+        "count nothing against the cap; add its price to MODEL_PRICES."
     )
     deployment["model_prices"] += ",anthropic:claude-haiku-5-5=1/5"
     assert load_settings(**deployment).production_problems() == []

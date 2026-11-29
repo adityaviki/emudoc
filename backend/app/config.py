@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
+import app.prices
 from app.keyring import DEVELOPMENT_KEY, NEW_KEY, parse_keys
 from app.network import (
     database_problem,
@@ -21,6 +22,7 @@ from app.network import (
     scanner_problem,
     trust_store_problem,
 )
+from app.prices import ModelPrice, read_table
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BACKEND_DIR.parent
@@ -162,13 +164,6 @@ class ModelSetting(NamedTuple):
         return self.variable.endswith("_FALLBACK_MODEL")
 
 
-class ModelPrice(NamedTuple):
-    """What a model costs per million tokens in and out, in PRICE_CURRENCY."""
-
-    input: Decimal
-    output: Decimal
-
-
 @lru_cache
 def parse_model_prices(text: str) -> dict[str, ModelPrice]:
     """The prices MODEL_PRICES lists, by model name as the settings name it."""
@@ -188,6 +183,14 @@ def parse_model_prices(text: str) -> dict[str, ModelPrice]:
             raise ValueError(f"{MODEL_PRICES_FORM}; {entry!r} is not of that form.") from None
         prices[model] = ModelPrice(input_price, output_price)
     return prices
+
+
+@lru_cache
+def priced(text: str, currency: str, table: Path) -> dict[str, ModelPrice]:
+    """The prices MODEL_PRICES lists, over those of the app's table at `table` while the
+    currency is the table's (app/prices.py)."""
+    shipped = read_table(table).prices if currency == app.prices.CURRENCY else {}
+    return {**shipped, **parse_model_prices(text)}
 
 
 class Settings(BaseSettings):
@@ -345,8 +348,11 @@ class Settings(BaseSettings):
     agent_max_turns: int = Field(default=12, ge=1)
     # What the models cost, for the cost on every usage row (app/usage.py): model=in/out per
     # million tokens, separated by commas, with the models named as AGENT_MODEL,
-    # INDEX_MODEL and EMBEDDING_MODEL name them, in PRICE_CURRENCY (an ISO 4217 code). Empty,
-    # no cost is recorded. An embedding model is priced for the tokens it is sent as the
+    # INDEX_MODEL and EMBEDDING_MODEL name them, in PRICE_CURRENCY (an ISO 4217 code). A model
+    # named here takes this price over the app's own table, which prices the models of
+    # Gemini's API, Vertex AI, Anthropic, OpenAI and OpenRouter in USD as their providers list
+    # them (app/prices.py) and counts only while PRICE_CURRENCY is USD; a model in neither
+    # costs nothing known. An embedding model is priced for the tokens it is sent as the
     # endpoint reports them, so its price out is 0; an endpoint that reports none costs
     # nothing. The prices are what the install pays its providers.
     model_prices: str = ""
@@ -355,7 +361,7 @@ class Settings(BaseSettings):
     # by the costs the usage rows carry (app/spending.py): past it, every question is refused
     # with 503 until midnight UTC and every indexing stage that needs a model waits for it.
     # Zero is no limit. It is the most the providers' bills show for one day. It counts nothing
-    # without MODEL_PRICES, so production refuses the one without the other.
+    # of a model without a price, so production refuses it while a model has none.
     daily_spend_cap: Decimal = Field(default=Decimal(0), ge=0)
     # The kill switch: the model providers switched off, by the prefix of a provider:model
     # name, separated by commas (DISABLED_PROVIDERS=google,anthropic). A model of one cannot
@@ -678,8 +684,13 @@ class Settings(BaseSettings):
 
     @property
     def prices(self) -> dict[str, ModelPrice]:
-        """What each model costs per million tokens, by name (MODEL_PRICES)."""
-        return parse_model_prices(self.model_prices)
+        """What each model costs per million tokens, by name: MODEL_PRICES, over the app's
+        table while PRICE_CURRENCY is USD (app/prices.py)."""
+        return priced(self.model_prices, self.price_currency, app.prices.TABLE)
+
+    def price_from_table(self, name: str) -> bool:
+        """Whether the model `name` is priced by the app's table rather than MODEL_PRICES."""
+        return name in self.prices and name not in parse_model_prices(self.model_prices)
 
     @property
     def daily_spend_cap_micros(self) -> int:
@@ -943,15 +954,11 @@ class Settings(BaseSettings):
                     "the deployment without a release; name the version the alias points to "
                     "now, from the provider's list of models."
                 )
-        if self.daily_spend_cap and not self.model_prices:
+        if self.daily_spend_cap and (unpriced := self.unpriced_models):
             problems.append(
-                "DAILY_SPEND_CAP is set, but MODEL_PRICES is empty, so no cost is recorded and "
-                "the cap would count nothing; list what each model costs, or remove the cap."
-            )
-        elif self.daily_spend_cap and (unpriced := self.unpriced_models):
-            problems.append(
-                f"DAILY_SPEND_CAP is set, but MODEL_PRICES has no price for {listing(unpriced)}, "
-                "so what it answers would count nothing against the cap; add its price."
+                f"DAILY_SPEND_CAP is set, but neither MODEL_PRICES nor the app's table of prices "
+                f"has a price for {listing(unpriced)}, so what it answers would count nothing "
+                "against the cap; add its price to MODEL_PRICES."
             )
         problems += self._mail_problems()
         if self.connector_base_url:
@@ -998,8 +1005,9 @@ class Settings(BaseSettings):
 
     @property
     def unpriced_models(self) -> list[str]:
-        """The models MODEL_PRICES has no price for, each as "VARIABLE provider:model": what
-        they answer costs nothing the daily spending cap counts (app/spending.py)."""
+        """The models neither MODEL_PRICES nor the app's table prices, each as "VARIABLE
+        provider:model": what they answer costs nothing the daily spending cap counts
+        (app/spending.py)."""
         return [
             f"{model.variable} {model.name}"
             for model in self.models
