@@ -36,7 +36,7 @@ from app.db import check_schema
 from app.embeddings import Embedder, EmbeddingError
 from app.encrypted import check_encrypted
 from app.indexing.pipeline import Services
-from app.llm import LLM, LLMUnavailable
+from app.llm import LLM, LLMUnavailable, Served
 from app.mail import mailer_from_settings, sent_through
 from app.maintenance import check_embeddings, requeue_stale_embeddings, warn_about_old_layout
 from app.network import MODEL_BASE_URLS, plain_http_problem, trust_store_problem
@@ -225,6 +225,48 @@ def check_model(settings: Settings, llm: LLM) -> None:
             "%s Until then the app runs without the model: no summaries, facts, scans or answers.",
             error,
         )
+    check_served(settings, llm.served())
+
+
+def check_served(settings: Settings, served: list[Served]) -> None:
+    """Refuse to start when a kind of work has no model its provider serves, and say which
+    models it does not serve or could not be asked about.
+
+    A name mistyped or retired fails every request it is sent, and a fallback answers in its
+    place; when none would, production stops, as it does for a missing key. A provider stops
+    serving a model on a schedule of its own, without a release, so a model it no longer serves
+    while another of the same work answers is a warning: a refusal would take down a deployment
+    at its next restart that its fallback serves. A provider out of reach is the first
+    request's to find out."""
+    unserved = {verdict.model.name: verdict.said for verdict in served if verdict.found is False}
+    for role in (INDEX, AGENT):
+        models = settings.models_for(role)
+        if all(model.name in unserved for model in models):
+            said = " ".join(f"{one.variable} {one.name}: {unserved[one.name]}" for one in models)
+            raise RuntimeError(
+                f"The model cannot be used, and production does not start without it. {said}"
+            )
+    for verdict in served:
+        model = verdict.model
+        if verdict.found is None:
+            log.info(
+                "Whether %s %s is served could not be asked: %s The first request will tell.",
+                model.variable,
+                model.name,
+                verdict.said,
+            )
+        elif verdict.found is False:
+            others = [other for other in settings.models_for(model.role) if other != model]
+            log.warning(
+                "%s %s cannot be used: %s %s",
+                model.variable,
+                model.name,
+                verdict.said,
+                f"{others[0].variable} {others[0].name} does its work until it is fixed."
+                if not model.fallback
+                else f"{others[0].variable} does the work, with no model to take it over while "
+                "it cannot answer.",
+            )
 
 
 def check_mail(settings: Settings) -> None:

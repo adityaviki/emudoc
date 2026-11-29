@@ -36,13 +36,13 @@ import threading
 import time
 from collections.abc import Callable, Collection, Coroutine, Iterator, Sequence
 from concurrent.futures import Future
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal, NamedTuple, TypeVar
 
 import httpx
 import httpx2
 import pydantic_ai
 from google.auth.exceptions import DefaultCredentialsError
-from google.genai.types import HttpRetryOptions
+from google.genai.types import GetModelConfig, HttpOptions, HttpRetryOptions
 from pydantic import BaseModel
 from pydantic_ai import Agent, BinaryContent, NativeOutput
 from pydantic_ai.direct import model_request_stream
@@ -118,6 +118,15 @@ NO_CREDIT = frozenset({"insufficient_quota"})
 # (`_told`). The operator reads which model and why in the log and the alerts.
 MODEL_UNAVAILABLE = "The AI model is unavailable just now. Try again later."
 MODEL_FAILED = "The AI model could not answer this request."
+# How long, in seconds, a start waits for the providers to say whether they serve the models the
+# settings name (`LLM.served`). A lookup costs nothing and is answered at once, but a provider
+# out of reach must not hold a start for long.
+LOOKUP_TIMEOUT = 10
+# The providers that answer a lookup of a model by name with 404 when they do not serve it, by
+# their prefix: Gemini's API, Anthropic's, OpenAI's own and an Ollama's, which has not pulled it.
+# OpenRouter is asked for its list instead, which names every model it routes to. Vertex AI and
+# the other providers are not asked: what they list is not what they serve.
+LOOKED_UP = frozenset({"google", "anthropic", "openai", "ollama"})
 
 # The library greets its first run with a banner; this process keeps its output to its log.
 pydantic_ai.BANNER_ENABLED = False
@@ -421,6 +430,66 @@ def _submit[R](coroutine: Coroutine[Any, Any, R]) -> Future[R]:
     return asyncio.run_coroutine_threadsafe(coroutine, _loop)
 
 
+class Served(NamedTuple):
+    """What the provider of a model the settings name said of it when it was looked up:
+    `found` is True when it serves the model, False when it does not or refuses the key, and
+    None when it could not be asked; `said` is why, as `describe_error` says it."""
+
+    model: ModelSetting
+    found: bool | None
+    said: str = ""
+
+
+async def _look_up(prefix: str, model: Model) -> tuple[bool | None, str] | None:
+    """Whether the provider behind `prefix` serves `model`, asked by its name: a request that
+    costs no tokens. None for a provider that is not asked (LOOKED_UP)."""
+    name = model.model_name
+    client: Any = getattr(model, "client", None)
+    try:
+        if prefix == "google":
+            await client.aio.models.get(
+                model=name,
+                config=GetModelConfig(http_options=HttpOptions(timeout=LOOKUP_TIMEOUT * 1000)),
+            )
+        elif prefix == "openrouter":
+            listed = await client.with_options(max_retries=0, timeout=LOOKUP_TIMEOUT).models.list()
+            names = {entry.id for entry in listed.data}
+            # A variant (`:nitro`, `:floor`) is routed to the model it is a variant of.
+            if name not in names and name.partition(":")[0] not in names:
+                return False, describe_error(ModelHTTPError(404, name))
+        elif prefix in LOOKED_UP:
+            # Another server that speaks OpenAI's API may list fewer models than it serves.
+            if prefix == "openai" and client.base_url.host != "api.openai.com":
+                return None
+            await client.with_options(max_retries=0, timeout=LOOKUP_TIMEOUT).models.retrieve(name)
+        else:
+            return None
+    except Exception as error:
+        # Anthropic's and OpenAI's errors carry their status as `status_code`, Google's as
+        # `code`, each with the body the provider answered.
+        status = getattr(error, "status_code", None) or getattr(error, "code", None)
+        if not isinstance(status, int):
+            return None, describe_error(ModelAPIError(name, type(error).__name__))
+        body = getattr(error, "body", None) or getattr(error, "details", None)
+        refused = ModelHTTPError(status, name, body)
+        unusable = status in REFUSALS or bool(KEY_REJECTED & set(provider_codes(body)))
+        return (False if unusable else None), describe_error(refused)
+    return True, ""
+
+
+async def _look_up_all(models: dict[str, tuple[str, Model]]) -> dict[str, tuple[bool | None, str]]:
+    """`_look_up` for each model by name, all at once, each given LOOKUP_TIMEOUT."""
+
+    async def one(prefix: str, model: Model) -> tuple[bool | None, str] | None:
+        try:
+            return await asyncio.wait_for(_look_up(prefix, model), LOOKUP_TIMEOUT)
+        except TimeoutError:
+            return None, f"Its provider did not answer within {LOOKUP_TIMEOUT:g} seconds."
+
+    found = await asyncio.gather(*(one(prefix, model) for prefix, model in models.values()))
+    return {name: verdict for name, verdict in zip(models, found, strict=True) if verdict}
+
+
 _END = object()
 # A model ready for a turn with its settings, or what stops it from being used.
 type _Prepared = tuple[Model, dict[str, Any]] | LLMUnavailable
@@ -598,6 +667,31 @@ class LLM:
     @property
     def available(self) -> bool:
         return self.problem() is None
+
+    def served(self) -> list[Served]:
+        """Ask the provider of each configured model whether it serves that model, by looking
+        its name up, which costs no tokens: a name mistyped or retired is found at start rather
+        than by a member's question. Building a model asks nothing of the provider, so a key and
+        a package are all `check` can find. A model that cannot be built or is switched off is
+        left out, since `check` says what stops it, and so is one whose provider is not asked
+        (LOOKED_UP)."""
+        models: dict[str, tuple[str, Model]] = {}
+        for setting in self._settings.models:
+            try:
+                models[setting.name] = (model_provider(setting.name), self._model(setting.name))
+            except LLMUnavailable:
+                continue
+        future = _submit(_look_up_all(models))
+        try:
+            found = future.result(timeout=LOOKUP_TIMEOUT + 5)
+        except TimeoutError:
+            future.cancel()
+            found = {}
+        return [
+            Served(setting, *found[setting.name])
+            for setting in self._settings.models
+            if setting.name in found
+        ]
 
     def _model(self, name: str) -> Model:
         """The adapter for a `provider:model` name, built on first use, and refused while the

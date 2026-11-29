@@ -11,6 +11,7 @@ import httpx
 import pytest
 
 from app.config import get_settings
+from app.llm import Served
 from app.startup import (
     NO_MAIL,
     NO_SIGNUP,
@@ -239,6 +240,62 @@ def test_production_warns_of_gemini_s_free_tier_until_told_it_is_paid(monkeypatc
     monkeypatch.setattr(settings, "index_model", "google-cloud:gemini-2.5-flash-lite")
     monkeypatch.setattr(settings, "agent_fallback_model", "openrouter:google/gemini-2.5-flash")
     assert warned() == []
+
+
+RETIRED = (
+    "The model gemini-2.5-flash-lite was not found, or is served no longer. Check AGENT_MODEL, "
+    "INDEX_MODEL and their fallbacks."
+)
+
+
+def test_production_stops_when_no_model_of_a_kind_of_work_is_served(monkeypatch, caplog):
+    # The start looks each model up by name with its provider (LLM.served): a name mistyped or
+    # retired stops the start when nothing else would do its work, and is a warning when a
+    # fallback does, since a provider retires a model without a release of the deployment.
+    settings = get_settings()
+    monkeypatch.setattr(settings, "environment", "production")
+    monkeypatch.setattr(settings, "google_paid_tier", True)
+    monkeypatch.setattr(settings, "index_fallback_model", "anthropic:claude-haiku-5-5")
+    index, agent, index_fallback = settings.models
+    llm = FakeLLM()
+    llm.lookups = [Served(index, False, RETIRED), Served(agent, False, RETIRED)]
+    with pytest.raises(RuntimeError) as refusal:
+        check_model(settings, llm)
+    assert str(refusal.value) == (
+        "The model cannot be used, and production does not start without it. AGENT_MODEL "
+        f"google:gemini-2.5-flash-lite: {RETIRED}"
+    )
+
+    monkeypatch.setattr(settings, "agent_fallback_model", "anthropic:claude-haiku-5-5")
+    *_, agent_fallback = settings.models
+    llm.lookups += [Served(index_fallback, True), Served(agent_fallback, None, "Could not reach.")]
+    caplog.clear()
+    with caplog.at_level("INFO", logger="app.startup"):
+        check_model(settings, llm)
+    assert caplog.messages[2:] == [
+        f"INDEX_MODEL google:gemini-2.5-flash-lite cannot be used: {RETIRED} "
+        "INDEX_FALLBACK_MODEL anthropic:claude-haiku-5-5 does its work until it is fixed.",
+        f"AGENT_MODEL google:gemini-2.5-flash-lite cannot be used: {RETIRED} "
+        "AGENT_FALLBACK_MODEL anthropic:claude-haiku-5-5 does its work until it is fixed.",
+        "Whether AGENT_FALLBACK_MODEL anthropic:claude-haiku-5-5 is served could not be asked: "
+        "Could not reach. The first request will tell.",
+    ]
+
+    # A fallback that is not served would fail the day it is needed.
+    refused = "The API key for claude-haiku-5-5 was rejected."
+    llm.lookups = [Served(index, True), Served(index_fallback, False, refused)]
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="app.startup"):
+        check_model(settings, llm)
+    assert caplog.messages == [
+        f"INDEX_FALLBACK_MODEL anthropic:claude-haiku-5-5 cannot be used: {refused} INDEX_MODEL "
+        "does the work, with no model to take it over while it cannot answer."
+    ]
+
+    # Development asks nothing at start.
+    monkeypatch.setattr(settings, "environment", "development")
+    llm.lookups = [Served(index, False, RETIRED), Served(agent, False, RETIRED)]
+    check_model(settings, llm)
 
 
 # The mail: how it goes, and in a deployment that mails nothing, what goes without.

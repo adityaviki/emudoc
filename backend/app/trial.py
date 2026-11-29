@@ -1,11 +1,13 @@
 """Trying the models: each model the settings name is asked what the app asks of it, so the
 operator sees every one answer before it is needed (`python -m app.maintenance models`).
 
-A start builds the models and asks none (`check_model` in app/startup.py): an answer at every
-start of every replica costs tokens, and a primary that is down would hold a release its
-fallback could serve. So a model is tried only here, and a fallback, which serves only when its
-primary cannot, is tried nowhere else before its day. Run it after changing a model, before a
-launch, and at intervals, since a provider retires a model on its own schedule.
+A start builds the models and asks none a question (`check_model` in app/startup.py): an
+answer at every start of every replica costs tokens, and a primary that is down would hold a
+release its fallback could serve. It only looks each one up by name with its provider, which
+finds a name mistyped or retired and costs nothing. So a model is tried only here, and a
+fallback, which serves only when its primary cannot, is tried nowhere else before its day. Run
+it after changing a model, before a launch, and at intervals, since a provider retires a model
+on its own schedule.
 
 A model for indexing is asked one structured request, two facts of a short delivery note, and
 one scanned page, an image the app draws with a number on it: a model that cannot read images
