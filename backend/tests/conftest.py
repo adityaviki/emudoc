@@ -210,7 +210,7 @@ from app.indexing.enrich import (  # noqa: E402
 )
 from app.indexing.pipeline import Services, process_document  # noqa: E402
 from app.jobs import SEND_EMAIL, claim, finish, queue_index  # noqa: E402
-from app.llm import LLMUnavailable, OcrBlock, OcrPage  # noqa: E402
+from app.llm import LLMUnavailable, OcrBlock, OcrPage, Served  # noqa: E402
 from app.mail import Message  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.models import NATURAL_ORDER, Document, Membership, Organization, Project, User  # noqa: E402
@@ -299,6 +299,7 @@ class FakeLLM:
         self.agent_tools: list[list[str]] = []
         # Facts every reply that reads a document adds to those the fake finds itself.
         self.more_facts: list[ExtractedFact] = []
+        self.lookups: list[Served] = []
 
     def problem(self) -> str | None:
         return None if self.available else MISSING_KEY
@@ -306,6 +307,11 @@ class FakeLLM:
     def check(self) -> None:
         if not self.available:
             raise LLMUnavailable(MISSING_KEY)
+
+    def served(self) -> list:
+        # What the providers said when the start looked the models up (`LLM.served`): nothing
+        # unless a test says otherwise, as for a provider that is not asked.
+        return list(self.lookups)
 
     def structured(self, content, schema, usage=None):
         self.calls.append((schema.__name__, content))

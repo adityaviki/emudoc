@@ -1462,3 +1462,92 @@ def test_each_model_is_asked_with_its_own_provider_s_settings(monkeypatch):
     assert "cache_control" in claude_recorder.body(1)
     for index in (0, 1):
         assert openrouter_recorder.body(index)["provider"] == {"data_collection": "deny"}
+
+
+# The start's lookups: whether each provider serves the model the settings name, asked by its
+# name, which costs no tokens.
+
+
+def test_each_provider_is_asked_whether_it_serves_the_model(monkeypatch):
+    # Gemini and Claude are asked for the model, OpenRouter for its list.
+    gemini_recorder = Recorder(httpx2.Response(200, json={"name": "models/gemini-2.5-flash-lite"}))
+    claude_recorder = Recorder(httpx2.Response(404, json=CLAUDE_RETIRED))
+    openrouter_recorder = Recorder(
+        httpx2.Response(200, json={"data": [{"id": "google/gemini-2.5-flash-lite"}]})
+    )
+    llm = recorded_models(
+        monkeypatch,
+        {GEMINI: gemini_recorder, CLAUDE: claude_recorder, OPENROUTER: openrouter_recorder},
+        index_model=GEMINI,
+        agent_model=CLAUDE,
+        agent_fallback_model=OPENROUTER,
+    )
+    served = llm.served()
+
+    assert [(verdict.model.variable, verdict.found, verdict.said) for verdict in served] == [
+        ("INDEX_MODEL", True, ""),
+        (
+            "AGENT_MODEL",
+            False,
+            "The model claude-opus-5-5 was not found, or is served no longer. Check AGENT_MODEL, "
+            "INDEX_MODEL and their fallbacks. The provider's error code: not_found_error.",
+        ),
+        ("AGENT_FALLBACK_MODEL", True, ""),
+    ]
+    looked_up = [
+        (request.method, request.url.path)
+        for recorder in (gemini_recorder, claude_recorder, openrouter_recorder)
+        for request in recorder.requests
+    ]
+    assert looked_up == [
+        ("GET", "/v1beta/models/gemini-2.5-flash-lite"),
+        ("GET", "/v1/models/claude-opus-5-5"),
+        ("GET", "/api/v1/models"),
+    ]
+
+
+def test_a_model_its_provider_cannot_be_asked_about_is_left_to_the_first_request(monkeypatch):
+    # Gemini out of reach is not a model it does not serve; a key it rejects is, as is a model
+    # OpenRouter does not list, whose variant it routes to the model itself.
+    monkeypatch.setattr("app.llm.GOOGLE_ATTEMPTS", 1)
+    gemini_recorder = Recorder(
+        httpx2.ConnectError("Connection refused"), httpx2.Response(400, json=GEMINI_KEY_REJECTED)
+    )
+    unlisted = {"data": [{"id": "google/gemini-2.5-flash"}]}
+    openrouter_recorder = Recorder(
+        httpx2.Response(200, json=unlisted), httpx2.Response(200, json=unlisted)
+    )
+    llm = recorded_models(
+        monkeypatch,
+        {GEMINI: gemini_recorder, OPENROUTER: openrouter_recorder},
+        index_model=GEMINI,
+        agent_model=OPENROUTER,
+    )
+    assert [(verdict.found, verdict.said) for verdict in llm.served()] == [
+        (None, "Could not reach the provider of gemini-2.5-flash-lite."),
+        (False, OPENROUTER_UNLISTED),
+    ]
+    monkeypatch.setattr(llm._settings, "agent_model", "openrouter:google/gemini-2.5-flash:nitro")
+    assert [(verdict.found, verdict.said) for verdict in llm.served()] == [
+        (
+            False,
+            "The API key for gemini-2.5-flash-lite was rejected. The provider's error code: "
+            "INVALID_ARGUMENT, API_KEY_INVALID.",
+        ),
+        (True, ""),
+    ]
+
+
+OPENROUTER_UNLISTED = (
+    "The model google/gemini-2.5-flash-lite was not found, or is served no longer. Check "
+    "AGENT_MODEL, INDEX_MODEL and their fallbacks."
+)
+
+
+def test_providers_whose_lists_are_not_what_they_serve_are_not_asked(monkeypatch):
+    # Vertex AI, another server that speaks OpenAI's API, and a model scripted here.
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://llm.internal.example/v1")
+    llm = LLM(Settings(_env_file=None, index_model="openai:qwen3", agent_model=SCRIPTED))
+    llm._models[SCRIPTED] = FunctionModel(Script())
+    assert llm.served() == []

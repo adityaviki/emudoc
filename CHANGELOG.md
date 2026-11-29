@@ -136,6 +136,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- A start now looks each model up by name with its provider, which costs no tokens: a model name
+  mistyped or retired, or a key the provider rejects, stops the start when no other model of the
+  same work is served, and is a warning when its fallback is. Gemini's API, Anthropic, OpenAI,
+  OpenRouter and Ollama are asked; Vertex AI and other OpenAI-compatible servers are not.
 - `deploy/compose.yml` runs ClamAV's rebuild of 1.5 (1.5.5), which carries Debian's fixes to
   Kerberos. Postgres's image waits for pgvector's rebuild with them; until then
   `deploy/.trivyignore.yaml` says why each finding there cannot be reached.

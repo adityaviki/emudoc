@@ -1036,10 +1036,22 @@ provider on purpose lives with the line. The process says at start which models 
 "Documents are indexed by google:gemini-3.5-flash-lite, and by anthropic:claude-haiku-5-5 when
 it cannot answer".
 
-**Trying them.** A start builds every model, which catches a missing key or package, but asks
-none: an answer at every start of every replica would cost tokens, and an outage of the first
-model would hold a release that its fallback could serve. So a fallback would first be asked on
-the day it is needed, unless the operator asks it before:
+**Trying them.** A start builds every model, which catches a missing key or package, and looks
+each one up by name with its provider, a request that costs no tokens: Gemini's API,
+Anthropic's, OpenAI's own and an Ollama are asked for the model, OpenRouter for its list
+(Vertex AI and another server that speaks OpenAI's API are not asked, since what they list is
+not all they serve). A model its provider does not serve, a name mistyped or retired, or whose
+key it rejects, stops the start when no other model of the same work is served, as a missing key
+does: "The model cannot be used, and production does not start without it. INDEX_MODEL
+google:gemini-3.5-flsh: The model gemini-3.5-flsh was not found, or is served no longer.". When
+its fallback is served, or it is the fallback, the start goes on and warns ("INDEX_MODEL
+google:gemini-3.5-flsh cannot be used: … INDEX_FALLBACK_MODEL anthropic:claude-haiku-5-5 does its
+work until it is fixed."), since a provider retires a model without a release, and a refusal then
+would take down at its next restart a deployment its fallback serves. A provider out of reach
+leaves the model to its first request, with a line that says so. None of this asks a model a
+question: an answer at every start of every replica would cost tokens, and an outage of the
+first model would hold a release that its fallback could serve. So a fallback would first answer
+on the day it is needed, unless the operator asks it before:
 
 ```bash
 docker compose -f deploy/compose.yml run --rm --no-deps worker python -m app.maintenance models
@@ -1207,7 +1219,8 @@ The mail goes to the provider account's address, so make it the operator's share
 replacement as the fallback first and run `models`; then make it the primary, put the old one's
 replacement or another provider's model in the fallback, and move `MODEL_PRICES`. A model that
 retires unnoticed fails with 404, and the fallback answers while the log says the model "was not
-found, or is served no longer".
+found, or is served no longer"; the next start warns of it, or refuses when no model of its work
+is served.
 
 ## The sample project
 
