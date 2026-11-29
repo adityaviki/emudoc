@@ -16,6 +16,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- The list of chats that opens from the chat's title is wider, so more of each chat's title
+  shows.
 - An answer's steps, each search and reading the agent made, now fold into one line above the
   answer, such as "10 steps", which opens them when you click it. While the answer is written
   the line names the step under way, and a step that wrote a file into My files stays in sight,

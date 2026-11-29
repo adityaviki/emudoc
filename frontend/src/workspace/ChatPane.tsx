@@ -187,7 +187,7 @@ function ChatHeader({ pinned, own, shared, activeId }: ChatHeaderProps) {
         New chat
       </Button>
       {anchor && (
-        <Floating anchor={anchor} onClose={close} ignore={button} className="w-80 max-w-[90vw]">
+        <Floating anchor={anchor} onClose={close} ignore={button} className="w-[28rem] max-w-[90vw]">
           <div className="max-h-80 overflow-y-auto p-1">
             {pinned.length > 0 && (
               <>
