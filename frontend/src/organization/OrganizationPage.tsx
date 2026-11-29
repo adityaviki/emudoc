@@ -1,9 +1,9 @@
-// Settings, at /settings: the team's name, the settings and security settings (the audit log is AuditPage.tsx), the
+// Settings, at /settings: the role, the settings and security settings (the audit log is AuditPage.tsx), the
 // API keys the owners and admins make for their programs and the webhooks those programs hear of the work at, the share
 // links (ShareLinksSection.tsx), the way to what Emudoc holds and used (UsagePage.tsx) and to the Administration page
 // (src/admin/AdminPage.tsx), the members, their roles, when each was last seen and removing them, making another an
 // owner, and the invitations the owners and admins send. The code calls what it changes the organisation
-// (backend/app/api/organizations.py); the screens name no workspace since 2026-11-29.
+// (backend/app/api/organizations.py); the screens name no workspace, and the team has no name, since 2026-11-29.
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AtSign, Check, Copy, History, KeyRound, UserMinus, UserPlus } from 'lucide-react'
@@ -69,10 +69,10 @@ export function OrganizationPage() {
       <div className="mx-auto max-w-2xl px-6 py-10">
         <div className="mb-6">
           <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-          <p className="mt-1 text-[13px] text-muted">The team’s name, the settings and how everyone signs in, the API keys and webhooks, and the members.</p>
+          <p className="mt-1 text-[13px] text-muted">The settings and how everyone signs in, the API keys and webhooks, and the members.</p>
         </div>
         <div className="space-y-5">
-          <NameSection me={me} />
+          <GeneralSection me={me} />
           <SettingsSection me={me} />
           <SecuritySection me={me} />
           {isWithin('admin', me.role) && (
@@ -90,46 +90,11 @@ export function OrganizationPage() {
   )
 }
 
-function NameSection({ me }: { me: Me }) {
-  const queryClient = useQueryClient()
-  const [name, setName] = useState(me.organization.name)
-  const rename = useMutation({
-    mutationFn: () => organizations.change({ name }),
-    onSuccess: (account) => setSignedIn(queryClient, account),
-  })
-  const mayRename = me.role === 'owner' || me.role === 'admin'
-  const changed = name.trim() !== me.organization.name
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (changed && name.trim()) rename.mutate()
-  }
-
+/** Who the member is here, and the ways to the usage and the Administration pages. */
+function GeneralSection({ me }: { me: Me }) {
   return (
     <Section title="General">
-      {mayRename ? (
-        <form onSubmit={submit} className="max-w-sm space-y-3">
-          <InputField
-            label="Your team’s name"
-            hint="Shown in the header and in the mail Emudoc sends."
-            maxLength={200}
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {rename.isError && <Notice tone="bad">{rename.error.message}</Notice>}
-          <div className="flex items-center gap-3">
-            <Button type="submit" variant="primary" disabled={!changed || !name.trim() || rename.isPending}>
-              Rename
-            </Button>
-            {rename.isSuccess && !changed && <span className="text-[13px] text-muted">Renamed.</span>}
-          </div>
-        </form>
-      ) : (
-        <p className="text-[13px] text-muted">Only the owners and admins can change it.</p>
-      )}
-      <dl className="mt-4 divide-y divide-line border-t border-line">
-        {!mayRename && <Row label="Your team’s name">{me.organization.name}</Row>}
+      <dl className="divide-y divide-line border-t border-line">
         <Row label="Your role">
           <Chip>{ROLE_LABELS[me.role]}</Chip>
         </Row>

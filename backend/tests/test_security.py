@@ -169,7 +169,7 @@ def test_a_session_older_than_its_organisation_allows_ends_there(client, session
     assert ended.status_code == 401
     assert ended.json()["detail"] == sign_in_again(organization(session, acme))
     assert sign_in_again(organization(session, acme)).startswith(
-        "Ada's workspace asks its members to sign in again every day."
+        "Your team asks everyone to sign in again every day."
     )
     # It ended for good, not just there.
     assert me(client).status_code == 401

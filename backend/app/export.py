@@ -903,7 +903,6 @@ def _settle(
         project_export_email(
             user.name,
             project.name,
-            organization.name,
             f"{url}{path}",
             None if error else day(export.expires_at, zone_of(user.time_zone)),
             export.chosen,

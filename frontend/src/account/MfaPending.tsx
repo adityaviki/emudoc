@@ -22,7 +22,6 @@ export function MfaPending({ me }: { me: Me }) {
     mutationFn: auth.setupMfa,
     onSuccess: (result) => setPhase({ kind: 'setup', setup: result }),
   })
-  const name = me.organization.name
   const factor = me.has_password ? 'your password' : 'your Google or Microsoft account'
 
   return (
@@ -40,8 +39,8 @@ export function MfaPending({ me }: { me: Me }) {
           title="Set up two-factor sign-in"
           intro={
             <>
-              <span className="font-medium text-ink">{name}</span> asks everyone who works in it to sign in with a code
-              from an authenticator app as well as {factor}. Set one up to go on working in it.
+              Your team asks everyone to sign in with a code from an authenticator app as well as {factor}. Set one up
+              to go on working.
             </>
           }
           footer={

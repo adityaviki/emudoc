@@ -205,11 +205,7 @@ def test_no_other_origin_is_answered(client):
     # The setup signs its admin in, as any sign-in does, with the cookie that holds.
     signed_in = client.post(
         "/api/auth/setup",
-        json={
-            "email": "ada@example.com",
-            "password": "correct horse battery",
-            "workspace": "Acme",
-        },
+        json={"email": "ada@example.com", "password": "correct horse battery"},
         headers=other,
     )
     assert signed_in.status_code == 201, signed_in.text

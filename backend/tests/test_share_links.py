@@ -89,7 +89,7 @@ def test_whoever_holds_a_link_reads_the_document(client, session, account, share
     assert response.status_code == 200, response.text
     document = response.json()
     assert (document["filename"], document["shared_by"]) == ("msa.pdf", account.user.name)
-    assert document["organization"] == account.organization.name
+    assert "organization" not in document
     assert document["page_count"] == 2
     assert any("ninety (90) days" in block["text"] for block in document["content"]["blocks"])
     # The view's cookie goes to this link's pages and file alone, and to no script.

@@ -16,10 +16,14 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Your team no longer has a name to choose. The setup page asks for the admin's name, address
+  and password alone, and Settings neither show a team's name nor offer to rename it. The
+  header shows none, and invitations, share links, Emudoc's mail and its messages say "your
+  team" or name none.
 - Emudoc no longer talks of a workspace. What its page held is now **Settings**, in the menu
-  behind your initials: your team's name, the members and invitations, the settings, the audit
-  log, API keys, webhooks and share links, with the usage page under it. The header no longer
-  shows your team's name. Old links to the workspace's page and its help page lead to Settings.
+  behind your initials: the members and invitations, the settings, the audit log, API keys,
+  webhooks and share links, with the usage page under it. Old links to the workspace's page and
+  its help page lead to Settings.
 
 - In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
   Pin, Rename and Delete, which were three separate buttons before.
@@ -39,9 +43,9 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 ### Admins
 
 - The page that was the workspace's is at `/settings` (`/organization` and the pages under it
-  redirect there), and its help article at `/help/settings`. `maintenance create-admin` takes the
-  team's name as `--team`; `--workspace` still works. The internal routes under
-  `/api/organization` and `/api/v1` are unchanged.
+  redirect there), and its help article at `/help/settings`. `maintenance create-admin` takes no
+  team's name: `--team` and `--workspace` are still accepted and ignored, so a script that
+  passes one keeps working. `/api/v1` is unchanged.
 
 ## 0.2.0 (2026-11-27)
 

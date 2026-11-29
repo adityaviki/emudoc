@@ -285,8 +285,8 @@ def test_the_last_owner_of_an_organisation_with_members_is_refused(client, sessi
     refused = delete_account(client, password=PASSWORD)
     assert refused.status_code == 409
     assert refused.json()["detail"] == (
-        "You are the only owner of Ada's workspace, which has other members. Make one of them "
-        "an owner, or remove them, before deleting your account."
+        "You are your team's only owner, and it has other members. Make one of them an owner, "
+        "or remove them, before deleting your account."
     )
     session.execute(update(Membership).where(Membership.user_id == bob.id).values(role="owner"))
     session.commit()

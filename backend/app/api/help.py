@@ -122,8 +122,7 @@ def send_feedback(body: FeedbackIn, account: AccountDep, request: Request, sessi
     details = (
         f"Account: user {user.id}, "
         f"address {'confirmed' if user.email_verified_at else 'not confirmed'}",
-        f"Team: {organization.name} ({organization.slug}), id {organization.id}, where "
-        f"they are {account.role}",
+        f"Team: {organization.slug}, id {organization.id}, where they are {account.role}",
         f"Page: {origin}{body.page}",
         failed,
         f"Version: {VERSION}",

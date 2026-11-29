@@ -103,8 +103,8 @@ two cores serve a small team.
 
    This starts Postgres with pgvector, applies the migrations, and starts the API, a worker and
    the embeddings server, which downloads its model (334 MB) the first time.
-4. Open `APP_URL`. A new install opens its setup page, which makes the first admin and the
-   names the team: set it up before the address is public. Then invite the team from Settings.
+4. Open `APP_URL`. A new install opens its setup page, which makes the first admin: set it up
+   before the address is public. Then invite the team from Settings.
 5. Back it up every night: `docker compose run --rm backup`, run from a timer, writes the
    database and the files into a new folder of the backups volume. Copy the backups off the
    server, and try a restore once.
@@ -131,7 +131,7 @@ cp .env.example .env          # then add a model's key, GOOGLE_API_KEY by defaul
 ./dev.sh                      # the backend on :8000 and the frontend on :5173
 ```
 
-Open <http://localhost:5173>, where the setup page makes your account and names the team.
+Open <http://localhost:5173>, where the setup page makes your account.
 [`docs/development.md`](docs/development.md) says the rest: search by meaning on your machine,
 the tests and CI.
 

@@ -267,7 +267,6 @@ def _tell(session: Session, settled: Row, app_url: str) -> None:
     page = PROJECT_PAGE.format(project.id)
     content = upload_indexed_email(
         user.name,
-        project.organization.name,
         project.name,
         moment_words(settled.created_at, zone_of(user.time_zone)),
         len(documents) - len(failed),

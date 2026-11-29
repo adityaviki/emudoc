@@ -326,7 +326,6 @@ def open_link(body: SharedOpenIn, request: Request, response: Response, session:
         mime_type=document.mime_type,
         page_count=document.page_count,
         shared_by=shared.maker.name,
-        organization=shared.organization.name,
         expires_at=link.expires_at,
         view_ends_at=ends,
         content=DocumentContent(
@@ -361,7 +360,6 @@ def _answer_out(session: Session, shared: Shared) -> SharedAnswerOut:
             for passage, document in cited_passages(session, shared.chat, message)
         ],
         shared_by=shared.maker.name,
-        organization=shared.organization.name,
         expires_at=shared.link.expires_at,
     )
 

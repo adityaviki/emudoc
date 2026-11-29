@@ -489,7 +489,7 @@ function DataSection({ me }: { me: Me }) {
       </ButtonLink>
       {days !== null && (
         <p className="mt-3 text-[13px] text-muted">
-          In {me.organization.name}, a chat is deleted {days.toLocaleString()} days after its last question.
+          Your team’s chats are deleted {days.toLocaleString()} days after their last question.
         </p>
       )}
     </Section>

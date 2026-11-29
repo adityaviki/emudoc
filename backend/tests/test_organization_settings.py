@@ -116,8 +116,6 @@ def test_owners_and_admins_change_the_settings_and_each_change_is_audited(
     assert me(bob_client).json()["organization"]["chat_days"] == 90
     refused = bob_client.patch("/api/organization", json={"chat_days": 30})
     assert (refused.status_code, refused.json()["detail"]) == (403, ADMINS_ONLY)
-    refused = bob_client.patch("/api/organization", json={"name": "Bob's now"})
-    assert refused.status_code == 403
 
     # A null goes back to the deployment's language, and keeps chats and entries for good.
     organization = change(client, language=None, chat_days=None, audit_days=None)
@@ -128,12 +126,6 @@ def test_owners_and_admins_change_the_settings_and_each_change_is_audited(
         {"setting": "chat_days", "from": 90, "to": None},
         {"setting": "audit_days", "from": 730, "to": None},
     ]
-    # Renaming is audited as it was.
-    change(client, name="Ada & Co")
-    assert actions(session, org_id)[-1] == (
-        "organization_renamed",
-        {"from": "Ada's workspace", "to": "Ada & Co"},
-    )
 
 
 def test_the_languages_offered_are_the_databases_and_another_is_refused(client):

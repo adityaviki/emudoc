@@ -214,7 +214,7 @@ function SharedAnswerView({ shared }: { shared: SharedAnswer }) {
     page_end: passage.page_end,
     excerpt: passage.text,
   }))
-  usePrintTitle(`An answer about the documents of ${shared.organization}`)
+  usePrintTitle('An answer about their documents')
   function show(source: Source) {
     const passage = window.document.getElementById(`passage-${source.id}`)
     // Smoothly, unless the system asks for less motion, which CSS cannot say for a script's scroll.
@@ -225,7 +225,7 @@ function SharedAnswerView({ shared }: { shared: SharedAnswer }) {
 
   return (
     <div data-print className="w-full max-w-3xl">
-      <h1 className="text-xl font-semibold tracking-tight">An answer about the documents of {shared.organization}</h1>
+      <h1 className="text-xl font-semibold tracking-tight">An answer about their documents</h1>
       <p className="mt-1.5 text-[13px] text-muted">
         {sharedWords(shared)} Answered on {formatDate(shared.answered_at)}.
       </p>

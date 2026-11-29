@@ -2,10 +2,10 @@
 
 An install starts with no account, and every page sends to the setup (`/setup`, `POST
 /api/auth/setup` in app/api/auth.py): it makes the first user, the admin, with their address
-confirmed, an owner of the workspace named as they typed it, which starts with the sample
-project, and signs them in. `python -m app.maintenance create-admin` does the same from a shell,
-for a scripted install. Once any user exists the setup is refused, under a lock (SETUP_LOCK),
-so that two browsers at once make one admin.
+confirmed, an owner of the workspace, which starts with the sample project, and signs them in.
+`python -m app.maintenance create-admin` does the same from a shell, for a scripted install.
+Once any user exists the setup is refused, under a lock (SETUP_LOCK), so that two browsers at once
+make one admin.
 
 After that people come in by invitation (app/invitations.py), whose link the owner or admin who
 made it is shown as well as mailed, since an install may have no mail relay; for the same reason
@@ -33,6 +33,10 @@ from app.models import Organization, User, UserSession
 
 # Held while the setup looks for a user and makes the first, so that two at once make one.
 SETUP_LOCK = MIGRATION_LOCK + 7
+# The workspace's name in the database. Nobody chooses it or reads it since 2026-11-29 (the
+# owner's word: an install is one team, which needs no name), and an install set up before keeps
+# the name it was given, which nothing shows either.
+ORGANIZATION_NAME = "Emudoc"
 # The frontend's pages a reset link (frontend/src/account/PasswordPages.tsx) and a link that
 # moves an account to a new address (frontend/src/account/ConfirmEmailPage.tsx) open.
 RESET_PAGE = "/reset-password"
@@ -81,7 +85,6 @@ def set_up(
     email: str,
     name: str,
     password_hash: str | None,
-    workspace_name: str,
     time_zone: str = "",
 ) -> Account:
     """Make the install's first user and its workspace, which they own, and return their
@@ -96,7 +99,7 @@ def set_up(
     user = create_user(
         session, email, name, password_hash, email_verified=True, time_zone=time_zone
     )
-    return create_organization(session, user, workspace_name)
+    return create_organization(session, user, ORGANIZATION_NAME)
 
 
 def join_workspace(

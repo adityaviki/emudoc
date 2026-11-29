@@ -115,7 +115,7 @@ def test_an_upload_that_took_a_while_is_told_once_with_what_could_not_be_indexed
     assert notice.subject == "Some of your documents could not be indexed"
     assert notice.text.startswith(
         "Hi Ann,\n\n"
-        f"Of the 2 documents you uploaded to Contracts in Globex at {uploaded_at(session, made)}, "
+        f"Of the 2 documents you uploaded to Contracts at {uploaded_at(session, made)}, "
         "1 is indexed, ready to search and ask about, and 1 could not be:\n\n"
         f"empty.pdf: {error}\n\n"
         'Once what a document says is put right, "Index again" in the library runs it again:\n\n'
@@ -164,7 +164,7 @@ def test_an_upload_is_settled_once_and_only_after_every_documents_job_ended(
     after_index(second, services)
     (notice,) = told(mailer)
     assert notice.subject == "Your documents are indexed"
-    assert "The 2 documents you uploaded to Contracts in Globex at " in notice.text
+    assert "The 2 documents you uploaded to Contracts at " in notice.text
     assert "are indexed, ready to search and ask about." in notice.text
 
 
@@ -186,7 +186,7 @@ def test_a_retry_waiting_keeps_the_upload_unsettled(
     run_next(services)
     (notice,) = told(mailer)
     assert notice.subject == "Your document is indexed"
-    assert "The document you uploaded to Contracts in Globex at " in notice.text
+    assert "The document you uploaded to Contracts at " in notice.text
 
 
 def test_a_document_deleted_while_it_waited_leaves_the_rest_to_settle(
@@ -266,7 +266,7 @@ def test_a_member_who_left_is_told_nothing(
 def test_a_long_list_of_failures_names_the_first_and_counts_the_rest():
     failed = [(f"scan {number}.pdf", "No text could be extracted.") for number in range(25)]
     content = upload_indexed_email(
-        "Ann", "Globex", "Contracts", "09:00 UTC on 1 October 2026", 0, failed, APP
+        "Ann", "Contracts", "09:00 UTC on 1 October 2026", 0, failed, APP
     )
     assert content.subject == "Your documents could not be indexed"
     listing = content.blocks[2].splitlines()
@@ -274,11 +274,11 @@ def test_a_long_list_of_failures_names_the_first_and_counts_the_rest():
     assert listing[0] == "scan 0.pdf: No text could be extracted."
     assert listing[-1] == "And 5 more, which the library lists with theirs."
     assert content.blocks[1] == (
-        "None of the 25 documents you uploaded to Contracts in Globex at 09:00 UTC on 1 October "
+        "None of the 25 documents you uploaded to Contracts at 09:00 UTC on 1 October "
         "2026 could be indexed:"
     )
 
-    one = upload_indexed_email("Ann", "Globex", "Contracts", "now", 0, failed[:1], APP)
+    one = upload_indexed_email("Ann", "Contracts", "now", 0, failed[:1], APP)
     assert one.subject == "Your document could not be indexed"
     assert one.blocks[2] == "scan 0.pdf: No text could be extracted."
 

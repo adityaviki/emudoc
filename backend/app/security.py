@@ -48,9 +48,8 @@ def mfa_pending(organization: Organization) -> str:
     """What a request from an account `mfa_due` holds is refused with, for whoever calls the API
     without the app, or with a page loaded before the requirement was turned on."""
     return (
-        f"{organization.name} asks everyone who works in it to sign in with two-factor. Set up "
-        "an authenticator app for your account to go on working in it: reload the page for the "
-        "way."
+        "Your team asks everyone to sign in with two-factor. Set up an authenticator app for your "
+        "account to go on working: reload the page for the way."
     )
 
 
@@ -67,8 +66,8 @@ def signed_in_too_long(
 def sign_in_again(organization: Organization) -> str:
     """What a session `signed_in_too_long` ends with."""
     return (
-        f"{organization.name} asks its members to sign in again {every(organization.session_days)}"
-        ". Sign in to continue."
+        f"Your team asks everyone to sign in again {every(organization.session_days)}. Sign in to "
+        "continue."
     )
 
 
