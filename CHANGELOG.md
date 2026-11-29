@@ -18,9 +18,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 - Emudoc no longer talks of a workspace. What its page held is now **Settings**, in the menu
   behind your initials: your team's name, the members and invitations, the settings, the audit
-  log, API keys, webhooks and share links, with the usage page under it. The header still shows
-  your team's name, as a plain title. Old links to the workspace's page and its help page lead to
-  Settings.
+  log, API keys, webhooks and share links, with the usage page under it. The header no longer
+  shows your team's name. Old links to the workspace's page and its help page lead to Settings.
 
 - In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
   Pin, Rename and Delete, which were three separate buttons before.
