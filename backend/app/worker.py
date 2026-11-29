@@ -139,6 +139,7 @@ from app.my_files import abandon_view as abandon_my_file_view
 from app.my_files import view_my_file
 from app.notices import after_index
 from app.postbox import abandon_email, run_email
+from app.private_documents import ownerless
 from app.receiving import SES, abandon_receive, read_inbound, run_receive
 from app.rendering import draw_ahead
 from app.scanning import ScanError, alert_quarantines
@@ -233,6 +234,7 @@ def _run_index(job: Job, services: Services) -> str | None:
     return None
 
 
+@ownerless
 def _retry_index(job: Job, failure: StageFailure) -> str | None:
     """Queue the document to run again from the failed stage after the next backoff, or at the
     moment the failure asks for, or give up once it has been retried MAX_RETRIES times, saying

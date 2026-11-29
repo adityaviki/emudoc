@@ -32,6 +32,7 @@ from app.jobs import (
 )
 from app.mail import Mailer, Message
 from app.models import STAGES, Document, Job, Organization, Project
+from app.private_documents import ownerless
 
 FAILED_JOBS_COMMAND = "uv run python -m app.maintenance failed-jobs"
 # How many failures one digest lists in full. One backlog of bad files is hundreds of them,
@@ -71,6 +72,7 @@ def failed_jobs(session: Session) -> list[NamedJob]:
     return named_jobs(session, Job.status == "failed")
 
 
+@ownerless
 def take_unreported(session: Session) -> list[NamedJob]:
     """The failed jobs not reported yet, marked reported as of now in the caller's transaction;
     rolling it back leaves them for the next round."""

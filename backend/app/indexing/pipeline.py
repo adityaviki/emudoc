@@ -55,6 +55,7 @@ from app.parsing import (
 from app.parsing.images import open_image
 from app.parsing.limits import ParseLimits, PartsRead, parse_within_limits
 from app.parsing.types import ParsedDocument, clean_text
+from app.private_documents import ownerless
 from app.rendering import FOR_OCR, RenderError, renderer
 from app.scanning import NOT_SCANNED, UNSCANNED, Scanner, quarantine_message
 from app.spending import check_spend, day_of
@@ -231,6 +232,7 @@ class StageFailure:
 Stage = Callable[[Session, Document, Services, Meter], str]
 
 
+@ownerless
 def process_document(
     document_id: int, services: Services, lease: Lease | None = None
 ) -> list[StageFailure]:

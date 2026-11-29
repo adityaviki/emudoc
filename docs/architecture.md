@@ -128,6 +128,13 @@ published contract, `openapi.json` beside it). Every request that changes someth
 a cookie must carry an `X-Requested-With` header, the defence against cross-site requests. What
 the members do that matters is written in the audit log (`backend/app/audit.py`).
 
+A document or folder may be a member's own (`owner_id`), seen by them alone. No query filters
+for that itself: every ORM statement a session runs leaves out the members' private documents,
+folders and their rows unless it asks to see a member's own or every owner's
+(`backend/app/private_documents.py`), so a query that forgets hides a private document rather
+than showing it. SQL text gets no such guard: `search.py` leaves them out itself, and
+`tests/test_private_documents.py` lists every other statement of it with why it needs nothing.
+
 The secrets the database keeps (authenticators, connectors' tokens, webhooks' secrets) are
 encrypted with keys it never holds (`ENCRYPTION_KEYS`, `keyring.py`, `encrypted.py`).
 

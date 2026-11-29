@@ -43,6 +43,7 @@ from app.config import get_settings
 from app.db import MIGRATION_LOCK, SessionLocal
 from app.jobs import APPLY_LANGUAGE, BULK, Lease, LeaseLost, enqueue, renew
 from app.models import Job, Organization
+from app.private_documents import ownerless
 
 if TYPE_CHECKING:
     from py3langid.langid import LanguageIdentifier
@@ -239,6 +240,7 @@ def queue_language(session: Session, org_id: int) -> None:
         enqueue(session, APPLY_LANGUAGE, org_id=org_id, priority=BULK)
 
 
+@ownerless
 def apply_language(org_id: int, lease: Lease) -> int:
     """Move the organisation's passages to their documents' languages, or its own for a
     document without one, a batch a transaction, each committed with the lease renewed; returns

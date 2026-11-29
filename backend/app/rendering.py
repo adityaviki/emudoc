@@ -43,6 +43,7 @@ from app.errors import AppError
 from app.metrics import RENDER_SECONDS, RENDERS
 from app.models import Document
 from app.parsing.limits import BACKEND_DIR, KEPT_VARIABLES, OUT_OF_MEMORY
+from app.private_documents import ownerless
 from app.scanning import scan_passed
 from app.storage import Storage, StorageError
 from app.tracing import RENDER, note
@@ -376,6 +377,7 @@ def renderer() -> Renderer:
         return _renderer
 
 
+@ownerless
 def draw_ahead(document_id: int, pages: list[int], storage: Storage) -> int:
     """Draw the pages of a PDF that its parse queued ahead (a `render_pages` job, queued by
     `_queue_drawing_ahead` in app/indexing/pipeline.py) and the storage does not keep yet, keep

@@ -470,9 +470,14 @@ def _keep(session: Session, ref: tuple[str, int], rows: Iterable[UsageEvent]) ->
     # Read again under the row's lock: the object the session holds may be behind the row (a
     # page rendered while the stage ran, the run that was lost charging beside this one), and
     # two runs adding at once must each see the other's sum. A row that is gone, deleted while
-    # the run went on, has nothing to show; the events stand on their own.
+    # the run went on, has nothing to show; the events stand on their own. A member's own
+    # document is kept the same, whoever's work was charged (app/private_documents.py).
     referenced = session.get(
-        _REFERENCED[ref_type], ref_id, with_for_update=True, populate_existing=True
+        _REFERENCED[ref_type],
+        ref_id,
+        with_for_update=True,
+        populate_existing=True,
+        execution_options={"every_owner": True},
     )
     if referenced is not None:
         referenced.usage = add(referenced.usage, rows)
@@ -550,10 +555,13 @@ def holdings(session: Session, org_id: int) -> dict[str, int]:
     """What the organisation holds now, by the names of HELD: its projects, its documents and
     their bytes, and its members with the open invitations. The sample project (app/sample)
     and what is in the trash (app/trash.py) are left out, as the usage page says."""
+    # Every member's own documents among them (app/private_documents.py), as figures that name
+    # none of them.
     count, held = session.execute(
         select(func.count(Document.id), func.coalesce(func.sum(stored_bytes()), 0))
         .join(Project, Project.id == Document.project_id)
         .where(*_live_documents(org_id), Project.sample.is_(False))
+        .execution_options(every_owner=True)
     ).one()
     projects = session.scalar(
         select(func.count())
@@ -601,6 +609,7 @@ def sample_documents(session: Session, org_id: int) -> int:
         select(func.count(Document.id))
         .join(Project, Project.id == Document.project_id)
         .where(*_live_documents(org_id), Project.sample.is_(True))
+        .execution_options(every_owner=True)
     )
 
 

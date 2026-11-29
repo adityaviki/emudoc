@@ -2,17 +2,19 @@
 
 import io
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pytest
 from docx import Document as WordDocument
 from pydantic_ai.messages import TextPart
+from sqlalchemy import select, update
 
 from app.answers import answer
 from app.config import get_settings
 from app.encrypted import CONNECTOR_TOKENS, encrypt
 from app.indexing.pipeline import process_document
-from app.models import Connector
+from app.models import Connector, Document, Folder, Passage
+from app.private_documents import every_owner
 from tests.conftest import FakeTurn
 from tests.test_api import create_project
 from tests.test_chats import answered, ask, new_chat
@@ -622,3 +624,67 @@ def test_chats_are_private_until_shared(client, services, world, account, make_a
     services.llm.agent_turns.append(FakeTurn(TextPart("Nothing is due.")))
     assert answered(client, services, own["id"], "What is due?")[-1]["status"] == "done"
     assert client.delete(f"/api/chats/{own['id']}").status_code == 204
+
+
+def test_a_member_s_private_document_is_found_by_nobody_else(
+    client, session, services, world, account, make_account, act_as
+):
+    """Another member's own document, its passages and their folder are found through no route,
+    the workspace's owner and admins included: every route that names them is a 404, and no
+    list, count or search shows them (app/private_documents.py)."""
+    mo = world.member_id
+    mine = Folder(project_id=world.project_id, name="Mine", owner_id=mo)
+    session.add(mine)
+    session.commit()
+    notes = [("files", ("mine.txt", b"Mo's own notes on the notice period."))]
+    uploaded = client.post(f"/api/projects/{world.project_id}/documents", files=notes).json()
+    own_id = uploaded["documents"][0]["id"]
+    process_document(own_id, services)
+    session.execute(
+        update(Document).where(Document.id == own_id).values(owner_id=mo, folder_id=mine.id)
+    )
+    session.commit()
+    with every_owner():
+        passage_id = session.scalar(select(Passage.id).where(Passage.document_id == own_id))
+    own = replace(world, document_id=own_id, passage_id=passage_id, folder_id=mine.id)
+    named = (f"/documents/{own_id}", f"/passages/{passage_id}", f"/folders/{mine.id}")
+    routes = [route for route in reads(own) + writes(own) if any(n in route[1] for n in named)]
+    routes += [
+        (
+            "POST",
+            f"/api/projects/{world.project_id}/documents/reprocess",
+            {"json": {"document_ids": [own_id], "from_stage": "parse"}},
+        ),
+        ("PATCH", f"/api/chats/{world.chat_id}", {"json": {"scope": {"document_ids": [own_id]}}}),
+        ("PATCH", f"/api/chats/{world.chat_id}", {"json": {"scope": {"folder_id": mine.id}}}),
+        (
+            "POST",
+            f"/api/projects/{world.project_id}/folders",
+            {"json": {"name": "Inside", "parent_id": mine.id}},
+        ),
+        (
+            "POST",
+            f"/api/projects/{world.project_id}/documents",
+            {
+                "params": {"folder_id": mine.id},
+                "files": [("files", ("other.txt", b"Some other file."))],
+            },
+        ),
+    ]
+    admin = make_account("al@example.com", account.organization, role="admin")
+    for reader in (None, admin):
+        if reader is None:
+            client.app.dependency_overrides.clear()
+        else:
+            act_as(reader)
+        found = statuses(client, routes)
+        assert set(found.values()) == {404}, found
+        project = f"/api/projects/{world.project_id}"
+        assert client.get(project).json()["document_count"] == 1
+        listed = client.get(f"{project}/documents").json()
+        assert "mine.txt" not in str(listed)
+        assert [f["name"] for f in client.get(f"{project}/folders").json()] == ["Contracts"]
+        hits = client.get(f"{project}/search", params={"q": "notice"}).json()["hits"]
+        assert hits and own_id not in {hit["document_id"] for hit in hits}
+        facts = client.get(f"{project}/facts").json()
+        assert own_id not in {fact["document_id"] for fact in facts["facts"]}
