@@ -1617,15 +1617,16 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expectAccessible(page, 'a search within what another found, with its words')
   })
 
-  await test.step('search every project from the projects page, filter it to one of them and open a hit at its passage', async () => {
-    await page.getByRole('link', { name: 'Emudoc', exact: true }).click()
-    await page.getByLabel('Search all projects').fill('total amount')
-    await page.getByLabel('Search all projects').press('Enter')
+  await test.step('search every project from the top bar, filter it to one of them and open a hit at its passage', async () => {
+    // The top bar's box, there in a project beside the library's: Enter opens the search's page, where it stays its box.
+    const box = page.getByLabel('Search all projects')
+    await box.fill('total amount')
+    await box.press('Enter')
     await expect(page).toHaveURL(/\/search\?q=total\+amount$/)
     await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible()
-    const box = page.getByLabel('Search all projects')
     await expect(box).toBeFocused()
     await expect(box).toHaveValue('total amount')
+    await expect(page.getByLabel('Search all projects')).toHaveCount(1)
     // One ranking over every project, each hit naming its project: the invoice is in both.
     const hit = (project: string) => page.getByRole('button').filter({ hasText: `${project} · ` }).filter({ hasText: 'INV-2026-0412' })
     await expect(hit('Supplier archive').first()).toBeVisible()
