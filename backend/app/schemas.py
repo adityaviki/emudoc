@@ -974,14 +974,12 @@ TimeZone = Annotated[str, Field(max_length=64)]
 
 
 class SetupIn(BaseModel):
-    """What the setup page makes the install's first account and its workspace with
-    (app/signups.py)."""
+    """What the setup page makes the install's first account with (app/signups.py). A
+    `workspace` sent by a page from before 2026-11-29, the team's name, is ignored."""
 
     email: Email
     name: str = Field("", max_length=200)
     password: Password
-    # The team's name, which the workspace takes as typed; the route refuses it blank.
-    workspace: str = Field(max_length=200)
     # As at a sign-up: the browser's zone.
     time_zone: TimeZone = ""
 
@@ -1184,7 +1182,6 @@ class UsagePageOut(BaseModel):
 
 class OrganizationOut(_FromORM):
     id: int
-    name: str
     slug: str
     # Its settings, as its owners and admins chose them: the language its documents are
     # searched in (a text search configuration, app/languages.py), None for the deployment's;
@@ -1245,7 +1242,6 @@ class OrganizationChangeIn(BaseModel):
     stays as it is, a null `language` goes back to the deployment's, and a null `chat_days` or
     `audit_days` keeps chats or audit log entries until they are deleted."""
 
-    name: str | None = Field(None, max_length=200)
     # A text search configuration's name, which the database must have.
     language: str | None = Field(None, pattern=r"^[a-z_]{1,63}$")
     chat_days: int | None = Field(None, ge=1, le=36500)
@@ -1445,9 +1441,8 @@ class SharedDocumentOut(BaseModel):
     doc_date: dt.date | None
     mime_type: str
     page_count: int | None
-    # The member who made the link, by name as it is now, and their organisation's name.
+    # The member who made the link, by name as it is now.
     shared_by: str
-    organization: str
     # When the link ends, and when this opening of it does, after which the page opens the
     # link again.
     expires_at: dt.datetime
@@ -1477,7 +1472,6 @@ class SharedAnswerOut(BaseModel):
     answered_at: dt.datetime
     passages: list[SharedPassageOut]
     shared_by: str
-    organization: str
     expires_at: dt.datetime
 
 
@@ -1562,7 +1556,6 @@ class WebhookDeliveriesOut(BaseModel):
 class InvitationLinkOut(BaseModel):
     """What an invitation's link is for, as its page shows it before anything is done."""
 
-    organization: str
     role: str
     # The address it was sent to, which the account that accepts it must have.
     email: str

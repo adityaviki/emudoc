@@ -137,10 +137,9 @@ def deletion_refusal(session: Session, user: User) -> str | None:
     only owner of an organisation whose other members would be left without one."""
     for membership, members, owners in _memberships(session, user.id):
         if membership.role == "owner" and members and not owners:
-            organization = session.get(Organization, membership.org_id)
             return (
-                f"You are the only owner of {organization.name}, which has other members. Make "
-                "one of them an owner, or remove them, before deleting your account."
+                "You are your team's only owner, and it has other members. Make one of them an "
+                "owner, or remove them, before deleting your account."
             )
     return None
 

@@ -373,8 +373,8 @@ def _greeting(name: str) -> str:
     return f"Hi {name}," if name else "Hi,"
 
 
-def invitation_email(inviter: str, organization: str, role: str, link: str, days: int) -> Content:
-    """To an address a member of an organisation invited: who asked, to what and as what, and
+def invitation_email(inviter: str, role: str, link: str, days: int) -> Content:
+    """To an address a member of the team invited: who asked and as what, and
     the link to the page where whoever holds the address accepts, with a new account if it has
     none. The names are in the body alone: a subject is the app's own sentence, which the log
     repeats when a message cannot be sent."""
@@ -383,8 +383,8 @@ def invitation_email(inviter: str, organization: str, role: str, link: str, days
         "You are invited to join your team on Emudoc",
         (
             "Hi,",
-            f"{inviter} invited you to join {organization} on Emudoc as {article} {role}, to "
-            "work with its documents and ask questions about them. To accept, open this link:",
+            f"{inviter} invited you to join your team on Emudoc as {article} {role}, to work with "
+            "its documents and ask questions about them. To accept, open this link:",
             Link(link, "Accept the invitation"),
             "If you have no Emudoc account with this address yet, you create one there. The "
             f"link works for {days} days. If you were not expecting this, ignore this message "
@@ -571,7 +571,6 @@ LISTED = 20
 
 def upload_indexed_email(
     name: str,
-    organization: str,
     project: str,
     uploaded: str,
     ready: int,
@@ -583,7 +582,7 @@ def upload_indexed_email(
     with the sentence the library shows for it, its members' words. A long list stops at
     LISTED, the rest counted; the names are the files', in the body alone."""
     total = ready + len(failed)
-    where = f"to {project} in {organization} at {uploaded}"
+    where = f"to {project} at {uploaded}"
     if not failed:
         subject = "Your document is indexed" if total == 1 else "Your documents are indexed"
         said = (
@@ -630,7 +629,6 @@ def upload_indexed_email(
 def project_export_email(
     name: str,
     project: str,
-    organization: str,
     link: str,
     until: str | None,
     chosen: int | None = None,
@@ -646,7 +644,7 @@ def project_export_email(
     )
     if until is None:
         said = (
-            f"The export of {of} in {organization} you asked for could not be made. Ask for "
+            f"The export of {of} you asked for could not be made. Ask for "
             f"another {'on the projects page' if chosen is None else 'in the library'}; if that "
             "one fails too, write to support."
         )
@@ -661,7 +659,7 @@ def project_export_email(
         else "them and what was read from them"
     )
     said = (
-        f"The export of {of} in {organization} you asked for is ready: one ZIP file with "
+        f"The export of {of} you asked for is ready: one ZIP file with "
         f"{held}. Download it on the projects page until {until}."
     )
     return Content(

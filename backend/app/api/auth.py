@@ -197,7 +197,6 @@ CODE_UNCHECKABLE = (
 MFA_FIRST = "Sign in with your password first."
 WRONG_PASSWORD = "The password is not right."
 TYPE_EMAIL = "Type the email address of your account to confirm."
-NAME_THE_WORKSPACE = "Type your team's name, or your company's."
 UNKNOWN_ZONE = "Choose a time zone from the list, such as Europe/Berlin or UTC."
 SAME_ADDRESS = "That is your account's address already. Type the new one."
 LOCAL_ADDRESS = (
@@ -309,14 +308,12 @@ def setup(
     services: ServicesDep,
     worker: WorkerDep,
 ):
-    """Make the install's first account, its admin, an owner of the workspace named as typed,
-    which starts with the sample project, and sign it in (app/signups.py). Refused once any
+    """Make the install's first account, its admin, an owner of the install's workspace, which
+    starts with the sample project, and sign it in (app/signups.py). Refused once any
     user exists, so that nobody who finds the page later makes another admin. Whoever runs the
     install types the address, so it starts confirmed; the password is checked as at a
     sign-up."""
     refuse_past(session, (ADDRESSES, by_address(request)))
-    if not (name := body.workspace.strip()):
-        raise HTTPException(400, NAME_THE_WORKSPACE)
     # Before the breach check's request, so that a page left open answers at once.
     if not needs_setup(session):
         raise HTTPException(409, SET_UP_ALREADY)
@@ -327,7 +324,6 @@ def setup(
             body.email.strip().lower(),
             body.name.strip(),
             auth.hash_password(body.password),
-            name,
             body.time_zone,
         )
     except SetUpAlready:
@@ -335,7 +331,13 @@ def setup(
     user_session, token = auth.start_session(session, account.user, request)
     browser = auth.remember_browser(session, account.user, request)
     audit(session, account, request, "sign_up", detail={"method": "password"})
-    audit(session, account, request, "organization_created", detail={"name": name})
+    audit(
+        session,
+        account,
+        request,
+        "organization_created",
+        detail={"name": account.organization.name},
+    )
     sampled = add_sample(session, account.organization, services.storage) is not None
     session.commit()
     if sampled and worker:
@@ -448,7 +450,6 @@ def invitation_link(body: LinkTokenIn, session: SessionDep):
         raise HTTPException(400, INVITATION_GONE)
     holder = session.scalar(select(User.id).where(User.email == invitation.email))
     return InvitationLinkOut(
-        organization=session.get(Organization, invitation.org_id).name,
         role=invitation.role,
         email=invitation.email,
         invited_by=_inviter(session, invitation),

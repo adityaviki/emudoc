@@ -22,6 +22,8 @@ import { AuthCard, ProviderButtons } from './shared.tsx'
 const PATH = '/invitation'
 // Where the token waits in the tab's session storage while its user signs in.
 const KEPT = 'invitation-token'
+// The team has no name to show (backend/app/signups.py, ORGANIZATION_NAME).
+const TITLE = 'Join your team on Emudoc'
 
 const TO_PROJECTS = (
   <Link to="/" className="font-medium text-accent hover:underline">
@@ -85,14 +87,13 @@ export function InvitationPage() {
   return invitation.has_account ? <SignInFirst invitation={invitation} /> : <SignUp token={token} invitation={invitation} />
 }
 
-/** Who invited the address to which organisation, and as what. */
+/** Who invited the address, and as what. */
 function Invited({ invitation, after }: { invitation: InvitationLink; after?: ReactNode }) {
   const role = ROLE_LABELS[invitation.role].toLowerCase()
   return (
     <>
       {invitation.invited_by || 'A member'} invited <span className="font-medium text-ink">{invitation.email}</span> to
-      join <span className="font-medium text-ink">{invitation.organization}</span> as {/^[aeiou]/.test(role) ? 'an' : 'a'}{' '}
-      {role}.{after && <> {after}</>}
+      join your team on Emudoc as {/^[aeiou]/.test(role) ? 'an' : 'a'} {role}.{after && <> {after}</>}
     </>
   )
 }
@@ -108,14 +109,14 @@ function Accept({ token, invitation }: { token: string; invitation: InvitationLi
   })
   return (
     <AuthCard
-      title={`Join ${invitation.organization}`}
+      title={TITLE}
       intro={<Invited invitation={invitation} />}
       footer={TO_PROJECTS}
     >
       <div className="space-y-3">
         {accept.isError && <Notice tone="bad">{accept.error.message}</Notice>}
         <Button variant="primary" className="w-full" onClick={() => accept.mutate()} disabled={accept.isPending}>
-          Join {invitation.organization}
+          Accept the invitation
         </Button>
       </div>
     </AuthCard>
@@ -127,7 +128,7 @@ function SignedInElsewhere({ me, invitation }: { me: SignedIn; invitation: Invit
   // Signing out here leaves the page as it is, for the right account to sign in or be made.
   const leave = useMutation({ mutationFn: () => signOut(queryClient) })
   return (
-    <AuthCard title={`Join ${invitation.organization}`} intro={<Invited invitation={invitation} />} footer={TO_PROJECTS}>
+    <AuthCard title={TITLE} intro={<Invited invitation={invitation} />} footer={TO_PROJECTS}>
       <div className="space-y-3">
         <Notice tone="warn">
           This browser is signed in as {me.email}. Only an account with {invitation.email} can accept the invitation: sign
@@ -144,7 +145,7 @@ function SignedInElsewhere({ me, invitation }: { me: SignedIn; invitation: Invit
 function SignInFirst({ invitation }: { invitation: InvitationLink }) {
   const navigate = useNavigate()
   return (
-    <AuthCard title={`Join ${invitation.organization}`} intro={<Invited invitation={invitation} />}>
+    <AuthCard title={TITLE} intro={<Invited invitation={invitation} />}>
       <div className="space-y-3">
         <p className="text-[13px] leading-relaxed text-muted">
           {invitation.email} has an Emudoc account. Sign in with it to accept; you come back here.
@@ -171,7 +172,7 @@ function SignUp({ token, invitation }: { token: string; invitation: InvitationLi
   })
   return (
     <AuthCard
-      title={`Join ${invitation.organization}`}
+      title={TITLE}
       intro={<Invited invitation={invitation} after="Create your account to accept." />}
       footer="Have an account with another address? Ask for an invitation to that one."
     >

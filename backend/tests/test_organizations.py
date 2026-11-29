@@ -99,39 +99,18 @@ def test_no_route_starts_switches_leaves_joins_or_deletes_an_organisation(client
     assert "joinable" not in me(client).json()
 
 
-def test_the_local_account_may_rename_its_organisation(client, account):
-    renamed = client.patch("/api/organization", json={"name": "My machine"}).json()
-    assert (renamed["organization"]["name"], renamed["organization"]["slug"]) == (
-        "My machine",
-        "local",
-    )
-
-
-def test_owners_and_admins_rename_it_and_its_slug_stays(client, session, team):
+def test_nobody_names_the_workspace(client, session, team):
     ada, bob, bob_client = team
     org_id = ada["organization"]["id"]
-
-    refused = bob_client.patch("/api/organization", json={"name": "Bob's now"})
-    assert (refused.status_code, refused.json()["detail"]) == (403, ADMINS_ONLY)
+    named = session.get(Organization, org_id).name
+    # A name sent by a page from before changes nothing, records nothing, and none is shown.
     renamed = client.patch("/api/organization", json={"name": "Lovelace & Co"})
     assert renamed.status_code == 200
-    assert renamed.json()["organization"]["name"] == "Lovelace & Co"
-    assert renamed.json()["organization"]["slug"] == ada["organization"]["slug"]
-    assert me(bob_client).json()["organization"]["name"] == "Lovelace & Co"
-
-    session.execute(
-        Membership.__table__.update()
-        .where(Membership.org_id == org_id, Membership.user_id == bob["id"])
-        .values(role="admin")
-    )
-    session.commit()
-    assert bob_client.patch("/api/organization", json={"name": "Ours"}).status_code == 200
-    # The same name again records nothing.
-    assert bob_client.patch("/api/organization", json={"name": "Ours"}).status_code == 200
-    assert [(a, d) for a, d in actions(session, org_id) if a == "organization_renamed"] == [
-        ("organization_renamed", {"from": "Ada's workspace", "to": "Lovelace & Co"}),
-        ("organization_renamed", {"from": "Lovelace & Co", "to": "Ours"}),
-    ]
+    assert "name" not in renamed.json()["organization"]
+    assert session.get(Organization, org_id).name == named
+    assert [a for a, _ in actions(session, org_id) if a == "organization_renamed"] == []
+    refused = bob_client.patch("/api/organization", json={"chat_days": 30})
+    assert (refused.status_code, refused.json()["detail"]) == (403, ADMINS_ONLY)
 
 
 def test_the_members_are_listed_owners_first(client, session, team, make_account):
@@ -186,10 +165,7 @@ def test_an_owner_cannot_hand_it_to_an_owner_already(client, session, team):
     response = client.post(
         "/api/organization/owner", json={"user_id": bob["id"], "password": PASSWORD}
     )
-    assert (response.status_code, response.json()["detail"]) == (
-        409,
-        "Bob is an owner of Ada's workspace already.",
-    )
+    assert (response.status_code, response.json()["detail"]) == (409, "Bob is an owner already.")
 
 
 def test_the_roles_a_request_names_are_the_databases():

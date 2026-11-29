@@ -94,11 +94,10 @@ describe('share links', () => {
   it('tells the visitor who shared the document, and when the view ends', () => {
     const shared = {
       shared_by: 'Ada Lovelace',
-      organization: 'Acme',
       expires_at: '2026-11-01T09:00:00Z',
       view_ends_at: '2026-10-25T10:00:00Z',
     } as SharedDocument
-    expect(sharedWords(shared)).toBe(`Shared by Ada Lovelace of Acme, until ${formatDate(shared.expires_at)}.`)
+    expect(sharedWords(shared)).toBe(`Shared by Ada Lovelace, until ${formatDate(shared.expires_at)}.`)
     const now = new Date('2026-10-25T09:30:00Z').getTime()
     expect(viewLeft(shared, now)).toBe(30 * 60 * 1000)
     expect(viewLeft(shared, now + 3_600_000)).toBe(0)

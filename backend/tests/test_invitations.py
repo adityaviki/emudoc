@@ -99,7 +99,7 @@ def test_an_invitation_makes_a_new_account_a_member_and_nothing_more(client, ses
     )
     to, subject, body = mailer.sent[-1]
     assert (to, subject) == ("bob@example.com", "You are invited to join your team on Emudoc")
-    assert body.startswith("Hi,\n\nAda invited you to join Ada's workspace on Emudoc as a viewer")
+    assert body.startswith("Hi,\n\nAda invited you to join your team on Emudoc as a viewer")
     assert "works for 7 days" in body
     # The token rides in the fragment, which no request carries to a server or its log.
     assert mailer.link().startswith("http://testserver/invitation#token=")
@@ -107,8 +107,8 @@ def test_an_invitation_makes_a_new_account_a_member_and_nothing_more(client, ses
 
     bob = another_browser(client)
     page = shown(bob, token).json()
-    assert {key: page[key] for key in ("organization", "role", "email", "invited_by")} == {
-        "organization": "Ada's workspace",
+    assert "organization" not in page
+    assert {key: page[key] for key in ("role", "email", "invited_by")} == {
         "role": "viewer",
         "email": "bob@example.com",
         "invited_by": "Ada",
@@ -224,10 +224,7 @@ def test_an_address_is_invited_once_and_a_member_not_at_all(client, session, mai
     bob = another_browser(client)
     join(session, org_id, signup(bob, "bob@example.com", name="Bob")["id"])
     member = client.post("/api/organization/invitations", json={"email": "BOB@example.com"})
-    assert (member.status_code, member.json()["detail"]) == (
-        409,
-        "Bob is a member of Ada's workspace already.",
-    )
+    assert (member.status_code, member.json()["detail"]) == (409, "Bob is a member already.")
     first = invite(client, "cat@example.com")
     twice = client.post(
         "/api/organization/invitations", json={"email": "cat@example.com", "role": "viewer"}

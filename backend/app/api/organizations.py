@@ -1,12 +1,13 @@
-"""The workspace a request works in: its name, its settings, its members and their roles,
+"""The workspace a request works in: its settings, its members and their roles,
 handing it over to another of them, and removing a member.
 
 An install holds one workspace (S.1, 2026-11-12), the organisation every request works in
 (app/accounts.py), so these routes name no organisation: nobody starts another, switches,
 leaves, joins one by their address's domain, or deletes it, which would be the install itself.
 
-Renaming and the organisation's settings are for owners and admins. Renaming keeps the slug, which
-the commands name the organisation by (`usage <slug>`). The settings are the language its
+The organisation's settings are for owners and admins. It has no name anyone chooses or sees
+since 2026-11-29 (app/signups.py), and its slug is what the commands name it by (`usage <slug>`).
+The settings are the language its
 documents are searched in (app/languages.py), which moves the passages indexed before to it by a
 job; how long it keeps a chat (app/retention.py) and an entry of its audit log (app/audit.py), until
 deleted unless they choose a number of days; how its members are told each kind of notice until they
@@ -78,11 +79,10 @@ from app.signups import handed_email_link, handed_reset_link
 
 router = APIRouter(tags=["organizations"])
 
-NAME_NEEDED = "Type your team's name."
 NOT_FOUND = "Not found"
 ADMINS_ONLY = (
-    "Only the owners and admins can change the team's name or the settings. Ask one of them "
-    "to, if something should change."
+    "Only the owners and admins can change the settings. Ask one of them to, if something "
+    "should change."
 )
 OWNERS_ONLY = "Only an owner can hand ownership over to another member."
 YOURS_ALREADY = "Choose another member: you are an owner already."
@@ -117,16 +117,12 @@ THEIR_ADDRESS = "That is the member's address already. Type the new one they ask
 def change_organization(
     body: OrganizationChangeIn, account: AccountDep, request: Request, session: SessionDep
 ):
-    """Rename the organisation, its slug staying as it was, or change its settings; what the
-    body leaves out stays as it is."""
+    """Change the organisation's settings; what the body leaves out stays as it is."""
     if not account.is_at_least("admin"):
         raise HTTPException(403, ADMINS_ONLY)
     organization = account.organization
     given = body.model_fields_set
     changes: list[tuple[str, dict]] = []
-    if body.name is not None and (name := _name(body.name)) != organization.name:
-        changes.append(("organization_renamed", {"from": organization.name, "to": name}))
-        organization.name = name
     if "language" in given and body.language != organization.language:
         if body.language is not None and body.language not in known_languages(session):
             raise HTTPException(400, UNKNOWN_LANGUAGE)
@@ -320,7 +316,7 @@ def hand_over(body: OwnershipIn, account: AccountDep, request: Request, session:
         raise HTTPException(404, MEMBER_NOT_FOUND)
     if successor.role == "owner":
         name = session.get(User, body.user_id).name or "That member"
-        raise HTTPException(409, f"{name} is an owner of {account.organization.name} already.")
+        raise HTTPException(409, f"{name} is an owner already.")
     audit(
         session,
         account,
@@ -452,10 +448,3 @@ def _setting(name: str, was: object, body: OrganizationChangeIn) -> dict:
     """A setting's audit detail: what it was and what it is now, null for the deployment's or
     until deleted."""
     return {"setting": name, "from": was, "to": getattr(body, name)}
-
-
-def _name(given: str) -> str:
-    name = " ".join(given.split())
-    if not name:
-        raise HTTPException(400, NAME_NEEDED)
-    return name

@@ -1293,15 +1293,14 @@ no search engine should list: `/robots.txt` turns every crawler away, and every 
 
 An install starts with no account (`backend/app/signups.py`). Until one exists every page sends
 to `/setup`, where whoever runs the install types the admin's name, address
-and password and the team's name. The page makes the account, its address confirmed, its owner,
-and names the team so, which starts with the sample project ("The sample project"), and signs
-it in. It is refused once any account exists, under a lock, so that two browsers at once make
+and password; the team needs no name. The page makes the account, its address confirmed, the
+install's owner, which starts with the sample project ("The sample project"), and signs it in. It is refused once any account exists, under a lock, so that two browsers at once make
 one admin. Until then whoever reaches the install first makes themselves its admin, so set it
 up before its address is public, or from the shell. A script makes the same without a browser,
 with no password, and prints the link that sets one:
 
 ```bash
-maintenance create-admin ada@example.com --name "Ada Lovelace" --team Acme   # refused once any account exists; the link works once, within a day
+maintenance create-admin ada@example.com --name "Ada Lovelace"   # refused once any account exists; the link works once, within a day
 ```
 
 After that, people come in by invitation. The owner or admin who invites someone, or sends an
@@ -3300,7 +3299,7 @@ subject is the app's own words and a reference, "A member reports a problem, ref
 3f9c…", and the body their words with what its reader needs to find what they met:
 
 - their name and address, whether the address is confirmed, their user id and role;
-- the team's name, slug and id (the organisation's in the code), and the member's role in it;
+- the team's slug and id (the organisation's in the code), and the member's role in it;
 - the page they wrote from, as its path with the ids its query names (an open chat's, a
   folder's), never a search's words;
 - the reference of the last request the page saw refused or failed, and its status;

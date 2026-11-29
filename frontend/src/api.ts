@@ -840,7 +840,6 @@ export type ChatEvent =
 
 export interface Organization {
   id: number
-  name: string
   slug: string
   /** Its settings, as its owners and admins chose them: the language its documents are searched in, null for the deployment's (backend/app/languages.py); the days it keeps a chat after its last question (backend/app/retention.py) and an audit log entry, null until they are deleted; how its members are told each kind of notice until they choose. */
   language: string | null
@@ -857,7 +856,6 @@ export interface Organization {
 
 /** What the organisation page changes about the organisation (OrganizationChangeIn in backend/app/schemas.py). */
 export interface OrganizationChange {
-  name?: string
   language?: string | null
   chat_days?: number | null
   audit_days?: number | null
@@ -932,7 +930,6 @@ export interface HandedLink {
 
 /** What an invitation's link is for, as its page shows it. */
 export interface InvitationLink {
-  organization: string
   role: Role
   /** The address it was sent to, which the account that accepts it must have. */
   email: string
@@ -1375,7 +1372,6 @@ export interface SharedDocument {
   page_count: number | null
   /** The member who made the link, and their organisation. */
   shared_by: string
-  organization: string
   /** When the link ends, and when this opening of it does, after which the page opens it again. */
   expires_at: string
   view_ends_at: string
@@ -1401,7 +1397,6 @@ export interface SharedAnswer {
   answered_at: string
   passages: SharedPassage[]
   shared_by: string
-  organization: string
   expires_at: string
 }
 
@@ -1607,14 +1602,13 @@ export const auth = {
   },
   options: () => request<AuthOptions>('/auth/options'),
   /**
-   * Makes the install's first account, its admin, an owner of the organisation named `workspace`, and signs it in; a
-   * 409 once any account exists (backend/app/signups.py).
+   * Makes the install's first account, its admin, an owner of the install's workspace, and signs it in; a 409 once any
+   * account exists (backend/app/signups.py).
    */
   setup: (body: {
     email: string
     name: string
     password: string
-    workspace: string
     time_zone: string
   }) => request<Me>('/auth/setup', json('POST', body)),
   /**

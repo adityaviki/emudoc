@@ -817,30 +817,26 @@ def receive_mail_report(storage: Storage, raw: bytes, to: list[str]) -> list[str
     ]
 
 
-def create_admin_report(
-    session: Session, storage: Storage, email: str, name: str, workspace_name: str
-) -> list[str]:
+def create_admin_report(session: Session, storage: Storage, email: str, name: str) -> list[str]:
     """The lines the `create-admin` command prints, after making the install's first account,
-    an owner of the workspace named `workspace_name`, which starts with the sample project, as
-    the setup page does (app/signups.py). The account has no password: the link printed sets
-    one. Refused once any user exists. The caller commits."""
+    an owner of the workspace, which starts with the sample project, as the setup page does
+    (app/signups.py). The account has no password: the link printed sets one. Refused once any
+    user exists. The caller commits."""
     email = _address(email)
-    if not (workspace_name := workspace_name.strip()):
-        raise RuntimeError("Give your team's name: --team 'Acme'.")
-    account = set_up(session, email, name.strip(), None, workspace_name)
+    account = set_up(session, email, name.strip(), None)
     # The command made it, so the row names no member as its maker.
     audit_event(
         session,
         "organization_created",
         org_id=account.organization.id,
         target=("user", account.user.id),
-        detail={"name": workspace_name},
+        detail={"name": account.organization.name},
     )
     add_sample(session, account.organization, storage)
     link, ends = handed_reset_link(session, account.user, app_address())
     return [
-        f"{email} is the admin of {workspace_name}, which starts with the sample project. Open "
-        f"this link to choose the account's password, before {ends:%Y-%m-%d %H:%M} UTC:",
+        f"{email} is the admin, and Emudoc starts with the sample project. Open this link to "
+        f"choose the account's password, before {ends:%Y-%m-%d %H:%M} UTC:",
         link,
     ]
 
@@ -1308,22 +1304,16 @@ def main(argv: list[str] | None = None) -> None:
     )
     admin = commands.add_parser(
         "create-admin",
-        help="make the install's first account and name the team, as the setup page does",
-        description="Make the install's first account, its admin, and name the team, which "
-        "starts with the sample project, as the setup page does, for an install set up by "
-        "a script. The account has no password: open the link the command prints to choose "
-        "one, within a day. Refused once the install has any account.",
+        help="make the install's first account, as the setup page does",
+        description="Make the install's first account, its admin, which starts with the sample "
+        "project, as the setup page does, for an install set up by a script. The account has no "
+        "password: open the link the command prints to choose one, within a day. Refused once "
+        "the install has any account.",
     )
     admin.add_argument("email", metavar="ADDRESS", help="the admin's address")
     admin.add_argument("--name", default="", help="the admin's name")
-    # --workspace is the flag's name from before 2026-11-29, which scripts may still pass.
-    admin.add_argument(
-        "--team",
-        "--workspace",
-        dest="workspace",
-        default="Team",
-        help="the team's name, shown in the header and the mail (%(default)s)",
-    )
+    # The team's name it took until 2026-11-29, which scripts may still pass and nothing reads.
+    admin.add_argument("--team", "--workspace", help=argparse.SUPPRESS)
     resetting = commands.add_parser(
         "reset-password",
         help="print a link that sets an account's password",
@@ -1701,7 +1691,7 @@ def main(argv: list[str] | None = None) -> None:
             check_schema()
             storage = storage_from_settings(settings)
             with SessionLocal() as session:
-                lines = create_admin_report(session, storage, args.email, args.name, args.workspace)
+                lines = create_admin_report(session, storage, args.email, args.name)
                 session.commit()
                 for line in lines:
                     print(line)

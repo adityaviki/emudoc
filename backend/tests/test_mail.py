@@ -203,15 +203,15 @@ def test_a_message_carries_its_text_its_html_and_its_headers(relay):
 
 
 def test_only_the_links_a_template_names_are_links_in_the_html():
-    # An inviter's name and an organisation's are typed by members: in the HTML they stay text,
-    # however much they look like markup or an address.
+    # An inviter's name is typed by a member: in the HTML it stays text, however much it looks
+    # like markup or an address.
     content = invitation_email(
-        "<b>Eve</b>", "https://evil.example", "admin", "https://emudoc.example.com/i#token=a", 7
+        "<b>Eve</b> https://evil.example", "admin", "https://emudoc.example.com/i#token=a", 7
     )
     message = compose("ada@example.com", content)
     assert message.text == content.text
     assert message.html is not None
-    assert "&lt;b&gt;Eve&lt;/b&gt; invited you to join https://evil.example on Emudoc" in (
+    assert "&lt;b&gt;Eve&lt;/b&gt; https://evil.example invited you to join your team" in (
         message.html
     )
     assert 'href="https://evil.example' not in message.html

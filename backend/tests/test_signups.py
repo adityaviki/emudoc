@@ -31,9 +31,9 @@ def opened(monkeypatch, signed_in_only):
     monkeypatch.setattr(get_settings(), "signup_open", True)
 
 
-def set_up(client, email="ada@example.com", workspace="Acme", **fields):
+def set_up(client, email="ada@example.com", **fields):
     """Fill in the setup page as the install's admin does."""
-    body = {"email": email, "name": "Ada", "password": PASSWORD, "workspace": workspace, **fields}
+    body = {"email": email, "name": "Ada", "password": PASSWORD, **fields}
     return client.post("/api/auth/setup", json=body)
 
 
@@ -55,17 +55,15 @@ def test_a_new_install_is_set_up_by_its_admin(client, session, signed_in_only, m
     assert options(client)["setup_needed"] is True
     assert me(client).status_code == 401
 
-    made = set_up(client, "Ada@Example.com", "  Acme Legal  ", time_zone="Europe/Berlin")
+    # The team's name a page from before sent is taken and ignored.
+    made = set_up(client, "Ada@Example.com", workspace="Acme Legal", time_zone="Europe/Berlin")
     assert made.status_code == 201, made.text
     account = made.json()
-    # The workspace is named as typed, and its slug follows; the admin owns it, signed in, the
-    # address confirmed.
+    # The workspace has no name anyone sees; the admin owns it, signed in, the address confirmed.
     assert account["email"] == "ada@example.com" and account["name"] == "Ada"
     assert account["role"] == "owner"
-    assert (account["organization"]["name"], account["organization"]["slug"]) == (
-        "Acme Legal",
-        "acme-legal",
-    )
+    assert account["organization"]["slug"] == "emudoc"
+    assert "name" not in account["organization"]
     assert account["email_verified"] is True
     assert me(client).json()["id"] == account["id"]
     assert session.scalars(select(User.time_zone)).one() == "Europe/Berlin"
@@ -74,7 +72,7 @@ def test_a_new_install_is_set_up_by_its_admin(client, session, signed_in_only, m
     assert [project["sample"] for project in projects] == [True]
     rows = session.scalars(select(AuditEvent).order_by(AuditEvent.id)).all()
     assert [row.action for row in rows] == ["sign_up", "organization_created", "sample_added"]
-    assert rows[1].detail == {"name": "Acme Legal"} and rows[1].user_id == account["id"]
+    assert rows[1].detail == {"name": "Emudoc"} and rows[1].user_id == account["id"]
 
     # Nothing sends to the setup now, and the admin signs in with the password.
     assert options(client)["setup_needed"] is False
@@ -84,7 +82,7 @@ def test_a_new_install_is_set_up_by_its_admin(client, session, signed_in_only, m
 def test_the_setup_is_refused_once_any_account_exists(client, session, signed_in_only):
     assert set_up(client).status_code == 201
     for browser in (client, another_browser(client)):
-        refused = set_up(browser, "eve@example.com", "Eve's")
+        refused = set_up(browser, "eve@example.com")
         assert (refused.status_code, refused.json()["detail"]) == (409, SET_UP_ALREADY)
     assert session.scalar(select(func.count()).select_from(User)) == 1
     assert session.scalar(select(func.count()).select_from(Organization)) == 1
@@ -103,7 +101,7 @@ def test_two_setups_at_once_make_one_admin(client, session, signed_in_only):
         holder.execute(text("SELECT pg_advisory_lock(:key)"), key)
         with ThreadPoolExecutor(2) as pool:
             tries = [
-                pool.submit(set_up, another_browser(client), f"{name}@example.com", name)
+                pool.submit(set_up, another_browser(client), f"{name}@example.com")
                 for name in ("ada", "bob")
             ]
             deadline = time.monotonic() + 10
@@ -116,23 +114,22 @@ def test_two_setups_at_once_make_one_admin(client, session, signed_in_only):
     assert session.scalar(select(func.count()).select_from(User)) == 1
 
 
-def test_the_setup_needs_a_workspace_name_and_a_password(client, signed_in_only):
-    blank = set_up(client, workspace="   ")
-    assert blank.status_code == 400 and "Type your team's name" in blank.json()["detail"]
+def test_the_setup_needs_a_password(client, signed_in_only):
     short = set_up(client, password="short")
     assert short.status_code == 422
-    # Nothing was made by any of them.
+    # Nothing was made.
     assert options(client)["setup_needed"] is True
 
 
 def test_the_create_admin_command_sets_up_the_install_with_a_link_to_its_password(
     client, session, capsys, signed_in_only
 ):
+    # The team's name it took until 2026-11-29 is still taken from a script, and ignored.
     main(["create-admin", "Ada@Example.com", "--name", "Ada", "--team", "Acme"])
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith(
-        "ada@example.com is the admin of Acme, which starts with the sample project. Open this "
-        "link to choose the account's password, before "
+        "ada@example.com is the admin, and Emudoc starts with the sample project. Open this link "
+        "to choose the account's password, before "
     )
     # From a shell, the link leads to the frontend's development server, as APP_URL is unset.
     assert out[1].startswith("http://localhost:5173/reset-password#token=")
@@ -144,7 +141,7 @@ def test_the_create_admin_command_sets_up_the_install_with_a_link_to_its_passwor
     assert reset_with(client, out[1]).status_code == 204
     login(client, "ada@example.com", NEW_PASSWORD)
     account = me(client).json()
-    assert account["role"] == "owner" and account["organization"]["name"] == "Acme"
+    assert account["role"] == "owner" and account["organization"]["slug"] == "emudoc"
     # The command made the workspace, so the row names no member.
     created = session.scalars(
         select(AuditEvent).where(AuditEvent.action == "organization_created")

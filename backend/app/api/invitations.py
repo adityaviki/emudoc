@@ -79,9 +79,7 @@ def invite(body: InvitationIn, account: AccountDep, request: Request, session: S
         .where(Membership.org_id == organization.id, User.email == email)
     )
     if member is not None:
-        raise HTTPException(
-            409, f"{member.name or member.email} is a member of {organization.name} already."
-        )
+        raise HTTPException(409, f"{member.name or member.email} is a member already.")
     invitation = session.scalar(
         select(Invitation).where(Invitation.org_id == organization.id, Invitation.email == email)
     )
@@ -190,7 +188,6 @@ def _mail(
     link = mailed_link(request, INVITATION_PAGE, token)
     content = invitation_email(
         account.user.name or account.user.email,
-        account.organization.name,
         invitation.role,
         link,
         INVITATION_TTL.days,

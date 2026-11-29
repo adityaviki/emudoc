@@ -1,8 +1,8 @@
 # Settings, members and roles
 
-[Settings](/settings), in the menu behind your initials, hold your team's name, the members and
-their roles, the invitations, what the owners and admins choose for everyone, the audit log, API
-keys and webhooks.
+[Settings](/settings), in the menu behind your initials, hold the members and their roles, the
+invitations, what the owners and admins choose for everyone, the audit log, API keys and
+webhooks.
 
 ## Roles
 
@@ -39,7 +39,6 @@ they share them.
 
 Everyone reads the settings in Settings; the owners and admins choose them:
 
-- **Your team's name**, which the mail Emudoc sends shows.
 - **Language of the documents**: the one documents without one of their own are searched and
   read in ([A document's details](/help/documents)).
 - **Chats kept**: until they are deleted, or a number of days after their last question.

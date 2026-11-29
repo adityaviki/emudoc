@@ -63,7 +63,7 @@ export function linkAbout(link: OrganizationShareLink): string {
 
 /** Who shared the document or the answer with the visitor, and until when the link runs. */
 export function sharedWords(shared: Shared): string {
-  return `Shared by ${shared.shared_by} of ${shared.organization}, until ${formatDate(shared.expires_at)}.`
+  return `Shared by ${shared.shared_by}, until ${formatDate(shared.expires_at)}.`
 }
 
 /** The milliseconds until the visitor's view of the link ends, after which its pages ask for it to be opened again. */

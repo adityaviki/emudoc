@@ -25,7 +25,7 @@ export function ProjectAccessForm({ project, me, onClose }: { project: Project; 
     <section ref={box} className="mb-6 rounded-xl border border-line bg-surface p-5 shadow-xs">
       <h2 className="font-semibold">Who sees {project.name}</h2>
       <p className="mt-0.5 mb-4 text-[13px] text-muted">
-        The owners and admins of {me.organization.name} see every project; anyone not chosen for a private one finds no trace of it.
+        The owners and admins see every project; anyone not chosen for a private one finds no trace of it.
       </p>
       {(access.isPending || members.isPending) && <Loading />}
       {access.isError && <Notice tone="bad">{access.error.message}</Notice>}
@@ -86,7 +86,7 @@ function Choice({ project, me, visibility: saved, chosen: savedChosen, members, 
         <legend className="sr-only">Who sees the project</legend>
         <Radio
           name={name}
-          label={`Everyone in ${me.organization.name}`}
+          label="Everyone on the team"
           hint="Every member finds it; viewers read it and ask about it."
           checked={visibility === 'organization'}
           onChange={() => setVisibility('organization')}

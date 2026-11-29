@@ -20,7 +20,7 @@ const SIGN_IN = (
 
 /**
  * The first page of a new install, which every page sends to while it has no account (backend/app/signups.py):
- * whoever runs it makes the admin's account and names the team, and is signed in. The server refuses
+ * whoever runs it makes the admin's account, and is signed in. The server refuses
  * it once any account exists, and the page then says so.
  */
 export function SetupPage() {
@@ -28,7 +28,6 @@ export function SetupPage() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const options = useAuthOptions()
-  const [team, setTeam] = useState('')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -38,7 +37,6 @@ export function SetupPage() {
         email: email.trim(),
         name: name.trim(),
         password,
-        workspace: team.trim(),
         time_zone: browserTimeZone(),
       }),
     onSuccess: (account) => {
@@ -76,28 +74,19 @@ export function SetupPage() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (team.trim() && email.trim() && password.length >= PASSWORD_MIN_LENGTH) setup.mutate()
+    if (email.trim() && password.length >= PASSWORD_MIN_LENGTH) setup.mutate()
   }
 
   return (
     <AuthCard
       title="Set up Emudoc"
-      intro="Make the admin's account and name your team. Emudoc starts with a sample project to try questions on, and you invite your team from Settings."
+      intro="Make the admin's account. Emudoc starts with a sample project to try questions on, and you invite your team from Settings."
     >
       <form onSubmit={submit} className="space-y-3">
         <InputField
-          label="Your team’s name"
-          autoComplete="organization"
-          autoFocus
-          required
-          maxLength={200}
-          hint="Your team's or your company's name, shown in the header and in the mail Emudoc sends. You can change it in Settings."
-          value={team}
-          onChange={(event) => setTeam(event.target.value)}
-        />
-        <InputField
           label="Your name"
           autoComplete="name"
+          autoFocus
           maxLength={200}
           value={name}
           onChange={(event) => setName(event.target.value)}

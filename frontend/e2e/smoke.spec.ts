@@ -81,7 +81,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page).toHaveURL(/\/setup$/)
     await expect(page.getByRole('heading', { name: 'Set up Emudoc' })).toBeVisible()
     await expectAccessible(page, 'the setup page')
-    await page.getByLabel('Your team’s name').fill('Analytical Engines')
+    await expect(page.getByLabel('Your team’s name')).toHaveCount(0)
     await page.getByLabel('Your name').fill('Ada Lovelace')
     await page.getByLabel('Email', { exact: true }).fill(address)
     await page.getByLabel('Password', { exact: true }).fill('a sentence to remember')
@@ -586,12 +586,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.keyboard.press('Shift+Tab')
     await expect(page.getByRole('menu')).toHaveCount(0)
     await expect(account).toBeFocused()
-    // The header names no team; Settings are the account's menu's.
-    await expect(page.getByRole('banner').getByText('Analytical Engines')).toHaveCount(0)
+    // Settings are the account's menu's, and the team has no name to change there.
     await account.click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await expect(page).toHaveURL(/\/settings$/)
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+    await expect(page.getByText('Your team’s name')).toHaveCount(0)
     // The settings: the language the documents are searched in, and chats kept for less time than
     // until they are deleted, which says what it deletes before it is saved.
     const language = page.getByLabel('Language of the documents')
@@ -652,7 +652,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     theirs = await browser.newContext()
     grace = await theirs.newPage()
     await grace.goto(invitation)
-    await expect(grace.getByRole('heading', { name: "Join Analytical Engines" })).toBeVisible()
+    await expect(grace.getByRole('heading', { name: 'Join your team on Emudoc' })).toBeVisible()
     await expectAccessible(grace, "an invitation's page")
     await grace.getByLabel('Name', { exact: true }).fill('Grace Hopper')
     await grace.getByLabel('Password', { exact: true }).fill('another sentence to remember')
@@ -1200,7 +1200,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(visitor.getByRole('alert')).toHaveText("That is not this link's password. Check it with whoever sent the link.")
     await visitor.getByLabel('Password', { exact: true }).fill('harbour lights')
     await visitor.getByRole('button', { name: 'Open the link' }).click()
-    await expect(visitor.getByText(/^Shared by Ada Lovelace of Analytical Engines, until /)).toBeVisible()
+    await expect(visitor.getByText(/^Shared by Ada Lovelace, until /)).toBeVisible()
     await expect(visitor.getByText('Invoice number: INV-2026-0412')).toBeVisible()
     await expectAccessible(visitor, 'a shared document')
     // Printed, it is the invoice alone, under its name: not the page's header, who shared it or its buttons.
