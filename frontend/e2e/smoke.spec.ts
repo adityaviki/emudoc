@@ -1534,7 +1534,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(panel.getByText(/^Chosen documents: 2 documents, [\d.]+ kB, until /)).toBeVisible({ timeout: 30_000 })
   })
 
-  await test.step("search the library's names and text, filter its passages by a type and a folder, and search within what they found", async () => {
+  await test.step("search the library's files by name or content, filter its passages by a type and a folder, and search within what they found", async () => {
     // The project's card is a link named by everything on it.
     await page.getByRole('link', { name: /^Supplier contracts/ }).click()
     // The library's box finds the files whose names hold the words, in any case, from every folder, above the passages.

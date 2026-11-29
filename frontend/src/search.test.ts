@@ -74,7 +74,7 @@ it('opens a hit in its project, at its passage', () => {
 
 describe("the library's search box", () => {
   it("searches the files' names and the documents' text, or within what narrows the passages", () => {
-    expect(librarySearchPlaceholder(false)).toBe('Search names and text')
+    expect(librarySearchPlaceholder(false)).toBe('Search files by name or content')
     expect(librarySearchPlaceholder(true)).toBe('Search within these documents')
   })
 })
