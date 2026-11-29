@@ -338,6 +338,9 @@ AUDIT_ACTIONS = (
     "my_folder_renamed",
     "my_folder_deleted",
     "my_file_moved",
+    "model_chosen",
+    "provider_key_set",
+    "provider_key_removed",
 )
 
 
@@ -615,6 +618,48 @@ class ProviderSwitch(Base):
     switched_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+# The settings that name a model, which the Administration page may choose (app/choices.py).
+MODEL_VARIABLES = ("INDEX_MODEL", "AGENT_MODEL", "INDEX_FALLBACK_MODEL", "AGENT_FALLBACK_MODEL")
+# The providers whose key the page may keep, by the prefix of a `provider:model` name.
+KEYED_PROVIDERS = ("google", "anthropic", "openai", "openrouter")
+
+
+class ModelChoice(Base):
+    """A model an owner or admin chose on the Administration page for one of MODEL_VARIABLES
+    (app/choices.py), which every process takes within SWITCH_SECONDS. A variable the
+    environment sets wins over its row; an empty name is a fallback chosen to be none."""
+
+    __tablename__ = "model_choices"
+    __table_args__ = (_one_of("variable", MODEL_VARIABLES, "model_choices"),)
+
+    variable: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    # Who chose it; null once their account is gone.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    chosen_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ProviderKey(Base):
+    """A model provider's API key an owner or admin gave on the Administration page
+    (app/choices.py), used while the environment holds none for the provider. One a row."""
+
+    __tablename__ = "provider_keys"
+    __table_args__ = (_one_of("provider", KEYED_PROVIDERS, "provider_keys"),)
+
+    # An integer id, which the key is encrypted for (PROVIDER_KEYS in app/encrypted.py).
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, unique=True)
+    # Encrypted for its row: a copy of the database that held it could spend on the account.
+    api_key: Mapped[str] = mapped_column(Text)
+    # Whether billing is on for the Google Cloud project behind a google key, as
+    # GOOGLE_PAID_TIER says; False for the other providers.
+    paid_tier: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    set_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Invitation(Base):

@@ -15,13 +15,18 @@ as mail about an account, and its costs. What belongs to the install, the worker
 the services and the database, is shown whole: an install holds one workspace, and a database
 that holds several (development's) is its developer's.
 
-Two of them act, as the commands do: failed documents queued again (`requeue`, whose audit rows
-are the admin's), and a model provider switched off or on again for every process without a
-restart (app/switches.py), a row of the workspace's audit log too.
+Some act, as the commands do: failed documents queued again (`requeue`, whose audit rows are the
+admin's), and a model provider switched off or on again for every process without a restart
+(app/switches.py), a row of the audit log too. The Models view chooses the models and
+gives the providers' keys where the server's settings leave them (app/choices.py): a model is
+held to what production refuses of a setting and tried as the `models` command tries it before
+it is kept, and every process takes it within seconds. Each choice and key is a row of the log,
+never the key.
 """
 
+import os
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from sqlalchemy import and_, func, or_, select
@@ -30,30 +35,62 @@ from sqlalchemy.orm import Session
 from app.accounts import Account
 from app.api.deps import AccountDep, ServicesDep, SessionDep
 from app.audit import audit
-from app.config import get_settings, model_provider
+from app.choices import (
+    choices,
+    choose_model,
+    chosen,
+    keys_given,
+    read_chosen,
+    remove_key,
+    set_key,
+)
+from app.config import (
+    AGENT,
+    INDEX,
+    KEY_VARIABLES,
+    MODEL_FIELDS,
+    Chosen,
+    ModelSetting,
+    Settings,
+    effective,
+    get_settings,
+    locked_keys,
+    locked_models,
+    model_provider,
+    moving_alias,
+)
 from app.deadletters import NamedJob, named_jobs, requeue
 from app.jobs import HISTORY, JOB_STATES, QUEUE_BY_STATE, workers_seen
 from app.mail import sent_through
 from app.models import JOB_KINDS, Job, WatchAlert
+from app.network import MODEL_BASE_URLS, plain_http_problem
 from app.postgres import server
+from app.prices import written
 from app.schemas import (
     AdminCostsOut,
     AdminJobOut,
     AdminJobsOut,
     AdminModelOut,
+    AdminModelsOut,
     AdminProviderOut,
     AdminServicesOut,
     AdminWorkerOut,
+    AvailableModelsOut,
     ConcernOut,
     CostOut,
     DatabaseOut,
+    ModelChoiceIn,
+    ModelChoiceOut,
     ModelCostOut,
+    ProviderKeyIn,
+    ProviderKeyOut,
     ProviderSwitchIn,
     QueueOut,
     RequeueIn,
     RequeueOut,
 )
 from app.switches import switch_off, switch_on, switched_off, switches
+from app.trial import trial_llm, try_choice
 from app.usage import OrganizationCost, model_costs, organization_costs
 from app.watch import look
 
@@ -68,6 +105,15 @@ COST_DAYS = 30
 FAILED_SHOWN = 200
 # A provider as DISABLED_PROVIDERS names one, the prefix of a `provider:model` name.
 PROVIDER = r"^[a-z0-9_-]+$"
+# The providers a model may be named by on the Models view, the prefixes Pydantic AI knows that
+# the guide describes ("The models").
+PROVIDERS = ["google", "google-cloud", "anthropic", "openai", "openrouter", "ollama"]
+# What the documents cross on their way to a model whose address is plain HTTP (app/startup.py).
+MODEL_READS = "the documents and the questions the model reads"
+ModelVariable = Literal[
+    "INDEX_MODEL", "AGENT_MODEL", "INDEX_FALLBACK_MODEL", "AGENT_FALLBACK_MODEL"
+]
+KeyedProvider = Literal["google", "anthropic", "openai", "openrouter"]
 
 
 def get_admin(account: AccountDep) -> Account:
@@ -196,7 +242,8 @@ def services_status(services: ServicesDep, session: SessionDep):
     found, unchecked = look(services, settings)
     raised = dict(session.execute(select(WatchAlert.key, WatchAlert.raised_at)).all())
     report = server(session.connection())
-    providers = _providers(session)
+    models = _as_chosen(session)
+    providers = _providers(session, models)
     off = {provider.name for provider in providers if provider.off}
     return AdminServicesOut(
         models=[
@@ -207,7 +254,7 @@ def services_status(services: ServicesDep, session: SessionDep):
                 fallback=model.fallback,
                 disabled=model_provider(model.name) in off,
             )
-            for model in settings.models
+            for model in models.models
         ],
         providers=providers,
         model_problem=services.llm.problem(),
@@ -246,8 +293,9 @@ def switch_provider(
     switched off, since DISABLED_PROVIDERS is the install's own and stays as it is. A switch
     that changed something is a row of the audit log."""
     settings = get_settings()
+    models = _as_chosen(session)
     if switch.off:
-        if provider not in _configured():
+        if provider not in _configured(models):
             raise HTTPException(
                 400, f"No model the settings name is of {provider}, so there is nothing to switch."
             )
@@ -271,24 +319,29 @@ def switch_provider(
     session.commit()
     # This process at once; the others within SWITCH_SECONDS.
     switched_off.forget()
-    return _providers(session)
+    return _providers(session, models)
 
 
-def _configured() -> dict[str, list[str]]:
-    """The providers the settings name a model of, each with the settings that name one."""
+def _as_chosen(session: Session) -> Settings:
+    """The settings with the models the page chose where they leave them (app/choices.py)."""
+    return effective(get_settings(), read_chosen(session))
+
+
+def _configured(models: Settings) -> dict[str, list[str]]:
+    """The providers the models name a model of, each with the settings that name one."""
     named: dict[str, list[str]] = {}
-    for model in get_settings().models:
+    for model in models.models:
         if model.name:
             named.setdefault(model_provider(model.name), []).append(model.variable)
     return named
 
 
-def _providers(session: Session) -> list[AdminProviderOut]:
-    """The providers the settings name a model of, then any other the page holds switched off,
+def _providers(session: Session, models: Settings) -> list[AdminProviderOut]:
+    """The providers the models name a model of, then any other the page holds switched off,
     each with whether it is off and by what."""
     disabled = get_settings().disabled
     held = {switch.provider: (switch, user) for switch, user in switches(session)}
-    named = _configured()
+    named = _configured(models)
     shown = []
     for name in [*named, *sorted(held.keys() - named.keys())]:
         switch, user = held.get(name, (None, None))
@@ -326,4 +379,209 @@ def _job_out(named: NamedJob) -> AdminJobOut:
         about=named.about,
         last_error=job.last_error,
         reported=job.reported_at is not None,
+    )
+
+
+@router.get("/models", response_model=AdminModelsOut)
+def models_chosen(services: ServicesDep, session: SessionDep):
+    """The Models view: each setting that names a model, with the model that does the work and
+    where it comes from, and each provider's key, without it."""
+    return _models_out(services, session)
+
+
+@router.get("/models/available", response_model=AvailableModelsOut)
+def available_models(services: ServicesDep, provider: str = Query(max_length=40, pattern=PROVIDER)):
+    """The models `provider` lists, to choose from, asked with its key."""
+    names, error = services.llm.listed(provider)
+    return AvailableModelsOut(models=names, error=error)
+
+
+@router.put("/models/{variable}", response_model=AdminModelsOut)
+def choose(
+    variable: ModelVariable,
+    asked: ModelChoiceIn,
+    admin: AdminDep,
+    request: Request,
+    services: ServicesDep,
+    session: SessionDep,
+):
+    """Choose the model for `variable`, which every process takes within seconds: held to what
+    production refuses of the setting, then asked what the app asks of a model for its work,
+    as the `models` command asks it, and kept only when it answered. A fallback may be chosen
+    to be none. A variable the server's settings name stays theirs."""
+    settings = get_settings()
+    if variable in locked_models(settings):
+        raise HTTPException(
+            409,
+            f"{variable} is set in the server's settings, which win over this page: change it "
+            "there, or take it out there for this page to choose it.",
+        )
+    name = asked.name.strip()
+    role = INDEX if variable.startswith("INDEX") else AGENT
+    now = read_chosen(session)
+    if name:
+        given = Chosen({**now.models, variable: name}, now.keys, now.paid_tier, ("trial",))
+        candidate = effective(settings, given)
+        if problem := _choice_problem(variable, name, candidate):
+            raise HTTPException(400, problem)
+        trial = try_choice(
+            candidate,
+            ModelSetting(variable, name, role),
+            lambda alone: trial_llm(alone, given),
+        )
+        if trial.failed:
+            said = " ".join(
+                f"{step.asked[0].upper()}{step.asked[1:]}: {step.outcome}"
+                for step in trial.steps
+                if step.failed
+            )
+            raise HTTPException(
+                400, f"{name} did not answer as the app asks, so it was not chosen. {said}"
+            )
+    elif not variable.endswith("_FALLBACK_MODEL"):
+        raise HTTPException(400, f"Choose a model for {variable}: its work cannot go without one.")
+    was = choose_model(session, variable, name, admin.user)
+    audit(
+        session,
+        admin,
+        request,
+        "model_chosen",
+        detail={"variable": variable, "name": name, "was": was},
+    )
+    session.commit()
+    # This process at once; the others within SWITCH_SECONDS.
+    chosen.forget()
+    return _models_out(services, session)
+
+
+@router.put("/providers/{provider}/key", response_model=AdminModelsOut)
+def give_key(
+    provider: KeyedProvider,
+    asked: ProviderKeyIn,
+    admin: AdminDep,
+    request: Request,
+    services: ServicesDep,
+    session: SessionDep,
+):
+    """Keep `provider`'s API key, encrypted, for its models while the server's environment holds
+    none; for google, with whether billing is on for its project. Every process takes it within
+    seconds. The log keeps that it was given, never the key."""
+    if provider in locked_keys():
+        raise HTTPException(
+            409,
+            f"{KEY_VARIABLES[provider]} holds {provider}'s key in the server's environment, which "
+            "wins over this page: change it there.",
+        )
+    set_key(session, provider, asked.api_key.strip(), asked.paid_tier, admin.user)
+    audit(
+        session,
+        admin,
+        request,
+        "provider_key_set",
+        detail={"provider": provider, "paid_tier": asked.paid_tier and provider == "google"},
+    )
+    session.commit()
+    chosen.forget()
+    return _models_out(services, session)
+
+
+@router.delete("/providers/{provider}/key", response_model=AdminModelsOut)
+def take_key_away(
+    provider: KeyedProvider,
+    admin: AdminDep,
+    request: Request,
+    services: ServicesDep,
+    session: SessionDep,
+):
+    """Forget the key the page holds for `provider`: its models are asked without it from a few
+    seconds on, which fails unless the environment holds one."""
+    if remove_key(session, provider, admin.user):
+        audit(session, admin, request, "provider_key_removed", detail={"provider": provider})
+    session.commit()
+    chosen.forget()
+    return _models_out(services, session)
+
+
+def _choice_problem(variable: str, name: str, settings: Settings) -> str | None:
+    """What production would refuse of `name` as `variable`'s setting, said as the step that
+    fixes it, or None. `settings` are those the choice would make."""
+    prefix, _, model = name.partition(":")
+    if not prefix or not model:
+        return "Name the model as provider:model, such as anthropic:claude-haiku-5-5."
+    if moving_alias(name):
+        return (
+            f"{name} is an alias its provider moves to a newer model when it likes, so the prices "
+            "and the answers could change without anyone choosing it; choose the version the "
+            "alias points to now, from the provider's list."
+        )
+    others = [m for m in settings.models if m.role == _role(variable) and m.variable != variable]
+    if any(other.name == name for other in others):
+        return (
+            f"{name} already does this work; a fallback is another model, best another provider's."
+        )
+    if settings.daily_spend_cap and name not in settings.prices:
+        return (
+            f"DAILY_SPEND_CAP is set, but neither MODEL_PRICES nor the app's table of prices has a "
+            f"price for {name}, so what it answers would count nothing against the cap; add its "
+            "price to MODEL_PRICES first, or choose a model the table prices."
+        )
+    variable_url = MODEL_BASE_URLS.get(prefix)
+    if settings.environment == "production" and variable_url:
+        url = os.environ.get(variable_url, "")
+        if problem := plain_http_problem(variable_url, url, MODEL_READS):
+            return problem
+    return None
+
+
+def _role(variable: str) -> str:
+    return INDEX if variable.startswith("INDEX") else AGENT
+
+
+def _models_out(services, session: Session) -> AdminModelsOut:
+    settings = get_settings()
+    models = _as_chosen(session)
+    locked = locked_models(settings)
+    picked = choices(session)
+    given = keys_given(session)
+    env_keys = locked_keys()
+    rows = []
+    for variable, field in MODEL_FIELDS.items():
+        name = getattr(models, field)
+        choice = picked.get(variable) if variable not in locked else None
+        price = models.prices.get(name) if name else None
+        rows.append(
+            ModelChoiceOut(
+                variable=variable,
+                role=_role(variable),
+                fallback=variable.endswith("_FALLBACK_MODEL"),
+                name=name,
+                locked=variable in locked,
+                chosen_by=choice.by if choice else None,
+                chosen_at=choice.at if choice else None,
+                price=written(price) if price else None,
+                price_from_table=bool(name) and models.price_from_table(name),
+            )
+        )
+    keys = []
+    for provider, key_variable in KEY_VARIABLES.items():
+        held = given.get(provider) if provider not in env_keys else None
+        keys.append(
+            ProviderKeyOut(
+                provider=provider,
+                variable=key_variable,
+                locked=provider in env_keys,
+                given=held is not None,
+                given_by=held.by if held else None,
+                given_at=held.at if held else None,
+                paid_tier=provider == "google" and models.google_paid_tier,
+                paid_tier_locked="google_paid_tier" in settings.model_fields_set,
+            )
+        )
+    return AdminModelsOut(
+        models=rows,
+        keys=keys,
+        providers=PROVIDERS,
+        currency=settings.price_currency,
+        capped=bool(settings.daily_spend_cap),
+        model_problem=services.llm.problem(),
     )

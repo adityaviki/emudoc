@@ -61,13 +61,23 @@ from pydantic_ai.messages import (
     UserContent,
 )
 from pydantic_ai.models import Model, ModelRequestParameters, infer_model
-from pydantic_ai.providers import Provider, infer_provider
+from pydantic_ai.providers import Provider, infer_provider, infer_provider_class
 from pydantic_ai.providers.google import GoogleProvider
 from pydantic_ai.providers.google_cloud import GoogleCloudProvider
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RequestUsage, RunUsage
 
-from app.config import AGENT, INDEX, ModelSetting, Settings, model_provider
+from app.config import (
+    AGENT,
+    INDEX,
+    NOTHING_CHOSEN,
+    Chosen,
+    ModelSetting,
+    Settings,
+    effective,
+    locked_keys,
+    model_provider,
+)
 from app.errors import AppError, provider_codes
 from app.metrics import MODEL_FALLBACKS, model_request
 from app.prompts import prompt_version
@@ -366,6 +376,22 @@ def _switched_off_by_an_admin(name: str, provider: str) -> str:
     )
 
 
+# What stops a model that neither the environment nor the Administration page names.
+NO_MODEL = (
+    "No model is chosen for this work: an owner or admin chooses one on the Administration "
+    "page's Models, or the settings name one."
+)
+
+
+def _not_chosen(model: ModelSetting) -> str:
+    """What stops the work of a primary that neither the environment nor the page names."""
+    work = "indexing" if model.role == INDEX else "answering"
+    return (
+        f"No model is chosen for {work}: an owner or admin chooses one on the Administration "
+        f"page's Models, or {model.variable} names one."
+    )
+
+
 def _setup_problem(name: str, error: Exception, settings: Settings) -> str:
     """What stops the model `name` from being set up, said as the step that fixes it."""
     message = str(error)
@@ -389,14 +415,17 @@ def _setup_problem(name: str, error: Exception, settings: Settings) -> str:
     return f"{name!r} cannot be used. {message}"
 
 
-def _provider(name: str) -> Provider[Any]:
-    """The provider behind a model-name prefix, reading its key from the environment."""
+def _provider(name: str, key: str | None = None) -> Provider[Any]:
+    """The provider behind a model-name prefix, given `key` when the Administration page holds
+    one the environment does not (app/choices.py), else reading its key from the environment."""
     # Google's SDK gives up at the first rate-limit or overload response unless told to retry,
     # on either of its APIs. Anthropic's and OpenAI's retry twice by default.
     if name == "google":
-        return GoogleProvider(retry_options=HttpRetryOptions(attempts=GOOGLE_ATTEMPTS))
+        return GoogleProvider(api_key=key, retry_options=HttpRetryOptions(attempts=GOOGLE_ATTEMPTS))
     if name == "google-cloud":
         return GoogleCloudProvider(retry_options=HttpRetryOptions(attempts=GOOGLE_ATTEMPTS))
+    if key is not None:
+        return infer_provider_class(name)(api_key=key)
     return infer_provider(name)
 
 
@@ -488,6 +517,37 @@ async def _look_up_all(models: dict[str, tuple[str, Model]]) -> dict[str, tuple[
 
     found = await asyncio.gather(*(one(prefix, model) for prefix, model in models.values()))
     return {name: verdict for name, verdict in zip(models, found, strict=True) if verdict}
+
+
+# What a provider lists that answers otherwise than a chat: OpenAI's list holds its embeddings,
+# voices, images and moderation beside its chat models.
+NOT_CHAT = re.compile(
+    r"embed|tts|whisper|dall-e|davinci|babbage|moderation|image|audio|realtime|transcribe|"
+    r"search|sora|computer-use",
+    re.IGNORECASE,
+)
+# The providers whose list the Administration page offers to choose from, by prefix.
+LISTED = frozenset({"google", "anthropic", "openai", "openrouter", "ollama"})
+
+
+async def _list(prefix: str, provider: Provider[Any]) -> list[str]:
+    """The models `provider` lists that answer a chat, by their name after the prefix."""
+    client: Any = provider.client
+    if prefix == "google":
+        pager = await client.aio.models.list(
+            config={"http_options": HttpOptions(timeout=LOOKUP_TIMEOUT * 1000)}
+        )
+        return [
+            model.name.removeprefix("models/")
+            async for model in pager
+            if "generateContent" in (model.supported_actions or [])
+        ]
+    client = client.with_options(max_retries=0, timeout=LOOKUP_TIMEOUT)
+    if prefix == "anthropic":
+        listed = await client.models.list(limit=1000)
+    else:
+        listed = await client.models.list()
+    return [entry.id for entry in listed.data if not NOT_CHAT.search(entry.id)]
 
 
 _END = object()
@@ -624,37 +684,71 @@ class ModelStream:
         return "timeout" if self._gave_up else _outcome(error)
 
 
+def _nothing_chosen() -> Chosen:
+    return NOTHING_CHOSEN
+
+
 class LLM:
-    def __init__(self, settings: Settings, switched_off: Callable[[], Collection[str]] = frozenset):
-        """The models the settings name. `switched_off` gives the providers an admin switched
-        off from the Administration page (app/switches.py), asked before each model is;
-        none by default, as for the `models` command, which connects to no database."""
+    def __init__(
+        self,
+        settings: Settings,
+        switched_off: Callable[[], Collection[str]] = frozenset,
+        chosen: Callable[[], Chosen] = _nothing_chosen,
+    ):
+        """The models the settings name, with what the Administration page chose where the
+        environment leaves them unset. `switched_off` gives the providers an admin switched off
+        there (app/switches.py) and `chosen` the models and keys an admin chose (app/choices.py),
+        each asked before a model is; none by default, as for the scripted models of the tests."""
         self._settings = settings
         self._switches = switched_off
+        self._chosen = chosen
+        self._seen: tuple[object, ...] = NOTHING_CHOSEN.version
+        self._effective = effective(settings, NOTHING_CHOSEN)
+        self._keys: dict[str, str] = {}
         self._models: dict[str, Model] = {}
         # Until when each model that failed in a way that asks its fallback is asked after it
         # (`time.monotonic`), shared by every thread of the process.
         self._passed_over: dict[str, float] = {}
         self._lock = threading.Lock()
 
+    @property
+    def settings(self) -> Settings:
+        """The settings the models are read from: the process's, with what the page chose. A
+        change there drops the models built, so that each is built again with its key."""
+        chosen = self._chosen()
+        if chosen.version != self._seen:
+            with self._lock:
+                self._effective = effective(self._settings, chosen)
+                env = locked_keys()
+                self._keys = {name: key for name, key in chosen.keys.items() if name not in env}
+                self._models.clear()
+                self._seen = chosen.version
+        return self._effective
+
     def check(self) -> None:
         """Raise `LLMUnavailable` with what stops the models from being used: one that cannot
         be set up (a key or a package missing, a name unknown), whichever work it does, since a
         fallback that cannot be built is none; or work whose every model is switched off
         (DISABLED_PROVIDERS), which the error marks transient. A model switched off while its
-        fallback is not stops nothing: the fallback answers."""
+        fallback is not stops nothing: the fallback answers. Work no model is chosen for, in a
+        deployment whose admins choose on the Administration page, is off the same way: the app
+        starts without it and says so."""
         off: dict[str, LLMUnavailable] = {}
-        for model in self._settings.models:
+        settings = self.settings
+        for model in settings.models:
+            if not model.name:
+                off[model.variable] = LLMUnavailable(_not_chosen(model), transient=True)
+                continue
             try:
                 self._model(model.name)
             except LLMUnavailable as error:
                 if not error.transient:
                     raise
-                off[model.name] = error
+                off[model.variable] = error
         for role in (INDEX, AGENT):
-            names = [model.name for model in self._settings.models_for(role)]
-            if all(name in off for name in names):
-                raise off[names[0]]
+            variables = [model.variable for model in settings.models_for(role)]
+            if all(variable in off for variable in variables):
+                raise off[variables[0]]
 
     def problem(self) -> str | None:
         """What stops the configured models from being used, or None when nothing does."""
@@ -676,7 +770,8 @@ class LLM:
         left out, since `check` says what stops it, and so is one whose provider is not asked
         (LOOKED_UP)."""
         models: dict[str, tuple[str, Model]] = {}
-        for setting in self._settings.models:
+        settings = self.settings
+        for setting in settings.models:
             try:
                 models[setting.name] = (model_provider(setting.name), self._model(setting.name))
             except LLMUnavailable:
@@ -689,25 +784,54 @@ class LLM:
             found = {}
         return [
             Served(setting, *found[setting.name])
-            for setting in self._settings.models
+            for setting in settings.models
             if setting.name in found
         ]
+
+    def listed(self, prefix: str) -> tuple[list[str], str | None]:
+        """The models the provider behind `prefix` lists, as `provider:model` names sorted, to
+        choose from on the Administration page, asked with its key as the models are (the
+        environment's, else the page's); with what stopped the list instead, when it could not
+        be read. A provider whose list is not what it serves (LISTED) lists nothing."""
+        if prefix not in LISTED:
+            return [], None
+        # Read first: it takes the page's keys afresh.
+        settings = self.settings
+        try:
+            provider = _provider(prefix, self._keys.get(prefix))
+        except Exception as error:
+            return [], _setup_problem(f"{prefix}:", error, settings)
+        future = _submit(asyncio.wait_for(_list(prefix, provider), LOOKUP_TIMEOUT))
+        try:
+            names = future.result(timeout=LOOKUP_TIMEOUT + 5)
+        except Exception as error:
+            future.cancel()
+            status = getattr(error, "status_code", None) or getattr(error, "code", None)
+            if isinstance(status, int):
+                body = getattr(error, "body", None) or getattr(error, "details", None)
+                return [], describe_error(ModelHTTPError(status, prefix, body))
+            return [], f"{prefix} could not be reached for its list of models."
+        return sorted(f"{prefix}:{name}" for name in set(names)), None
 
     def _model(self, name: str) -> Model:
         """The adapter for a `provider:model` name, built on first use, and refused while the
         provider is switched off (DISABLED_PROVIDERS, or an admin from the Administration page),
         whether or not it was built before."""
-        if (provider := model_provider(name)) in self._settings.disabled:
+        settings = self.settings
+        if not name:
+            raise LLMUnavailable(NO_MODEL, transient=True)
+        if (provider := model_provider(name)) in settings.disabled:
             raise LLMUnavailable(_switched_off(name, provider), transient=True)
         if provider in self._switches():
             raise LLMUnavailable(_switched_off_by_an_admin(name, provider), transient=True)
         with self._lock:
             if name not in self._models:
                 try:
-                    self._models[name] = infer_model(name, _provider)
+                    keys = self._keys
+                    self._models[name] = infer_model(name, lambda p: _provider(p, keys.get(p)))
                 except Exception as error:
                     # An unknown name, a missing key, or a provider whose package is absent.
-                    raise LLMUnavailable(_setup_problem(name, error, self._settings)) from error
+                    raise LLMUnavailable(_setup_problem(name, error, settings)) from error
             return self._models[name]
 
     def _candidates(self, role: str) -> list[ModelSetting]:
@@ -717,7 +841,7 @@ class LLM:
         now = time.monotonic()
         with self._lock:
             passed = {name for name, until in self._passed_over.items() if until > now}
-        return sorted(self._settings.models_for(role), key=lambda model: model.name in passed)
+        return sorted(self.settings.models_for(role), key=lambda model: model.name in passed)
 
     def _fell_back(self, model: ModelSetting, error: Exception, following: ModelSetting) -> None:
         """Say that `model` failed with `error` and `following` is asked instead, and pass
@@ -777,7 +901,7 @@ class LLM:
             output_type=NativeOutput(schema) if constrained else schema,
             instructions=INDEX_SYSTEM,
             model_settings=_settings(
-                self._settings.index_effort,
+                self.settings.index_effort,
                 max_tokens=INDEX_MAX_TOKENS,
                 timeout=INDEX_TIMEOUT,
             ),
@@ -833,7 +957,7 @@ class LLM:
         # and OpenRouter's streams send a call's input as it is written anyway; Gemini sends a
         # call whole, so there STREAM_STALL still bounds how long a file may take to write.
         settings = _settings(
-            self._settings.agent_effort,
+            self.settings.agent_effort,
             anthropic_cache=True,
             anthropic_eager_input_streaming=True,
             timeout=STREAM_STALL,

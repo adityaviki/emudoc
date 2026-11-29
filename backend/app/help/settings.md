@@ -65,9 +65,11 @@ project counts for nothing. Owners and admins see there what the models cost too
 The owners and admins have an [Administration page](/admin), from the menu behind their
 initials or Settings: under Jobs, the background work, what failed and why, to
 run again; under Services, how the AI models and the other services stand, with a switch that
-stops a model provider at once; under Costs, what the models cost, by day and by kind of work.
-Running failed documents again and switching a provider are written in the audit log, under the
-name of whoever did it.
+stops a model provider at once; under Models, which models read the documents and answer, and the
+providers' keys, where the server's own settings leave them to the page: a model chosen there is
+tried before it is kept and is used within seconds; under Costs, what the models cost, by day and
+by kind of work. Running failed documents again, switching a provider, choosing a model and giving
+or removing a key are written in the audit log, under the name of whoever did it.
 
 ## API keys
 

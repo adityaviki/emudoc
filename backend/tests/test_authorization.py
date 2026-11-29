@@ -460,7 +460,13 @@ def test_every_route_that_names_what_it_acts_on_is_tried(client, world):
         for template, operations in client.app.openapi()["paths"].items()
         if "{" in template
         and not template.startswith(
-            ("/api/auth/", "/api/organization/providers/", "/api/v1/", "/api/shared/")
+            (
+                "/api/auth/",
+                "/api/organization/providers/",
+                "/api/organization/models/",
+                "/api/v1/",
+                "/api/shared/",
+            )
         )
         for method in operations
         if not any(

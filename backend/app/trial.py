@@ -28,7 +28,7 @@ from pydantic import BaseModel
 from pydantic_ai.messages import ModelRequest, UserPromptPart
 
 from app.agent.tools import TOOLS
-from app.config import AGENT, INDEX, Settings, listing
+from app.config import AGENT, INDEX, Chosen, ModelSetting, Settings, listing
 from app.llm import LLM, LLMError
 from app.usage import ModelUsage, money
 
@@ -98,6 +98,23 @@ def try_models(settings: Settings, build: Callable[[Settings], LLM] = LLM) -> li
     return [
         _try(settings, build, name, variables, roles[name]) for name, variables in named.items()
     ]
+
+
+def trial_llm(settings: Settings, given: Chosen) -> LLM:
+    """The model layer a model is tried with: the settings naming it alone, with the keys the
+    Administration page holds (app/choices.py) and none of its models, which would give it a
+    fallback to stand in. The page's routes and the `models` command build it; tests put
+    scripted models in its place."""
+    keys = Chosen(keys=given.keys, paid_tier=given.paid_tier, version=("keys", given.version))
+    return LLM(settings, chosen=lambda: keys)
+
+
+def try_choice(
+    settings: Settings, model: ModelSetting, build: Callable[[Settings], LLM] = LLM
+) -> Trial:
+    """Ask `model` what the app asks of a model for its work alone, as the Administration page
+    does before it keeps a model chosen there (app/api/admin.py)."""
+    return _try(settings, build, model.name, [model.variable], {model.role})
 
 
 def _try(

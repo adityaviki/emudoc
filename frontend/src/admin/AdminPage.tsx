@@ -1,6 +1,7 @@
 // The Administration page: the owners and admins read here what the maintenance
 // commands print in a shell (backend/app/api/admin.py), the jobs, the services and what the
-// models cost, and from it queue failed documents again and switch a model provider off or on.
+// models cost, and from it queue failed documents again, switch a model provider off or on, and
+// choose the models and give the providers' keys.
 // Until 2026-11-13 it was the operator's area, a build of its own at /operator (S.3).
 
 import { ArrowLeft } from 'lucide-react'
@@ -11,11 +12,13 @@ import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import { Notice } from '../components/ui.tsx'
 import { CostsView } from './Costs.tsx'
 import { JobsView } from './Jobs.tsx'
+import { ModelsView } from './Models.tsx'
 import { ServicesView } from './Services.tsx'
 
 const VIEWS = [
   { path: 'jobs', label: 'Jobs' },
   { path: 'services', label: 'Services' },
+  { path: 'models', label: 'Models' },
   { path: 'costs', label: 'Costs' },
 ]
 
@@ -59,6 +62,7 @@ export function AdminPage() {
                 <Route index element={<Navigate to="/admin/jobs" replace />} />
                 <Route path="jobs" element={<JobsView />} />
                 <Route path="services" element={<ServicesView />} />
+                <Route path="models" element={<ModelsView />} />
                 <Route path="costs" element={<CostsView />} />
                 <Route path="*" element={<Notice tone="info">The Administration page has no such view.</Notice>} />
               </Routes>

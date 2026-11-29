@@ -32,11 +32,15 @@ ROUTES = (
     "/api/organization/costs",
     "/api/organization/jobs",
     "/api/organization/services",
+    "/api/organization/models",
+    "/api/organization/models/available?provider=google",
 )
 # What the page changes, each with a body it takes.
 ACTIONS = (
     ("POST", "/api/organization/jobs/requeue", {"job_ids": []}),
     ("PUT", "/api/organization/providers/google", {"off": False}),
+    ("PUT", "/api/organization/models/AGENT_FALLBACK_MODEL", {"name": ""}),
+    ("DELETE", "/api/organization/providers/openrouter/key", None),
 )
 PRICED = "test:priced"
 

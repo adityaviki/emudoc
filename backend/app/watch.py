@@ -191,7 +191,8 @@ def fallbacks(services: Services, settings: Settings) -> dict[str, Concern]:
     that answered: each is a request its primary failed, and nobody but the log sees it."""
     found = {}
     for role, kinds in ROLE_KINDS.items():
-        primary, *rest = settings.models_for(role)
+        # The models as the Administration page chose them where the settings leave them.
+        primary, *rest = services.llm.settings.models_for(role)
         if not rest:
             continue
         fallback = rest[0]

@@ -215,13 +215,14 @@ def status(services: ServicesDep, account: AccountDep, session: SessionDep):
         problem += " Then restart the backend to get answers, summaries and facts."
     if reason:
         reason += " Search falls back to keywords."
+    models = services.llm.settings
     return StatusOut(
         llm=LLMStatus(
             available=problem is None,
-            agent_model=settings.agent_model,
-            index_model=settings.index_model,
-            agent_fallback_model=settings.agent_fallback_model or None,
-            index_fallback_model=settings.index_fallback_model or None,
+            agent_model=models.agent_model,
+            index_model=models.index_model,
+            agent_fallback_model=models.agent_fallback_model or None,
+            index_fallback_model=models.index_fallback_model or None,
             error=problem,
         ),
         embeddings=EmbeddingStatus(ok=reason is None, model=settings.embedding_model, error=reason),

@@ -19,9 +19,11 @@ from app.config import (
     BACKEND_DIR,
     DEFAULT_MODEL,
     MISSING_DATABASE,
+    NOTHING_CHOSEN,
     ROOT_DIR,
     ModelPrice,
     Settings,
+    effective,
     get_settings,
     load_settings,
 )
@@ -418,27 +420,21 @@ def test_the_key_command_prints_a_key_the_settings_take_where_they_have_none():
     assert new_key() != new_key()
 
 
-def test_production_runs_only_on_the_models_it_names(deployment):
+def test_production_never_runs_on_the_default_model(deployment):
     # The default moves with the code, and its provider retires it when it likes: Google kept
-    # Gemini 2.5 from new accounts in September 2026.
+    # Gemini 2.5 from new accounts in September 2026. A model the settings leave unset is the
+    # Administration page's to choose (app/choices.py), and none until it does.
     del deployment["agent_model"]
-    with pytest.raises(SystemExit) as stop:
-        load_settings(**deployment)
-    (line,) = stop.value.code.splitlines()[1:]
-    assert line == (
-        "  - AGENT_MODEL is not set, so the deployment would run on the default, "
-        f"{DEFAULT_MODEL}, which a release of the app may change and its provider may stop "
-        "serving on a schedule of its own; name the model the deployment was tried with, as "
-        "provider:model, and try it with `python -m app.maintenance models`."
-    )
     deployment["index_model"] = " "
-    with pytest.raises(SystemExit, match="INDEX_MODEL and AGENT_MODEL are not set"):
-        load_settings(**deployment)
+    settings = load_settings(**deployment)
+    assert settings.production_problems() == []
+    assert (effective(settings, NOTHING_CHOSEN).agent_model, settings.agent_model) == (
+        "",
+        DEFAULT_MODEL,
+    )
     # Named, even as the default itself, it is the operator's choice.
     deployment.update(index_model=DEFAULT_MODEL, agent_model=DEFAULT_MODEL)
-    assert load_settings(**deployment).production_problems() == []
-    del deployment["agent_model"]
-    assert load_settings(**{**deployment, "environment": "development"}).production_problems() == []
+    assert effective(load_settings(**deployment), NOTHING_CHOSEN).agent_model == DEFAULT_MODEL
 
 
 @pytest.mark.parametrize(

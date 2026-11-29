@@ -867,6 +867,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await views.getByRole('link', { name: 'Costs' }).click()
     await expect(page.getByRole('heading', { name: 'By kind of work and model' })).toBeVisible()
     await expectAccessible(page, "the Administration page's costs")
+    await views.getByRole('link', { name: 'Models' }).click()
+    // The stand-in's models are the server's settings, which win, so the page offers only their fallbacks to choose.
+    await expect(page.getByRole('heading', { name: "Providers' keys" })).toBeVisible()
+    await expect(page.getByText("set by the server's settings")).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Try and keep' })).toHaveCount(2)
+    await expectAccessible(page, "the Administration page's models")
     await views.getByRole('link', { name: 'Services' }).click()
     await expect(page.getByRole('heading', { name: 'What the watch sees' })).toBeVisible()
     await expectAccessible(page, "the Administration page's services")
