@@ -16,6 +16,9 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- "Who sees it" on a project's card now opens in a dialog over the page, rather than in a panel
+  at the top of the projects, out of sight of the card you clicked. Escape or Cancel closes it,
+  and a long list of members scrolls inside it.
 - Inside a project the bar at the top no longer shows "Search all projects", so the project has
   one search box, its own. Every project is still searched from the bar on the projects page and
   the other pages.

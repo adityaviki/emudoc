@@ -12,14 +12,14 @@ import { DUPLICATES_KEY, duplicatesWords } from '../details.ts'
 import { formatDate } from '../format.ts'
 import { EXPORT_QUERY } from '../exports.ts'
 import { describeTrashedProject, projectPurgeQuestion, TRASHED_PROJECTS_KEY } from '../trash.ts'
-import { ProjectAccessForm } from './ProjectAccessForm.tsx'
+import { ProjectAccessDialog } from './ProjectAccessDialog.tsx'
 import { ProjectExports } from './ProjectExports.tsx'
 
 export function ProjectsPage() {
   const me = useMe()
   const projects = useQuery({ queryKey: ['projects'], queryFn: api.projects })
   const [creating, setCreating] = useState(false)
-  // The project whose access the form above the projects shows, by id.
+  // The project whose access the dialog over the page shows, by id.
   const [managing, setManaging] = useState<number | null>(null)
   // The project whose exports the panel above them shows: in the address, which the notice that
   // an export is ready leads to (EXPORT_QUERY in backend/app/export.py).
@@ -31,7 +31,6 @@ export function ProjectsPage() {
   const managed = projects.data?.find((project) => project.id === managing)
   const exported = changes ? projects.data?.find((project) => project.id === exporting) : undefined
   const create = () => {
-    setManaging(null)
     setParams({}, { replace: true })
     setCreating(true)
   }
@@ -57,7 +56,6 @@ export function ProjectsPage() {
         </div>
 
         {creating && <NewProjectForm onClose={() => setCreating(false)} />}
-        {managed && <ProjectAccessForm key={managed.id} project={managed} me={me} onClose={() => setManaging(null)} />}
         {exported && <ProjectExports key={exported.id} project={exported} onClose={() => setParams({}, { replace: true })} />}
         {projects.isPending && <Loading />}
         {projects.isError && <Notice tone="bad">Could not load projects: {projects.error.message}</Notice>}
@@ -86,14 +84,9 @@ export function ProjectsPage() {
               key={project.id}
               project={project}
               changes={changes}
-              onManage={() => {
-                setCreating(false)
-                setParams({}, { replace: true })
-                setManaging(project.id)
-              }}
+              onManage={() => setManaging(project.id)}
               onExport={() => {
                 setCreating(false)
-                setManaging(null)
                 setParams({ [EXPORT_QUERY]: String(project.id) }, { replace: true })
               }}
             />
@@ -101,6 +94,7 @@ export function ProjectsPage() {
         </div>
         <Duplicates />
         {changes && <ProjectTrash />}
+        {managed && <ProjectAccessDialog key={managed.id} project={managed} me={me} onClose={() => setManaging(null)} />}
       </div>
     </div>
   )

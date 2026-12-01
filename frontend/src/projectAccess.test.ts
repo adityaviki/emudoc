@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Member, Role } from './api.ts'
-import { accessRows, chosenIds } from './projectAccess.ts'
+import { accessChanged, accessRows, chosenIds } from './projectAccess.ts'
 
 const member = (user_id: number, role: Role): Member => ({
   user_id,
@@ -37,5 +37,20 @@ describe('the access form', () => {
     expect(accessRows(members, new Set(), me)[1].held).toBe(false)
     expect(chosenIds(new Set([4, 2]), me)).toEqual([2, 4])
     expect(chosenIds(new Set(), me)).toEqual([])
+  })
+
+  it('tells a choice that changes nothing from one that does', () => {
+    const owner = { id: 1, role: 'owner' as const }
+    const open = { visibility: 'organization' as const, user_ids: [] }
+    expect(accessChanged(open, 'organization', new Set([3]), owner)).toBe(false)
+    expect(accessChanged(open, 'private', new Set(), owner)).toBe(true)
+
+    const closed = { visibility: 'private' as const, user_ids: [4, 3] }
+    expect(accessChanged(closed, 'private', new Set([3, 4]), owner)).toBe(false)
+    expect(accessChanged(closed, 'private', new Set([3]), owner)).toBe(true)
+    expect(accessChanged(closed, 'private', new Set([2, 3, 4]), owner)).toBe(true)
+    expect(accessChanged(closed, 'organization', new Set([3, 4]), owner)).toBe(true)
+    // A member who asks is saved among the chosen whether or not their box was in the set.
+    expect(accessChanged(closed, 'private', new Set([4]), { id: 3, role: 'member' })).toBe(false)
   })
 })
