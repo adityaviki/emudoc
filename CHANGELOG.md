@@ -16,6 +16,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- The first project you open no longer shows a tour, and the menu behind your initials no longer
+  offers "Take the tour".
 - Your team no longer has a name to choose. The setup page asks for the admin's name, address
   and password alone, and Settings neither show a team's name nor offer to rename it. The
   header shows none, and invitations, share links, Emudoc's mail and its messages say "your

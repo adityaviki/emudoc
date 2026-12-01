@@ -12,9 +12,9 @@ The steps are the organisation's, the member's role picks those it is offered (`
 owner or admin all three, a member uploading and asking, since only owners and admins invite,
 and a viewer none, since it can only ask, which an empty chat offers already.
 
-Whether the list is hidden and whether the tour of a project's workspace was seen are the
-user's (`users.checklist_hidden_at`, `users.tour_seen_at`), for every organisation they work in,
-chosen through `PATCH /api/auth/onboarding` (app/api/onboarding.py) and carried by `MeOut`.
+Whether the list is hidden is the user's (`users.checklist_hidden_at`), for every organisation
+they work in, chosen through `PATCH /api/auth/onboarding` (app/api/onboarding.py) and carried by
+`MeOut`.
 """
 
 from dataclasses import dataclass

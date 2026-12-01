@@ -24,7 +24,7 @@
   --color-warn: #9a5b06;
   --color-bad: #b42318;
   --color-mark: #fde68a;
-  /* What dims the page around what the tour points at (components/Tour.tsx). */
+  /* What dims the page behind a dialog. */
   --color-scrim: rgb(25 25 28 / 0.45);
 
   /* File-type icon colours (frontend/src/workspace/files.ts). */

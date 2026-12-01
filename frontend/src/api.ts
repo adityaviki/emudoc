@@ -1025,9 +1025,8 @@ export interface Me {
   has_password: boolean
   /** When the account will be deleted, if its user asked; until then the app offers only to keep it. */
   deletion_due_at: string | null
-  /** Whether the user hid the projects page's list of first steps and ended a project's tour, for every organisation. */
+  /** Whether the user hid the projects page's list of first steps, for every organisation. */
   checklist_hidden: boolean
-  tour_seen: boolean
 }
 
 /** A signed-in user an admin removed from the organisation: in none until invited again (backend/app/api/deps.py), which is all the app shows them. */
@@ -1642,8 +1641,8 @@ export const auth = {
     time_zone?: string
     notices?: { kind: NoticeKind; app?: boolean; email?: boolean }[]
   }) => request<Me>('/auth/profile', json('PATCH', body)),
-  /** Hide the list of first steps or show it again, or say the tour was seen; a field left out stays as it is. */
-  chooseOnboarding: (body: { checklist_hidden?: boolean; tour_seen?: boolean }) =>
+  /** Hide the list of first steps or show it again. */
+  chooseOnboarding: (body: { checklist_hidden?: boolean }) =>
     request<Me>('/auth/onboarding', json('PATCH', body)),
   /**
    * Stops the email of the kind of notice a notice's link was made for, to its user, signed in

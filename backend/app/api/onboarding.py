@@ -1,7 +1,7 @@
-"""The first steps the projects page lists for the organisation, and the account's choices
-about them and the tour (app/onboarding.py): the list is the organisation's, read for the role
-the member has in it; hiding it and having seen the tour are the user's, for every organisation.
-No choice is the organisation's business, so none is audited."""
+"""The first steps the projects page lists for the organisation, and the account's choice
+about them (app/onboarding.py): the list is the organisation's, read for the role the member has
+in it; hiding it is the user's, for every organisation. The choice is not the organisation's
+business, so it is not audited."""
 
 from datetime import UTC, datetime
 
@@ -28,15 +28,11 @@ def onboarding(account: AccountDep, session: SessionDep):
 
 @router.patch("/auth/onboarding", response_model=MeOut)
 def choose_onboarding(body: OnboardingIn, account: AccountDep, session: SessionDep):
-    """Hide the list of first steps or show it again, or say the tour was seen or not. A
-    choice already made keeps the moment it was made."""
+    """Hide the list of first steps or show it again. A choice already made keeps the moment
+    it was made."""
     user = account.user
-    now = datetime.now(UTC)
-    for chosen, column in (
-        (body.checklist_hidden, "checklist_hidden_at"),
-        (body.tour_seen, "tour_seen_at"),
-    ):
-        if chosen is not None and chosen != (getattr(user, column) is not None):
-            setattr(user, column, now if chosen else None)
+    chosen = body.checklist_hidden
+    if chosen is not None and chosen != (user.checklist_hidden_at is not None):
+        user.checklist_hidden_at = datetime.now(UTC) if chosen else None
     session.commit()
     return me_out(session, account)

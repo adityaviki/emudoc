@@ -289,7 +289,6 @@ export function Library() {
   )
   return (
     <div
-      data-tour="library"
       className="relative flex h-full min-h-0 flex-col bg-page"
       onDragOver={(event) => {
         if (!uploads || !hasFiles(event)) return
@@ -323,7 +322,6 @@ export function Library() {
         <div role="search">
           <SearchBox
             id={LIBRARY_SEARCH}
-            tour="search"
             label="Search the project"
             placeholder={librarySearchPlaceholder(search != null && narrows(search.filter))}
             query={search?.q ?? ''}
@@ -523,7 +521,6 @@ export function Library() {
       <div
         id={projectBody}
         hidden={!search && !sections.project}
-        data-tour={uploads && !search ? 'upload' : undefined}
         className="flex min-h-0 flex-1 flex-col"
       >
         {/* A folder or a search that breaks leaves the path and the search's box, from which another opens. */}

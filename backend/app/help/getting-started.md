@@ -18,5 +18,4 @@ passages it read so that you can check each answer against its source.
 5. **Bring your team in**: the owners and admins invite them from
    [Settings](/settings) ([Settings, members and roles](/help/settings)).
 $sample
-The first project you open shows a short tour; "Take the tour", in the menu behind your
-initials, shows it again inside a project. Anything else: [Getting help](/help/support).
+Anything else: [Getting help](/help/support).

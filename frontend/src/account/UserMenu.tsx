@@ -1,21 +1,18 @@
-import { Compass, LogOut, ServerCog, Settings, ShieldCheck } from 'lucide-react'
+import { LogOut, ServerCog, Settings, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useMatch, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { isWithin } from '../api.ts'
 import { useMe, useSignOut } from '../auth.ts'
 import { Floating, Menu } from '../components/Menu.tsx'
 import type { MenuItem } from '../components/Menu.tsx'
 import { useVersion } from '../hooks.ts'
-import { takeTour } from '../tour.ts'
 
 /** The signed-in user's initials in the header, opening the way to the account page, Settings, the
- * Administration page for an owner or admin, the tour of a project's workspace while one is open, and out, above the version
- * that runs. */
+ * Administration page for an owner or admin, and out, above the version that runs. */
 export function UserMenu() {
   const me = useMe()
   const signOut = useSignOut()
   const navigate = useNavigate()
-  const inProject = useMatch('/projects/:projectId/*') !== null
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const close = () => setAnchor(null)
@@ -25,8 +22,6 @@ export function UserMenu() {
     { label: 'Account and security', icon: ShieldCheck, onSelect: () => navigate('/account') },
     { label: 'Settings', icon: Settings, onSelect: () => navigate('/settings') },
     ...(isWithin('admin', me.role) ? [{ label: 'Administration', icon: ServerCog, onSelect: () => navigate('/admin') } satisfies MenuItem] : []),
-    // The tour points at a workspace's parts, so it is offered where they are.
-    ...(inProject ? [{ label: 'Take the tour', icon: Compass, onSelect: takeTour } satisfies MenuItem] : []),
     'separator',
     { label: 'Sign out', icon: LogOut, onSelect: signOut },
   ]
@@ -41,7 +36,6 @@ export function UserMenu() {
         // Its name holds the initials it shows, for whoever asks for it by voice.
         aria-label={`${shown}, your account`}
         title={me.name || me.email}
-        data-tour="account"
         onClick={(event) => setAnchor(anchor ? null : event.currentTarget.getBoundingClientRect())}
         className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent transition hover:ring-2 hover:ring-accent/30"
       >
