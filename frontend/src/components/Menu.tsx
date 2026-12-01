@@ -244,8 +244,11 @@ export function Menu({ items, onClose }: MenuProps) {
               onClose()
               item.onSelect()
             }}
-            className={`flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2 text-left text-[13px] outline-none hover:bg-sunken focus-visible:bg-sunken disabled:opacity-40 ${
-              item.danger ? 'text-bad' : 'text-ink'
+            // The chosen one of a menu of choices is a row picked out, as a selected row of the library is.
+            className={`flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2 text-left text-[13px] outline-none disabled:opacity-40 ${
+              item.checked
+                ? 'bg-accent-soft font-medium text-accent'
+                : `hover:bg-sunken focus-visible:bg-sunken ${item.danger ? 'text-bad' : 'text-ink'}`
             }`}
           >
             {item.icon && <item.icon className="size-4 shrink-0 opacity-70" />}

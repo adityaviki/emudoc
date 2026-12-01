@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, WifiOff, X } from 'lucide-react'
+import { ChevronDown, WifiOff, X } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useMatch, useNavigate } from 'react-router'
 import { AccountPage } from './account/AccountPage.tsx'
@@ -222,7 +222,7 @@ function ProjectSwitcher() {
     ...(projects.data ?? []).map(
       (project): MenuItem => ({
         label: project.name,
-        icon: project.id === currentId ? Check : undefined,
+        checked: project.id === currentId,
         onSelect: () => navigate(`/projects/${project.id}`),
       }),
     ),
