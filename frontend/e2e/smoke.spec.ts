@@ -1637,8 +1637,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   })
 
   await test.step('search every project from the top bar, filter it to one of them and open a hit at its passage', async () => {
-    // The top bar's box, there in a project beside the library's: Enter opens the search's page, where it stays its box.
+    // Not in a project, whose search is its library's: the top bar's box is on the projects page, and Enter opens the
+    // search's page, where it stays its box.
     const box = page.getByLabel('Search all projects')
+    await expect(box).toHaveCount(0)
+    await page.getByRole('link', { name: 'Emudoc', exact: true }).click()
+    await expect(page).toHaveURL(/\/$/)
     await box.fill('total amount')
     await box.press('Enter')
     await expect(page).toHaveURL(/\/search\?q=total\+amount$/)

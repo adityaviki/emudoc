@@ -16,6 +16,9 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Inside a project the bar at the top no longer shows "Search all projects", so the project has
+  one search box, its own. Every project is still searched from the bar on the projects page and
+  the other pages.
 - My files work as the project's files do: the same list, whatever your role, with folders that
   open in place, several files selected at once, favourites, where each file stands with its
   indexing, "Index again", "Upload a new version", a file's details and note, and "Ask about"

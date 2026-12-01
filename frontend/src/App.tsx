@@ -150,7 +150,7 @@ function Shell() {
             </Link>
             <ProjectSwitcher />
           </div>
-          {/* Every project's search, on every page, between them; a project's own is its library's. */}
+          {/* Every project's search between them, on every page but a project's, whose search is its library's. */}
           <HeaderSearch />
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <ServiceStatus />

@@ -1,12 +1,9 @@
-// The top bar's search box, the space between its switchers and its buttons on every page of the shell: the search of
-// every project the member sees. On its page (pages/SearchPage.tsx) it is that page's box, searching as the words rest;
-// anywhere else Enter opens that page with the words. A project's own search is its library's box
-// (workspace/Library.tsx). In a project on a narrow screen it is an icon that opens the page, so the bar keeps the
-// project's name.
+// The top bar's search box, the space between its switchers and its buttons on every page of the shell but a project's:
+// the search of every project the member sees. On its page (pages/SearchPage.tsx) it is that page's box, searching as
+// the words rest; anywhere else Enter opens that page with the words. In a project the space stays empty, so that one
+// box searches there: the library's (workspace/Library.tsx), the project's own.
 
-import { Search } from 'lucide-react'
-import { Link, useLocation, useMatch, useNavigate } from 'react-router'
-import { useMediaQuery } from '../hooks.ts'
+import { useLocation, useMatch, useNavigate } from 'react-router'
 import { ALL_SEARCH, EMPTY_SEARCH_ALL, SEARCH_PATH, parseSearchAll, searchAllUrl } from '../search.ts'
 import { SearchBox } from './SearchBox.tsx'
 
@@ -16,24 +13,10 @@ export function HeaderSearch() {
   const location = useLocation()
   const navigate = useNavigate()
   const searching = location.pathname === SEARCH_PATH
-  // Tailwind's `sm`, from which the bar has room for the box beside a project's name.
-  const roomy = useMediaQuery('(min-width: 40rem)')
   const inProject = useMatch('/projects/:projectId/*') !== null
 
-  if (inProject && !roomy) {
-    return (
-      <div role="search" aria-label="All projects" className="flex flex-1 justify-end">
-        <Link
-          to={SEARCH_PATH}
-          title={LABEL}
-          aria-label={LABEL}
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition hover:bg-sunken hover:text-ink"
-        >
-          <Search className="size-4" />
-        </Link>
-      </div>
-    )
-  }
+  // The space alone, which keeps the buttons at the bar's end.
+  if (inProject) return <div className="flex-1" />
 
   return (
     <div role="search" aria-label="All projects" className="flex min-w-24 flex-1 justify-center">
