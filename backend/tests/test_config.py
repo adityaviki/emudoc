@@ -718,9 +718,11 @@ def test_a_production_command_with_development_settings_prints_the_list_and_no_t
 
 
 @pytest.fixture
-def production(monkeypatch):
+def production(monkeypatch, session):
     """The running suite's settings, switched to production for the app's own start-up checks.
-    The settings object is cached and shared, so the attribute is patched, never the object."""
+    The settings object is cached and shared, so the attribute is patched, never the object.
+    The start reads the models chosen on the Administration page, so the tables are emptied
+    first (`session`): a fallback an earlier test chose would be started with."""
     monkeypatch.setattr(get_settings(), "environment", "production")
 
 
