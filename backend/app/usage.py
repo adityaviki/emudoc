@@ -76,8 +76,6 @@ from app.models import (
     Document,
     Invitation,
     Membership,
-    MyFile,
-    MyFileVersion,
     Project,
     UsageEvent,
 )
@@ -579,21 +577,9 @@ def holdings(session: Session, org_id: int) -> dict[str, int]:
     return {
         "projects": projects,
         "documents": count,
-        "storage_bytes": held + my_files_bytes(session, org_id),
+        "storage_bytes": held,
         "members": members + invited,
     }
-
-
-def my_files_bytes(session: Session, org_id: int) -> int:
-    """The bytes of every version in the organisation's members' My files (app/my_files.py),
-    which its storage holds beside its documents', those of a project in the trash left out as
-    its documents are."""
-    return session.scalar(
-        select(func.coalesce(func.sum(MyFileVersion.size_bytes), 0))
-        .join(MyFile, MyFile.id == MyFileVersion.file_id)
-        .join(Project, Project.id == MyFile.project_id)
-        .where(MyFile.org_id == org_id, Project.deleted_at.is_(None))
-    )
 
 
 def stored_bytes() -> ColumnElement[int]:

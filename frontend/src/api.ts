@@ -183,6 +183,8 @@ export interface Document {
   /** Its view, the PDF of a Word, PowerPoint, Excel, RTF or HTML file that shows it as it looks (backend/app/conversion.py): being made, made, or failed with the sentence why in `view_error`; null for none. */
   view_state: ViewState | null
   view_error: string | null
+  /** Whether it is the reader's own, in their My files (backend/app/private_documents.py): nobody else is ever shown one. */
+  private: boolean
 }
 
 export type ViewState = 'queued' | 'ready' | 'failed'
@@ -547,11 +549,11 @@ export interface MyFolder {
   name: string
 }
 
-/** The member's files in a project, the one changed last first, their folders by name, and how many files it keeps (MyFilesOut). */
+/** The member's files in a project, the one changed last first, and their folders by name (MyFilesOut); `limit` is null, since they are documents held to nothing but the uploads' own limits. */
 export interface MyFiles {
   files: MyFile[]
   folders: MyFolder[]
-  limit: number
+  limit: number | null
 }
 
 export interface SearchHit {
@@ -566,6 +568,8 @@ export interface SearchHit {
   score: number
   keyword_rank: number | null
   vector_rank: number | null
+  /** The passage is of the reader's own document, in their My files. */
+  private: boolean
 }
 
 export interface SearchResult {

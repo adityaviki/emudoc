@@ -15,7 +15,7 @@ from app.api.deps import (
     SessionDep,
 )
 from app.audit import audit
-from app.folders import PATH_SEPARATOR, folder_name_taken, folder_paths, subtree_ids
+from app.folders import PATH_SEPARATOR, folder_name_taken, folder_paths, owned_by, subtree_ids
 from app.models import Document, Folder, Project
 from app.schemas import FolderIn, FolderOut, FolderPatch
 from app.trash import trash_folder
@@ -26,14 +26,19 @@ __all__ = ["documents_held", "folder_paths", "resolve_folder", "router", "subtre
 
 
 @router.get("/projects/{project_id}/folders", response_model=list[FolderOut])
-def list_folders(project: ProjectDep, session: SessionDep):
+def list_folders(project: ProjectDep, session: SessionDep, account: AccountDep, mine: bool = False):
     """Every folder of the project, flat, with how many documents each holds itself; the
-    client builds the tree from parent_id."""
+    client builds the tree from parent_id. With `mine`, the reader's own folders instead, those
+    of their My files (app/private_documents.py)."""
     held = documents_held(project.id)
     rows = session.execute(
         select(Folder, held.c.documents)
         .outerjoin(held, held.c.folder_id == Folder.id)
-        .where(Folder.project_id == project.id, Folder.deleted_at.is_(None))
+        .where(
+            Folder.project_id == project.id,
+            owned_by(Folder.owner_id, account.user.id if mine else None),
+            Folder.deleted_at.is_(None),
+        )
         .order_by(Folder.name, Folder.id)
     ).all()
     return [_out(folder, count or 0) for folder, count in rows]
@@ -125,12 +130,20 @@ def clean_name(name: str) -> str:
     return name
 
 
-def resolve_folder(session: Session, project: Project, folder_id: int | None) -> Folder | None:
-    """The live folder with this id in the project, or None for the root."""
+def resolve_folder(
+    session: Session, project: Project, folder_id: int | None, owner_id: int | None = None
+) -> Folder | None:
+    """The live folder with this id in the project, or None for the root: one of the project's,
+    or with `owner_id` one of that member's own."""
     if folder_id is None:
         return None
     folder = session.get(Folder, folder_id)
-    if folder is None or folder.project_id != project.id or folder.deleted_at is not None:
+    if (
+        folder is None
+        or folder.project_id != project.id
+        or folder.owner_id != owner_id
+        or folder.deleted_at is not None
+    ):
         raise HTTPException(404, "Folder not found")
     return folder
 

@@ -141,18 +141,6 @@ def version_key(org_id: int, project_id: int, document_id: int, number: int, suf
     return f"{document_prefix(org_id, project_id, document_id)}versions/{number}/original{suffix}"
 
 
-def my_file_prefix(org_id: int, project_id: int, file_id: int) -> str:
-    """The prefix everything a file of a member's My files owns sits under (app/my_files.py),
-    in its project's, so that the project's deletion takes it."""
-    return f"{project_prefix(org_id, project_id)}my-files/{file_id}/"
-
-
-def my_file_key(org_id: int, project_id: int, file_id: int, number: int, suffix: str) -> str:
-    """The key of a version of a file in My files, each in a folder of its own beside which its
-    view and its pages are kept."""
-    return f"{my_file_prefix(org_id, project_id, file_id)}versions/{number}/original{suffix}"
-
-
 def files_prefix(storage_key: str) -> str:
     """The prefix everything a document owns sits under, from the key of one of its originals:
     the original's own directory, or for a later version's (`version_key`) the one above its

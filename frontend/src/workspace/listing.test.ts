@@ -31,6 +31,7 @@ function doc(id: number, filename: string, folderId: number | null = null): Docu
     version: 1,
     view_state: null,
     view_error: null,
+    private: false,
   }
 }
 

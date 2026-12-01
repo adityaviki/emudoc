@@ -19,6 +19,7 @@ from app.api.deps import AccountDep, ServicesDep, SessionDep, limited
 from app.api.query import hit_fields
 from app.document_filter import BACKWARDS, anywhere
 from app.models import Document, Project
+from app.private_documents import member_of
 from app.ratelimit import SEARCHES
 from app.schemas import (
     DocumentFilter,
@@ -72,7 +73,13 @@ def search_all(
         result = SearchResult([], semantic=True)
     else:
         result = search_projects(
-            session, services.embedder, list(names), asked.q, asked.limit, document_ids
+            session,
+            services.embedder,
+            list(names),
+            asked.q,
+            asked.limit,
+            document_ids,
+            member=member_of(session),
         )
     return SearchAllOut(
         semantic=result.semantic,

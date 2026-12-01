@@ -16,6 +16,15 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Your files in My files are read as the project's documents are: Emudoc indexes each one, so
+  "Search the project" finds it by its text as well as its name, and the assistant reads, lists
+  and cites your own files in your chats. Nobody else's search, chat or listing finds them, and
+  the project's counts leave them out. My files no longer stop at 200 files and 200 folders. A
+  file holding the same bytes as another of yours is refused, naming the one that holds them, as
+  the project's files refuse one. A file you upload opens and downloads once its malware scan has
+  run, as a project upload does, and only a file's newest version shows as it looks: an earlier
+  one downloads. In a chat you share with the project, a passage the assistant cited from your
+  own files shows to the others without its file's name or its words.
 - In the menu that moves you to another project, the project you are in is a highlighted row,
   lined up with the others, rather than a check mark in front of its name. Menus of choices,
   such as the library's order, mark the chosen one the same way.
@@ -47,6 +56,16 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The upgrade moves each member's My files into the documents, theirs alone (migration
+  3d4c826f2f14): their folders and files become folders and documents owned by their member, the
+  earlier versions kept, the stored files left where they are, under `my-files/`, which the
+  storage walk keeps while a document holds a key there. Each moved file is queued to be indexed
+  behind the members' own uploads, which asks the indexing model a few times a file, counted on
+  the usage page and under `DAILY_SPEND_CAP`. A file that held the same bytes as another of the
+  same member's in a project is merged into the one changed last. The `view_my_file` jobs go: a
+  file's view is made by `convert_document`, as any document's. The Administration page, the
+  failed-jobs and quarantine mail and the audit log name a member's own document by its id
+  alone, never its name.
 - The page that was the workspace's is at `/settings` (`/organization` and the pages under it
   redirect there), and its help article at `/help/settings`. `maintenance create-admin` takes no
   team's name: `--team` and `--workspace` are still accepted and ignored, so a script that

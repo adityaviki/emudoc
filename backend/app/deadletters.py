@@ -83,9 +83,10 @@ def take_unreported(session: Session) -> list[NamedJob]:
 def named_jobs(session: Session, condition: ColumnElement[bool]) -> list[NamedJob]:
     """The jobs that meet `condition`, with their names, in the order they finished, then by
     id. The document an index or a drawing job is about is named in its payload, and may be gone
-    by now."""
+    by now; a member's own document (app/private_documents.py) is named by its id alone, its
+    name being theirs, for the operator and the admins alike."""
     rows = session.execute(
-        select(Job, Organization.slug, Project.name, Document.filename)
+        select(Job, Organization.slug, Project.name, Document.filename, Document.owner_id)
         .outerjoin(Organization, Organization.id == Job.org_id)
         .outerjoin(Project, Project.id == Job.project_id)
         .outerjoin(
@@ -97,14 +98,15 @@ def named_jobs(session: Session, condition: ColumnElement[bool]) -> list[NamedJo
         )
         .where(condition)
         .order_by(Job.finished_at, Job.id)
+        .execution_options(every_owner=True)
     )
     return [
-        NamedJob(job, organization, project, _document_name(job, filename))
-        for job, organization, project, filename in rows
+        NamedJob(job, organization, project, _document_name(job, filename, owner_id))
+        for job, organization, project, filename, owner_id in rows
     ]
 
 
-def _document_name(job: Job, filename: str | None) -> str | None:
+def _document_name(job: Job, filename: str | None, owner_id: int | None = None) -> str | None:
     if job.kind == SEND_EMAIL:
         # The subject is the app's own sentence; the address is in the encrypted message alone.
         return f"the email {job.payload.get('subject', '')!r}"
@@ -114,6 +116,8 @@ def _document_name(job: Job, filename: str | None) -> str | None:
         return f"the message {payload.get('email_id', '')} from {payload.get('source', '')}"
     if job.kind == SYNC_CONNECTOR:
         return f"the connected folder {job.payload.get('connector_id')}"
+    if owner_id is not None:
+        return f"document {job.payload['document_id']} in a member's My files"
     if filename is not None or job.kind not in ABOUT_A_DOCUMENT:
         return filename
     return f"document {job.payload['document_id']} (deleted)"
@@ -188,7 +192,10 @@ def requeue(session: Session, failures: list[NamedJob], by: int | None = None) -
                 f"Left job {job.id} ({job.kind}) alone: only index jobs are run again."
             )
             continue
-        document = session.get(Document, job.payload["document_id"])
+        # A member's own document is run again as the project's are: the work is nobody's.
+        document = session.get(
+            Document, job.payload["document_id"], execution_options={"every_owner": True}
+        )
         if document is None:
             outcome.lines.append(f"Dropped job {job.id}: its document was deleted.")
         elif document.status == "processing":
@@ -209,7 +216,10 @@ def requeue(session: Session, failures: list[NamedJob], by: int | None = None) -
                 user_id=by,
                 project_id=document.project_id,
                 target=("document", document.id),
-                detail={"filename": document.filename, "stage": stage},
+                # A member's own document by its id alone, its name being theirs.
+                detail={"stage": stage}
+                if document.owner_id is not None
+                else {"filename": document.filename, "stage": stage},
             )
             outcome.queued += 1
             outcome.lines.append(f"Queued {failure.about} again from stage {stage} (job {job.id}).")

@@ -281,6 +281,9 @@ class DocumentOut(_FromORM):
     # (app/conversion.py): being made, made, or failed with the sentence why; None for none.
     view_state: Literal["queued", "ready", "failed"] | None = None
     view_error: str | None = None
+    # Whether it is the reader's own, in their My files (app/private_documents.py): nobody else
+    # is ever shown one.
+    private: bool = False
 
 
 class DocumentVersionOut(BaseModel):
@@ -516,6 +519,8 @@ class SearchHitOut(BaseModel):
     score: float
     keyword_rank: int | None
     vector_rank: int | None
+    # The passage is of the reader's own document, in their My files (app/private_documents.py).
+    private: bool = False
 
 
 class SearchOut(BaseModel):
@@ -863,7 +868,8 @@ class RemoteFoldersOut(BaseModel):
 DRAFT_CHARS = 100_000
 
 
-# MY_FILE_KINDS and MY_FILE_SCANS in app/models.py.
+# The kinds of file the page's My files take (`MEDIA_TYPES` in app/my_files.py), and where a
+# file's version stands with the malware scan, as the page words it.
 MyFileKind = Literal["docx", "xlsx"]
 MyFileScan = Literal["pending", "passed", "skipped", "flagged"]
 
@@ -917,12 +923,13 @@ class MyFolderOut(_FromORM):
 
 
 class MyFilesOut(BaseModel):
-    """The member's files in the project, the one changed last first, their folders by name,
-    and how many files it keeps; the page builds the tree from `folder_id` and `parent_id`."""
+    """The member's files in the project, the one changed last first, and their folders by name;
+    the page builds the tree from `folder_id` and `parent_id`. `limit` is how many files it keeps,
+    null since they are documents, held to nothing but the uploads' own limits."""
 
     files: list[MyFileOut]
     folders: list[MyFolderOut]
-    limit: int
+    limit: int | None = None
 
 
 class MyFilesAddedOut(BaseModel):
@@ -1970,7 +1977,8 @@ class ExportedMyFile(BaseModel):
     # The folders of My files it is in, like "Letters/2026", null for the top.
     folder: str | None
     name: str
-    kind: MyFileKind
+    # Its file's extension, such as docx.
+    kind: str
     created_at: dt.datetime
     updated_at: dt.datetime
     versions: list[ExportedMyFileVersion]

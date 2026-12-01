@@ -4,6 +4,7 @@ leaves applying them to `alembic upgrade head`.
 Each test leaves the schema as it found it, since the whole run shares it.
 """
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -21,6 +22,7 @@ from app.encrypted import TOTP_SECRETS, encrypt
 from app.indexing.pipeline import process_document, reset_stages
 from app.main import create_app
 from app.models import NATURAL_ORDER, ChatMessage, Document, Project, UsageEvent, User
+from app.scanning import WRITTEN_HERE
 from tests.conftest import STORAGE_ROOT, FakeTurn, build_schema, drop_schema
 from tests.test_api import create_project
 from tests.test_chats import answered, ask, new_chat
@@ -33,6 +35,7 @@ RATE_LIMITS = "133a863e3662"
 BEFORE_ENCRYPTED_SECRETS = "2656abd623ec"
 BEFORE_QUESTIONS_COUNTED = "0151920be687"
 BEFORE_TEXT_COUNTED = "920efab20e8b"
+BEFORE_PRIVATE_FILES = "13659520721f"
 
 
 def current_revision() -> str | None:
@@ -333,6 +336,147 @@ def test_documents_parsed_before_their_text_counted_are_not_counted_again(
     session.rollback()
     command.downgrade(alembic_config(), BEFORE_TEXT_COUNTED)
     assert uploads()[parsed_id] is None
+
+
+def test_my_files_become_their_members_private_documents(
+    rebuilt_afterwards, client, session, account
+):
+    # Each member's folders and files move into folders and documents of theirs: the newest
+    # version the file, the earlier ones its versions, the stored files where they were, and
+    # each queued to be indexed but the one the scan flagged. A file holding the same bytes as
+    # the member's other file there is that one, and the steps that named it name it.
+    project = create_project(client)
+    asked = ask(client, new_chat(client, project["id"])["id"], "Write me a letter")
+    owner = {
+        "org_id": account.organization.id,
+        "project_id": project["id"],
+        "user_id": account.user.id,
+    }
+    session.rollback()
+    command.downgrade(alembic_config(), BEFORE_PRIVATE_FILES)
+    prefix = f"orgs/{owner['org_id']}/projects/{owner['project_id']}/my-files"
+
+    def key(file_id: int, number: int, suffix: str = "docx") -> str:
+        return f"{prefix}/{file_id}/versions/{number}/original.{suffix}"
+
+    with engine.begin() as connection:
+        folder = text(
+            "INSERT INTO my_folders (org_id, project_id, user_id, parent_id, name) "
+            "VALUES (:org_id, :project_id, :user_id, :parent_id, :name) RETURNING id"
+        )
+        letters = connection.scalar(folder, {**owner, "parent_id": None, "name": "Letters"})
+        year = connection.scalar(folder, {**owner, "parent_id": letters, "name": "2026"})
+        file = text(
+            "INSERT INTO my_files (org_id, project_id, user_id, name, kind, folder_id, "
+            "created_at, updated_at) VALUES (:org_id, :project_id, :user_id, :name, :kind, "
+            ":folder_id, now() - make_interval(days => :age), now() - make_interval(days => :age)) "
+            "RETURNING id"
+        )
+        version = text(
+            "INSERT INTO my_file_versions (file_id, number, storage_key, size_bytes, sha256, "
+            "by_model, user_id, note, scan, view_state, view_page_sizes, view_error, created_at) "
+            "VALUES (:file_id, :number, :key, :size, :sha, :by_model, :user_id, :note, :scan, "
+            ":view_state, CAST(:sizes AS jsonb), :view_error, now() - make_interval(days => :age))"
+        )
+
+        def kept(name, kind, folder_id, age, *versions) -> int:
+            file_id = connection.scalar(
+                file, {**owner, "name": name, "kind": kind, "folder_id": folder_id, "age": age}
+            )
+            for number, (sha, by_model, note, scan, view, view_error) in enumerate(versions, 1):
+                connection.execute(
+                    version,
+                    {
+                        "file_id": file_id,
+                        "number": number,
+                        "key": key(file_id, number, kind),
+                        "size": 100 * number,
+                        "sha": sha,
+                        "by_model": by_model,
+                        "user_id": owner["user_id"],
+                        "note": note,
+                        "scan": scan,
+                        "view_state": "ready" if view else None,
+                        "sizes": "[[612, 792]]" if view else "[]",
+                        "view_error": view_error,
+                        "age": age - number,
+                    },
+                )
+            return file_id
+
+        letter = kept(
+            "letter.docx",
+            "docx",
+            year,
+            10,
+            ("a1", False, "Uploaded", "passed", False, None),
+            ("a2", True, "Shorter", "skipped", True, None),
+        )
+        table = kept(
+            "table.xlsx", "xlsx", None, 5, ("b1", False, "Uploaded", "pending", False, None)
+        )
+        copy = kept("copy.docx", "docx", None, 20, ("a2", True, "A copy", "skipped", False, None))
+        flagged = kept(
+            "bad.docx", "docx", None, 3, ("d1", False, "Uploaded", "flagged", False, "Flagged.")
+        )
+        steps = [{"id": "one", "file": {"id": copy}}, {"id": "two", "file": {"id": letter}}]
+        connection.execute(
+            text("UPDATE chat_messages SET steps = CAST(:steps AS jsonb) WHERE id = :id"),
+            {"steps": json.dumps(steps), "id": asked["answer"]["id"]},
+        )
+
+    command.upgrade(alembic_config(), "head")
+    with engine.connect() as connection:
+        assert not {"my_files", "my_file_versions", "my_folders"} & table_names()
+        folders = dict(
+            connection.execute(
+                text("SELECT name, parent_id FROM folders WHERE owner_id = :user_id"), owner
+            ).all()
+        )
+        ids = dict(
+            connection.execute(
+                text("SELECT name, id FROM folders WHERE owner_id = :user_id"), owner
+            ).all()
+        )
+        assert folders == {"Letters": None, "2026": ids["Letters"]}
+        documents = {
+            row.filename: row
+            for row in connection.execute(
+                text("SELECT * FROM documents WHERE owner_id = :user_id"), owner
+            )
+        }
+        versions = connection.execute(
+            text("SELECT * FROM document_versions WHERE document_id = :id"),
+            {"id": documents["letter.docx"].id},
+        ).all()
+        jobs = connection.execute(
+            text(
+                "SELECT payload ->> 'document_id', priority FROM jobs WHERE kind = 'index_document'"
+            )
+        ).all()
+        stored_steps = connection.scalar(
+            text("SELECT steps FROM chat_messages WHERE id = :id"), {"id": asked["answer"]["id"]}
+        )
+    assert set(documents) == {"letter.docx", "table.xlsx", "bad.docx"}
+    moved = documents["letter.docx"]
+    assert (moved.folder_id, moved.version, moved.versions_bytes) == (ids["2026"], 2, 100)
+    assert (moved.storage_key, moved.size_bytes, moved.sha256) == (key(letter, 2), 200, "a2")
+    assert (moved.by_model, moved.change_note, moved.status) == (True, "Shorter", "queued")
+    assert moved.stages["scan"] == {"status": "done", "detail": WRITTEN_HERE}
+    assert moved.stages["parse"]["status"] == "pending"
+    assert (moved.view_state, moved.view_page_sizes) == ("ready", [[612, 792]])
+    assert [
+        (v.number, v.storage_key, v.scan_passed, v.by_model, v.change_note) for v in versions
+    ] == [(1, key(letter, 1), True, False, "Uploaded")]
+    assert documents["table.xlsx"].stages["scan"]["status"] == "pending"
+    assert documents["table.xlsx"].folder_id is None
+    bad = documents["bad.docx"]
+    assert (bad.status, bad.error) == ("quarantined", "Flagged.")
+    assert sorted(jobs) == sorted(
+        (str(documents[name].id), 10) for name in ("letter.docx", "table.xlsx")
+    )
+    assert [step["file"]["id"] for step in stored_steps] == [moved.id, moved.id]
+    assert flagged != table
 
 
 def test_database_made_before_migrations_cannot_be_upgraded(rebuilt_afterwards):

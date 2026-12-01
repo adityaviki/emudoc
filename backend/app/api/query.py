@@ -11,6 +11,7 @@ from app.api.deps import ProjectDep, ServicesDep, SessionDep, limited
 from app.document_filter import BACKWARDS, matching
 from app.indexing.pipeline import Services
 from app.models import Document, Fact, Folder, Project
+from app.private_documents import member_of
 from app.ratelimit import SEARCHES
 from app.schemas import (
     DocumentFilter,
@@ -57,7 +58,8 @@ def searched(
 ) -> SearchOut:
     """The search of the documents the filter matches, or of the whole project for none (v1's
     search too, by its folder alone). A folder of another project is 404, as the filter's; one
-    in the trash matches nothing."""
+    in the trash matches nothing. A member's reading request finds their own documents beside
+    the project's (app/private_documents.py), an API key's the project's alone."""
     if chosen.folder_id is not None:
         held_by = session.scalar(select(Folder.project_id).where(Folder.id == chosen.folder_id))
         if held_by != project.id:
@@ -83,7 +85,15 @@ def searched(
         # Nothing to search: no filter at all would mean everything.
         result = SearchResult([], semantic=True)
     else:
-        result = hybrid_search(session, services.embedder, project.id, q, limit, document_ids)
+        result = hybrid_search(
+            session,
+            services.embedder,
+            project.id,
+            q,
+            limit,
+            document_ids,
+            member=member_of(session),
+        )
     return SearchOut(
         semantic=result.semantic, hits=[SearchHitOut(**hit_fields(hit)) for hit in result.hits]
     )
@@ -104,6 +114,7 @@ def hit_fields(hit: SearchHit) -> dict:
         "score": hit.score,
         "keyword_rank": hit.keyword_rank,
         "vector_rank": hit.vector_rank,
+        "private": hit.private,
     }
 
 

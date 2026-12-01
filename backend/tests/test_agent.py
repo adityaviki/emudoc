@@ -380,7 +380,6 @@ REFERENCES = {
     "section_id": "[S{}]",
     "document_id": "doc {}",
     "document_ids": "doc {}",
-    "file_id": "file {}",
 }
 
 

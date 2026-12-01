@@ -181,6 +181,7 @@ os.environ["STATUS_PAGE_URL"] = ""
 os.environ["SOURCE_URL"] = ""
 
 from alembic import command  # noqa: E402
+from fastapi import Request  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from pydantic_ai.messages import (  # noqa: E402
     BinaryContent,
@@ -196,7 +197,7 @@ from sqlalchemy import text  # noqa: E402
 import app.prices  # noqa: E402
 from app import config as app_config  # noqa: E402
 from app.accounts import Account, local_account  # noqa: E402
-from app.api.deps import SAME_APP_HEADER, SessionDep, get_person  # noqa: E402
+from app.api.deps import SAME_APP_HEADER, SessionDep, get_person, reads_see_own  # noqa: E402
 from app.choices import chosen  # noqa: E402
 from app.config import get_settings  # noqa: E402
 from app.db import Base, SessionLocal, alembic_config, engine  # noqa: E402
@@ -844,8 +845,8 @@ def drop_schema() -> None:
     `question_sets`, `question_set_arrivals`, `question_reports`, `cross_checks`,
     `workflow_runs`, `workflow_findings`, `automations`, `automation_checks`,
     `automation_arrivals`, `draft_templates`, `extraction_templates`, `fact_checks` and
-    `fact_changes`, 2026-11-16), which a database the suite built before still holds and whose
-    keys would keep the others."""
+    `fact_changes`, 2026-11-16; `my_files`, `my_file_versions` and `my_folders`, 2026-12-01),
+    which a database the suite built before still holds and whose keys would keep the others."""
     with engine.begin() as connection:
         held = connection.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")
@@ -967,13 +968,16 @@ def make_account(session):
 @pytest.fixture
 def act_as(client):
     """Make the API act as the given account instead of the local one, as sign-in will: every
-    account dependency, `/me` among them, follows `get_person`."""
+    account dependency, `/me` among them, follows `get_person`, and a read sees the account's
+    own private documents as a session's does (`reads_see_own`)."""
 
     def act_as(account: Account) -> None:
         org_id, user_id, role = account.organization.id, account.user.id, account.role
 
-        def signed_in(session: SessionDep) -> Account:
-            return Account(session.get(Organization, org_id), session.get(User, user_id), role)
+        def signed_in(session: SessionDep, request: Request) -> Account:
+            acting = Account(session.get(Organization, org_id), session.get(User, user_id), role)
+            reads_see_own(request, session, acting)
+            return acting
 
         client.app.dependency_overrides[get_person] = signed_in
 

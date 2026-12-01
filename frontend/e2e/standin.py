@@ -72,7 +72,7 @@ HELD_FOR = 60.0
 WORD = re.compile(r"\w+")
 CITED = re.compile(r"^(\[P\d+\]) .*\n(.+)", re.MULTILINE)
 SENTENCE = re.compile(r"(.+?[.!?])(\s|$)")
-KEPT = "in the member's My files as file"
+KEPT = "in the member's My files as doc"
 
 # Google Drive's tree under /google: each item by its id, its name, its type, its parent, and a
 # file's bytes.

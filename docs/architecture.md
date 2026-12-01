@@ -97,12 +97,16 @@ The stages build three indexes:
 
 The agent (`backend/app/agent/`) answers with five read-only tools over the indexes:
 `list_documents` and `get_outline` read the map, `search` the passages, `query_facts` the facts,
-and `read` returns a passage's exact text. Every member is also offered the tools of their own
-My files (`agent/writing.py`: `list_my_files`, `read_file`, `create_document`,
-`edit_document`, `create_spreadsheet`, `edit_spreadsheet`, `copy_to_my_files`; Word documents by python-docx in `word_files.py`, workbooks by openpyxl in
-`sheet_files.py`, their formulas' values worked out by the converter), each write a version only
-they see. Every tool is scoped to the chat's project, and to its folder or documents, by the
-server, never by the model.
+and `read` returns a passage's exact text. A member's own My files are documents only they see
+(`documents.owner_id`; `private_documents.py`, whose `do_orm_execute` listener leaves another
+member's out of every statement the session runs, and `search.py`'s SQL leaves them out by
+hand): indexed as the project's, they are read by the tools of the asker's answers beside the
+project's, each named as theirs. Every member is also offered the tools that write there
+(`agent/writing.py`: `list_my_files`, `read_file`, `create_document`, `edit_document`,
+`create_spreadsheet`, `edit_spreadsheet`, `copy_to_my_files`; Word documents by python-docx in
+`word_files.py`, workbooks by openpyxl in `sheet_files.py`, their formulas' values worked out by
+the converter), each write a version of a document only they see. Every tool is scoped to the
+chat's project, and to its folder or documents, by the server, never by the model.
 
 An answer cites passages as `[P<id>]`, which the page turns into links that open the source.
 What the tools return reaches the model inside tags its prompt names as data, never as

@@ -18,6 +18,7 @@ the top of their own list.
 import logging
 import time
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Annotated
 
 import anyio
@@ -65,6 +66,7 @@ from app.db import SessionLocal
 from app.draft_export import MEDIA_TYPES, ExportFormat, ExportRefused
 from app.logs import about
 from app.models import Chat, ChatMessage, ChatPin, Document, Folder, Project
+from app.private_documents import MEMBER
 from app.ratelimit import EXPORTS, QUESTIONS
 from app.schemas import (
     AskOut,
@@ -151,7 +153,52 @@ def create_chat(
 
 @router.get("/chats/{chat_id}", response_model=ChatDetail)
 def get_chat(chat: ChatDep, session: SessionDep, account: AccountDep):
-    return as_read(chat, pinned_by(session, chat, account), ChatDetail)
+    detail = as_read(chat, pinned_by(session, chat, account), ChatDetail)
+    if chat.user_id == account.user.id:
+        return detail
+    private = private_of(
+        session, {source.document_id for message in detail.messages for source in message.sources}
+    )
+    for message in detail.messages:
+        message.sources = [
+            source.model_copy(update=OTHERS_OWN_SOURCE) if source.document_id in private else source
+            for source in message.sources
+        ]
+    return detail
+
+
+# What a reader of a chat shared with the project is shown of a passage its starter's answer
+# cited from their own document, their My files (app/private_documents.py): neither the
+# document's name nor its words, the chat's being the project's to read and the file theirs.
+OTHERS_OWN = "A file of the chat's starter's own, which only they see"
+OTHERS_OWN_SOURCE = {"document_title": OTHERS_OWN, "context": "", "excerpt": ""}
+
+
+def private_of(session: Session, document_ids: set[int]) -> set[int]:
+    """Which of these documents are a member's own: in a chat, its starter's."""
+    if not document_ids:
+        return set()
+    return set(
+        session.scalars(
+            select(Document.id)
+            .where(Document.id.in_(document_ids), Document.owner_id.is_not(None))
+            .execution_options(every_owner=True)
+        )
+    )
+
+
+def readable_sources(
+    session: Session, chat: Chat, reader_id: int, sources: list[dict]
+) -> list[dict]:
+    """An answer's sources as `reader_id` may read them: its starter's own documents' named for
+    nobody else."""
+    if chat.user_id == reader_id or not sources:
+        return sources
+    private = private_of(session, {source.get("document_id") for source in sources})
+    return [
+        {**source, **OTHERS_OWN_SOURCE} if source.get("document_id") in private else source
+        for source in sources
+    ]
 
 
 @router.patch("/chats/{chat_id}", response_model=ChatOut)
@@ -268,7 +315,9 @@ def ask(chat: OwnChatDep, body: QuestionIn, session: SessionDep, account: Accoun
 
 
 @router.get("/chats/{chat_id}/messages/{message_id}/events")
-def events(chat: ChatDep, message_id: int, request: Request, session: SessionDep):
+def events(
+    chat: ChatDep, message_id: int, request: Request, session: SessionDep, account: AccountDep
+):
     """Follow an answer as server-sent events, from the start or from the `Last-Event-ID` the
     client saw last. The stream ends with an `end` event once the answer is finished, stopped
     or failed, and without one when the connection drops, which the client takes as a cue to
@@ -281,9 +330,11 @@ def events(chat: ChatDep, message_id: int, request: Request, session: SessionDep
     only read, so the commit writes nothing.
     """
     followed = answer_in(chat, message_id, session).id
+    # A reader who is not the starter reads none of the starter's own documents' sources.
+    hiding = chat.user_id != account.user.id
     session.commit()
     return StreamingResponse(
-        _follow(followed, last_seen(request), request.app.state.stop, costs_shown()),
+        _follow(followed, last_seen(request), request.app.state.stop, costs_shown(), hiding),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
@@ -419,6 +470,10 @@ def export_answer(
         raise HTTPException(409, STILL_WRITTEN)
     question = question_of(session, message)
     exchange = exchange_of(question.content if question else "", message)
+    exchange = replace(
+        exchange,
+        sources=readable_sources(session, chat, account.user.id, list(exchange.sources)),
+    )
     title = _title(exchange.question)
     asked = _asked(session, chat, account)
     # The file is made with no transaction held: a long answer's takes a moment.
@@ -457,7 +512,13 @@ def export_chat(
     `export_answer` makes an answer's, its citations numbered across the file. An answer still
     being written is in it as far as its row holds it, which is nothing yet, and says so. The
     download is recorded as an answer's is, with how many answers the file holds."""
-    exchanges = exchanges_of(chat.messages)
+    exchanges = [
+        replace(
+            exchange,
+            sources=readable_sources(session, chat, account.user.id, list(exchange.sources)),
+        )
+        for exchange in exchanges_of(chat.messages)
+    ]
     if not exchanges:
         raise HTTPException(409, NOTHING_ASKED)
     title = chat.title or "New chat"
@@ -482,18 +543,22 @@ def export_chat(
 
 def _about(session: Session, chat: Chat, scope: ChatScopeIn) -> None:
     """Make the chat about what `scope` names, of its project and out of the trash: a folder,
-    documents, or with neither the whole project."""
+    documents, or with neither the whole project; its starter's own folders and documents, their
+    My files (app/private_documents.py), among them."""
+    own = {MEMBER: chat.user_id}
     if scope.folder_id is not None and scope.document_ids:
         raise HTTPException(422, BOTH_SCOPES)
     folder = None
     documents: list[Document] = []
     if scope.folder_id is not None:
         folder = session.scalar(
-            select(Folder).where(
+            select(Folder)
+            .where(
                 Folder.id == scope.folder_id,
                 Folder.project_id == chat.project_id,
                 Folder.deleted_at.is_(None),
             )
+            .execution_options(**own)
         )
         if folder is None:
             raise HTTPException(404, "Folder not found")
@@ -508,6 +573,7 @@ def _about(session: Session, chat: Chat, scope: ChatScopeIn) -> None:
                     Document.deleted_at.is_(None),
                 )
                 .order_by(Document.id)
+                .execution_options(**own)
             )
         )
         if len(documents) != len(wanted):
@@ -582,12 +648,15 @@ def poll_answer(message_id: int, after: int) -> tuple[str | None, list[tuple[int
         return status, events_after(session, message_id, after)
 
 
-async def _follow(message_id: int, after: int, stop: Stop, costs: bool) -> AsyncIterator[str]:
+async def _follow(
+    message_id: int, after: int, stop: Stop, costs: bool, hiding: bool = False
+) -> AsyncIterator[str]:
     """Send the events as they are written until the answer is settled, and a keep-alive
     comment whenever nothing was sent for SSE_KEEPALIVE_SECONDS. A server told to stop ends
     the stream without an end event, rather than hold its stop until the answer is written
     (app/shutdown.py): the client follows again from where it was, on the next server. The
-    run's `done` event says what it cost only when `costs` (app/costs.py).
+    run's `done` event says what it cost only when `costs` (app/costs.py), and with `hiding`
+    a `sources` event names none of the starter's own documents (`OTHERS_OWN`).
 
     Async, so that waiting for the next event holds no request thread; each look at the table
     takes one for the length of a query.
@@ -606,6 +675,8 @@ async def _follow(message_id: int, after: int, stop: Stop, costs: bool) -> Async
         for seq, event in rows:
             if event["type"] == "done" and not costs:
                 event = {**event, "usage": {**event["usage"], "cost_micros": None}}
+            if event["type"] == "sources" and hiding:
+                event = await anyio.to_thread.run_sync(_hidden_sources, event)
             yield sse(seq, event)
             after = seq
         if status is None:
@@ -623,6 +694,19 @@ async def _follow(message_id: int, after: int, stop: Stop, costs: bool) -> Async
             yield KEEPALIVE
             sent_at = time.monotonic()
         await anyio.sleep(EVENT_POLL_SECONDS)
+
+
+def _hidden_sources(event: dict) -> dict:
+    """A `sources` event with the starter's own documents' sources named for nobody else."""
+    with SessionLocal() as session:
+        private = private_of(session, {source.get("document_id") for source in event["sources"]})
+    return {
+        **event,
+        "sources": [
+            {**source, **OTHERS_OWN_SOURCE} if source.get("document_id") in private else source
+            for source in event["sources"]
+        ],
+    }
 
 
 def too_long(length: int, cap: int) -> str:

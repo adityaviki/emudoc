@@ -40,12 +40,6 @@ FACT_TYPES = ("text", "number", "date", "money")
 # or Excel file by (app/conversion.py): being made, made, or not made for the reason
 # `view_error` gives; null for none (a type that is not converted, or one not asked for yet).
 VIEW_STATES = ("queued", "ready", "failed")
-# What a file of a member's My files is (app/my_files.py): a Word document or an Excel workbook,
-# by the extension its versions carry.
-MY_FILE_KINDS = ("docx", "xlsx")
-# Where a version of a file in My files stands with the malware scan: waiting for it, passed,
-# skipped (no scanner, or the agent wrote it), or flagged, which leaves it unserved for good.
-MY_FILE_SCANS = ("pending", "passed", "skipped", "flagged")
 # A document's details that a member may set in place of what its reading found (app/details.py):
 # its title, its kind, its date and the language its words are searched in, each kept through
 # every later reading until the member takes the reading's again.
@@ -83,7 +77,6 @@ JOB_KINDS = (
     "receive_mail",
     "deliver_webhook",
     "convert_document",
-    "view_my_file",
 )
 JOB_STATUSES = ("queued", "running", "done", "failed")
 # Why an address is sent no notices (app/bounces.py): mail to it bounced for good, or its reader
@@ -1213,6 +1206,15 @@ class Document(Base):
         # The copies of a file in the organisation's other projects (app/duplicates.py), which
         # the unique constraint above, led by the project, cannot find.
         Index("ix_documents_sha256", "sha256"),
+        # A member's private copies of a document, which its deletion lets go of.
+        Index(
+            "ix_documents_origin_document_id",
+            "origin_document_id",
+            postgresql_where=text("origin_document_id IS NOT NULL"),
+        ),
+        # An answer's n-th file, which a run of it that starts over writes again; led by the
+        # answer, it is also what a chat's deletion looks its files up by.
+        UniqueConstraint("answer_id", "answer_ordinal"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -1224,6 +1226,20 @@ class Document(Base):
     # Set for a member's private document, in their own folder or at the top of their own; it
     # never changes, a private document going to the project as a copy.
     owner_id: Mapped[int | None] = _owner()
+    # The document of the project's library a member's private copy was made from to be edited
+    # (`copy_to_my_files`, app/agent/writing.py), which copying it back may give a new version;
+    # null for any other, and once that document is gone.
+    origin_document_id: Mapped[int | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL")
+    )
+    # The answer whose agent wrote a private document, and which of the answer's files it is,
+    # from 0, so that a run of the answer that starts over, or a try asked again, writes it again
+    # as a version rather than a second document (app/agent/writing.py); null for any other, and
+    # once the chat is gone.
+    answer_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("chat_messages.id", ondelete="SET NULL")
+    )
+    answer_ordinal: Mapped[int | None] = mapped_column(SmallInteger)
     filename: Mapped[str] = mapped_column(String(500, collation=NATURAL_ORDER))
     mime_type: Mapped[str] = mapped_column(String(200))
     size_bytes: Mapped[int] = mapped_column(BigInteger)
@@ -1235,6 +1251,11 @@ class Document(Base):
     # (`DocumentVersion`), which the usage page's storage counts with the file's own.
     version: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
     versions_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default=text("0"))
+    # Whether the agent wrote the current file for the document's member (app/agent/writing.py),
+    # and what changed in it, in the agent's words or "Uploaded"; an earlier version keeps its
+    # own on its row (`DocumentVersion`). Empty for a file the note says nothing of.
+    by_model: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    change_note: Mapped[str] = mapped_column(String(500), default="", server_default="")
     # The upload it came in with, and so who brought it in (`Upload`); null for a document from
     # before uploads were kept, and while its request is still storing the others.
     upload_id: Mapped[int | None] = mapped_column(
@@ -1312,6 +1333,11 @@ class Document(Base):
         return self.title or self.filename
 
     @property
+    def private(self) -> bool:
+        """Whether it is a member's own, in their My files (app/private_documents.py)."""
+        return self.owner_id is not None
+
+    @property
     def storage_prefix(self) -> str:
         """The prefix in the storage that everything this document owns sits under, every
         version's files with it."""
@@ -1365,6 +1391,9 @@ class DocumentVersion(Base):
     blocks: Mapped[list] = mapped_column(JSONB, deferred=True)
     # What bringing it in and indexing it used, as `Document.usage` held it (app/usage.py).
     usage: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
+    # Whether the agent wrote it and what changed in it, as the document held them.
+    by_model: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    change_note: Mapped[str] = mapped_column(String(500), default="", server_default="")
     # The upload it came in with, and so who brought it in (`Upload`); null as the document's
     # own would be.
     upload_id: Mapped[int | None] = mapped_column(
@@ -1569,146 +1598,6 @@ class Fact(Base):
     passage_id: Mapped[int | None] = mapped_column(ForeignKey("passages.id", ondelete="SET NULL"))
     # True when the quote was found in the source block.
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
-
-
-class MyFolder(Base):
-    """A folder of a member's own My files in a project (app/my_files.py), which holds their files
-    and other folders as the project's folders hold its documents, seen by them alone. A null
-    parent is the top of their My files. It is deleted for good with everything in it, never put
-    in the trash, as its files are."""
-
-    __tablename__ = "my_folders"
-    __table_args__ = (
-        # A member's folders in a project, which their list reads with their files.
-        Index("ix_my_folders_owner", "project_id", "user_id"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    org_id: Mapped[int] = mapped_column(
-        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
-    )
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    # Whose it is; indexed for an account purged and a member leaving, whose folders go with them.
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    parent_id: Mapped[int | None] = mapped_column(
-        ForeignKey("my_folders.id", ondelete="CASCADE"), index=True
-    )
-    name: Mapped[str] = mapped_column(String(200))
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-
-class MyFile(Base):
-    """A file of a member's own in a project, among their My files (app/my_files.py): a Word
-    document or an Excel workbook they keep there, which the agent writes or edits for them, seen
-    by them alone until they copy it into the project's library.
-
-    It is no document: nothing indexes, searches or counts it as one, and none of what reads a
-    project's documents reaches it. Its versions (`MyFileVersion`) hold its files, the newest
-    being the file; it goes with its member's account, their leaving the organisation and the
-    project, and is deleted for good, never put in the trash.
-    """
-
-    __tablename__ = "my_files"
-    __table_args__ = (
-        _one_of("kind", MY_FILE_KINDS, "my_files"),
-        # A member's files in a project, newest first, as their list shows them.
-        Index("ix_my_files_owner", "project_id", "user_id", "updated_at"),
-        # An answer's n-th file, which a run of it that starts over writes again.
-        UniqueConstraint("answer_id", "answer_ordinal"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    # The tenant, as for every row a member reaches by its id.
-    org_id: Mapped[int] = mapped_column(
-        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
-    )
-    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
-    # Whose it is, the one member who reaches it. Indexed for an account purged and a member
-    # leaving the organisation, whose files go with them.
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    # Its name with its extension, which its kind keeps.
-    name: Mapped[str] = mapped_column(String(500))
-    # One of MY_FILE_KINDS.
-    kind: Mapped[str] = mapped_column(String(10))
-    # The document of the project's library it was copied from to be edited, which copying it
-    # back may give a new version; null for one of its own, and once that document is gone.
-    origin_document_id: Mapped[int | None] = mapped_column(
-        ForeignKey("documents.id", ondelete="SET NULL"), index=True
-    )
-    # The answer whose agent wrote it, and which of the answer's files it is, from 0, so that a
-    # run of the answer that starts over, or a try asked again, writes it again as a version
-    # rather than a second file (app/agent/writing.py); null for an upload, and once the chat is
-    # gone.
-    answer_id: Mapped[int | None] = mapped_column(
-        ForeignKey("chat_messages.id", ondelete="SET NULL")
-    )
-    answer_ordinal: Mapped[int | None] = mapped_column(SmallInteger)
-    # The folder of its member's My files it is in, null for the top. Deleting a folder deletes
-    # the files in it, whose stored files the storage walk then sweeps (app/my_files.py).
-    folder_id: Mapped[int | None] = mapped_column(
-        ForeignKey("my_folders.id", ondelete="CASCADE"), index=True
-    )
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-    # When its last version was added or it was renamed, which its member's list is ordered by.
-    updated_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-
-class MyFileVersion(Base):
-    """A version of a file in My files, as its member uploaded it or the agent wrote it, never
-    changed after: its file, its malware scan, and its view, the PDF the converter makes of it,
-    whose pages the page shows it by as a Word or Excel document's are (app/conversion.py)."""
-
-    __tablename__ = "my_file_versions"
-    __table_args__ = (
-        UniqueConstraint("file_id", "number"),
-        _one_of("scan", MY_FILE_SCANS, "my_file_versions"),
-        _one_of("view_state", VIEW_STATES, "my_file_versions"),
-    )
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    file_id: Mapped[int] = mapped_column(ForeignKey("my_files.id", ondelete="CASCADE"))
-    # 1 for the first, each next one more.
-    number: Mapped[int] = mapped_column(Integer)
-    storage_key: Mapped[str] = mapped_column(Text)
-    size_bytes: Mapped[int] = mapped_column(BigInteger)
-    sha256: Mapped[str] = mapped_column(String(64))
-    # True for the agent's writing, which `user_id` asked for; false for the member's upload.
-    by_model: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    # Who uploaded it or asked for it; null once their account is gone. Indexed for the purge.
-    user_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), index=True
-    )
-    # What changed in it, in the agent's words or the page's ("Uploaded"), for its list.
-    note: Mapped[str] = mapped_column(String(500), default="", server_default="")
-    # One of MY_FILE_SCANS; only a version `passed` or `skipped` is served, drawn or copied.
-    scan: Mapped[str] = mapped_column(String(20))
-    # Where its view stands, as a document's does (VIEW_STATES, null for none asked for yet),
-    # each of its pages' sizes once ready, and why it failed in the sentence its member reads.
-    view_state: Mapped[str | None] = mapped_column(String(20))
-    view_page_sizes: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
-    view_error: Mapped[str | None] = mapped_column(Text)
-    created_at: Mapped[dt.datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
-
-    @property
-    def files_prefix(self) -> str:
-        """The prefix of this version's files: its original, its view and the pages drawn from
-        it."""
-        return self.storage_key.rpartition("/")[0] + "/"
-
-    @property
-    def view_key(self) -> str:
-        return f"{self.files_prefix}view.pdf"
-
-    def page_image_key(self, page: int) -> str:
-        return f"{self.files_prefix}pages/{page}.png"
 
 
 class Chat(Base):

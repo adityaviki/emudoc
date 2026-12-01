@@ -8,6 +8,11 @@ claims (app/parsing/signatures.py), bytes the project holds already (in its libr
 trash, which the sentence names). A file kept is a document, stored before its row is
 committed, with the job that indexes it, the member's usage of its bytes and its audit row in the
 same commit, one file at a time.
+
+A file kept for a member alone is their private document (`Own`, app/private_documents.py):
+in their My files, in folders of theirs, its bytes held once among their own as the project's
+are among the project's. One the agent wrote for them (app/agent/writing.py) is not scanned,
+the app having written it, and says what it was written from.
 """
 
 import hashlib
@@ -28,6 +33,7 @@ from app.folders import (
     PATH_SEPARATOR,
     folder_at,
     folder_paths,
+    owned_by,
     unique_filename,
 )
 from app.jobs import Lease, LeaseLost, queue_index, renew
@@ -36,6 +42,7 @@ from app.models import STAGES, Document, Folder, Project
 from app.parsing import MIME_TYPES, SUPPORTED_EXTENSIONS
 from app.parsing.signatures import wrong_type
 from app.restore import place_taken
+from app.scanning import WRITTEN_HERE
 from app.schemas import RejectedFile
 from app.storage import Storage, StorageError, original_key
 from app.unpacking import NESTED, PACKED, Damaged, Refused, Room, unpacked
@@ -54,6 +61,28 @@ UNMAKEABLE_FOLDER = (
     f"{NAME_LENGTH} characters, and an upload goes at most {MAX_DEPTH} folders deep. Move it "
     "into a folder that can, then upload it again."
 )
+
+
+@dataclass(frozen=True)
+class Own:
+    """Whose private document a file becomes, and for one the agent wrote (`by_model`), what
+    changed in it in its words, the library's document it is a copy of, and the answer that
+    wrote it with which of its files it is (app/agent/writing.py)."""
+
+    owner_id: int
+    by_model: bool = False
+    note: str = ""
+    origin_document_id: int | None = None
+    answer: tuple[int, int] | None = None
+
+
+def first_stages(by_model: bool = False) -> dict[str, dict[str, str]]:
+    """The marks of a file's stages before its first run: every one waits, but the scan of a file
+    the agent wrote, which needs none."""
+    stages = {name: {"status": "pending", "detail": ""} for name in STAGES}
+    if by_model:
+        stages["scan"] = {"status": "done", "detail": WRITTEN_HERE}
+    return stages
 
 
 @dataclass(frozen=True)
@@ -77,13 +106,15 @@ def take_files(
     audited: Callable[[Document, int], None],
     lease: Lease | None = None,
     unpack: bool = False,
+    own: Own | None = None,
 ) -> tuple[list[Document], list[RejectedFile]]:
     """Keep each file as a document of the project in the folder `target` (the root for None),
     or below it where its `folders` say, a folder being made where none of its name is; returns
-    the documents kept and the files rejected. `user_id` is whose upload it is, for the usage of
-    its bytes (None for nobody's), and `audited(document, size)` writes the audit row of each
-    document kept, in its commit. Under a job's `lease` each commit renews it first, and one
-    lost raises LeaseLost with nothing of that file written. With `unpack`, as the members'
+    the documents kept and the files rejected. With `own`, each is the member's private
+    document, `target` and the folders made theirs. `user_id` is whose upload it is, for the
+    usage of its bytes (None for nobody's), and `audited(document, size)` writes the audit row
+    of each document kept, in its commit. Under a job's `lease` each commit renews it first, and
+    one lost raises LeaseLost with nothing of that file written. With `unpack`, as the members'
     page uploads, a file that brings others (`PACKED`: a message) is opened and what it brings
     is taken in its place, each under the file's place in the request (app/unpacking.py)."""
     settings = get_settings()
@@ -95,6 +126,7 @@ def take_files(
     rejected: list[RejectedFile] = []
     # The folders these files found or made, by their names below the target.
     made: dict[tuple[str, ...], int | None] = {(): target}
+    owner_id = own.owner_id if own else None
 
     def take(index: int, incoming: Incoming) -> None:
         """Keep one file, or reject it with the sentence for why."""
@@ -135,25 +167,32 @@ def take_files(
                 UPLOAD_REJECTIONS.labels(label).inc()
                 return
 
-            duplicate = already_present(session, project.id, sha256, filename, index)
+            duplicate = already_present(session, project.id, sha256, filename, index, owner_id)
             if duplicate:
                 rejected.append(duplicate)
                 UPLOAD_REJECTIONS.labels("duplicate").inc()
                 return
             if tuple(names) not in made:
-                made[tuple(names)] = folder_at(session, project.id, target, names)
+                made[tuple(names)] = folder_at(session, project.id, target, names, owner_id)
             folder_of = made[tuple(names)]
             document = Document(
                 project_id=project.id,
                 folder_id=folder_of,
-                filename=unique_filename(session, project.id, folder_of, name),
+                owner_id=owner_id,
+                filename=unique_filename(session, project.id, folder_of, name, owner_id),
                 mime_type=MIME_TYPES[suffix],
                 size_bytes=size,
                 sha256=sha256,
                 storage_key="",
                 status="queued",
-                stages={name: {"status": "pending", "detail": ""} for name in STAGES},
+                stages=first_stages(own is not None and own.by_model),
             )
+            if own is not None:
+                document.by_model = own.by_model
+                document.change_note = own.note[:500]
+                document.origin_document_id = own.origin_document_id
+                if own.answer is not None:
+                    document.answer_id, document.answer_ordinal = own.answer
             # The insert runs in a savepoint: another request may have stored the same bytes
             # between the check above and here, and the unique constraint is the only thing
             # that sees both. Its failure rolls the row back and leaves the transaction good
@@ -166,7 +205,7 @@ def take_files(
                 if constraint_of(error) != DUPLICATE_CONSTRAINT:
                     raise
                 rejected.append(
-                    already_present(session, project.id, sha256, filename, index)
+                    already_present(session, project.id, sha256, filename, index, owner_id)
                     or RejectedFile(filename=filename, reason=LOST_RACE, index=index)
                 )
                 UPLOAD_REJECTIONS.labels("duplicate").inc()
@@ -266,16 +305,35 @@ def screened(spool: Path, size: int, suffix: str) -> tuple[str, str] | None:
 
 
 def already_present(
-    session: Session, project_id: int, sha256: str, filename: str, index: int | None = None
+    session: Session,
+    project_id: int,
+    sha256: str,
+    filename: str,
+    index: int | None = None,
+    owner_id: int | None = None,
 ) -> RejectedFile | None:
     """The rejection for a file whose bytes the project already holds, naming where: in the
     library, or in its trash (app/trash.py), from which restoring it costs nothing that
-    indexing it again would. `index` is the file's place among those it came with."""
+    indexing it again would; or for a member's own file (`owner_id`), among their My files.
+    `index` is the file's place among those it came with."""
     duplicate = session.scalar(
-        select(Document).where(Document.project_id == project_id, Document.sha256 == sha256)
+        select(Document).where(
+            Document.project_id == project_id,
+            owned_by(Document.owner_id, owner_id),
+            Document.sha256 == sha256,
+        )
     )
     if duplicate is None:
         return None
+    if owner_id is not None:
+        paths = folder_paths(session, project_id, trashed=True, owner_id=owner_id)
+        where = f" in {paths[duplicate.folder_id]}" if duplicate.folder_id in paths else ""
+        return RejectedFile(
+            filename=filename,
+            reason=f"Already in your My files as {duplicate.filename!r}{where}.",
+            index=index,
+            duplicate_of=duplicate.id,
+        )
     if duplicate.deleted_at is not None:
         return RejectedFile(
             filename=filename,

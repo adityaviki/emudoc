@@ -140,7 +140,7 @@ kw AS (
 vec AS ({vector_cte})
 SELECT p.id, p.project_id, p.document_id, p.section_id, p.context, p.text, p.page_start,
        p.page_end,
-       d.title, d.filename, d.doc_type,
+       d.title, d.filename, d.doc_type, d.owner_id IS NOT NULL AS private,
        kw.rank AS keyword_rank, vec.rank AS vector_rank,
        COALESCE(1.0 / (:k + kw.rank), 0) + COALESCE(1.0 / (:k + vec.rank), 0) AS score,
        ts_headline(p.language, p.text, q.any_word,
@@ -173,6 +173,9 @@ class SearchHit:
     score: float
     keyword_rank: int | None
     vector_rank: int | None
+    # Whether the passage is of the asking member's own document, in their My files
+    # (app/private_documents.py): no one else's is found.
+    private: bool = False
 
 
 @dataclass
@@ -286,6 +289,7 @@ def search_projects(
             score=float(row["score"]),
             keyword_rank=row["keyword_rank"],
             vector_rank=row["vector_rank"],
+            private=row["private"],
         )
         for row in rows
     ]

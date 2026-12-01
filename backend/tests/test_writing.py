@@ -34,24 +34,28 @@ from app.agent.writing import (
     read_file,
 )
 from app.answers import answer, offers_my_files
+from app.api.chats import OTHERS_OWN
 from app.conversion import ConvertError
+from app.db import SessionLocal
 from app.indexing.pipeline import process_document
 from app.models import (
     ChatMessage,
+    Document,
+    DocumentVersion,
     Membership,
-    MyFile,
-    MyFileVersion,
     Organization,
     Passage,
     Project,
 )
+from app.my_files import kind_of_document
+from app.private_documents import MEMBER, every_owner
 from app.word_files import Change, EditRefused, edited, reading
 from tests.conftest import FakeTurn, data_of
 from tests.test_api import create_project
 from tests.test_audit import actions
 from tests.test_chats import ask, new_chat
 from tests.test_conversion import FakeConverter
-from tests.test_my_files import kept, shown, view, word, workbook
+from tests.test_my_files import kept, shown, word, workbook
 from tests.test_regenerate import regenerate
 from tests.test_sheet_files import worked_out
 
@@ -99,11 +103,14 @@ def letter() -> bytes:
 
 
 def context(session, services, project_id: int, user_id: int, **writing) -> ToolContext:
-    """A tool call's context for an answer that may write the member's My files."""
+    """A tool call's context for an answer that may write the member's My files, its session
+    seeing their own documents as the loop's does."""
+    session.info[MEMBER] = user_id
     return ToolContext(
         session,
         services.embedder,
         project_id,
+        member=user_id,
         writing=Writing(services, user_id, **writing),
     )
 
@@ -120,9 +127,15 @@ def sheets(services, session, file_id: int, **options):
 
 def stored(services, session, file_id: int, number: int | None = None) -> bytes:
     session.expire_all()
-    query = select(MyFileVersion).where(MyFileVersion.file_id == file_id)
-    query = query.where(MyFileVersion.number == number) if number else query
-    version = session.scalars(query.order_by(MyFileVersion.number.desc()).limit(1)).one()
+    with every_owner():
+        document = session.get(Document, file_id)
+        if number is None or number == document.version:
+            return services.storage.get(document.storage_key)
+        version = session.scalars(
+            select(DocumentVersion).where(
+                DocumentVersion.document_id == file_id, DocumentVersion.number == number
+            )
+        ).one()
     return services.storage.get(version.storage_key)
 
 
@@ -138,8 +151,22 @@ def results(services) -> list[str]:
 
 
 def files(session) -> int:
+    """How many files the members keep in My files."""
     session.expire_all()
-    return session.scalar(select(func.count()).select_from(MyFile))
+    return session.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.owner_id.is_not(None))
+        .execution_options(every_owner=True)
+    )
+
+
+def own_file(session) -> Document:
+    """The one file of My files there is."""
+    session.expire_all()
+    return session.scalars(
+        select(Document).where(Document.owner_id.is_not(None)).execution_options(every_owner=True)
+    ).one()
 
 
 def test_an_answer_writes_a_word_document_into_the_askers_own_files(
@@ -171,8 +198,8 @@ def test_an_answer_writes_a_word_document_into_the_askers_own_files(
         services.llm.agent_tools[0]
     )
     assert WRITING in services.llm.agent_prompts[0]
-    file = session.scalars(select(MyFile)).one()
-    assert (file.name, file.user_id, file.answer_id, file.answer_ordinal) == (
+    file = own_file(session)
+    assert (file.filename, file.owner_id, file.answer_id, file.answer_ordinal) == (
         "Booking flights.docx",
         account.user.id,
         message_id,
@@ -187,7 +214,7 @@ def test_an_answer_writes_a_word_document_into_the_askers_own_files(
     detail = shown(client, file.id)
     assert (detail["latest"]["by_model"], detail["latest"]["scan"], detail["latest"]["note"]) == (
         True,
-        "skipped",
+        "passed",
         WRITTEN,
     )
 
@@ -217,12 +244,13 @@ def test_the_agent_reads_a_file_by_numbered_paragraphs_and_its_tables(
     tools = context(session, services, project["id"], account.user.id)
 
     # A member's upload is read once its scan has passed it.
-    unscanned = read_file(tools, ReadFileInput(file_id=uploaded["id"]))
+    unscanned = read_file(tools, ReadFileInput(document_id=uploaded["id"]))
     assert "still being scanned for malware" in unscanned
-    view(services)
-    read = read_file(tools, ReadFileInput(file_id=uploaded["id"]))
+    process_document(uploaded["id"], services)
+    session.expire_all()
+    read = read_file(tools, ReadFileInput(document_id=uploaded["id"]))
     assert read.splitlines() == [
-        f"file {uploaded['id']} · Invoice.docx · version 1 (the newest) · uploaded by the member",
+        f"doc {uploaded['id']} · Invoice.docx · version 1 (the newest) · uploaded by the member",
         "5 paragraphs, 1 table.",
         "[1] (Heading 1) Invoice INV-1",
         "[2] (Normal) Total due: 1,255.00 EUR to Acme Freight",
@@ -234,13 +262,15 @@ def test_the_agent_reads_a_file_by_numbered_paragraphs_and_its_tables(
         "[5] (Normal) Yours sincerely,",
     ]
     # Another member's file, or one that is none, is not the agent's to read.
-    assert "has no file" in read_file(tools, ReadFileInput(file_id=uploaded["id"] + 1))
-    others = context(session, services, project["id"], account.user.id + 1000)
-    assert "has no file" in read_file(others, ReadFileInput(file_id=uploaded["id"]))
+    assert "has no file" in read_file(tools, ReadFileInput(document_id=uploaded["id"] + 1))
+    with SessionLocal() as elsewhere:
+        others = context(elsewhere, services, project["id"], account.user.id + 1000)
+        assert "has no file" in read_file(others, ReadFileInput(document_id=uploaded["id"]))
     # A workbook is read by its cells.
     sheet = kept(client, project["id"], "Prices.xlsx", workbook(("Item", "Price"), ("Bolts", 5)))
-    view(services)
-    assert read_file(tools, ReadFileInput(file_id=sheet["id"])).splitlines()[1:] == [
+    process_document(sheet["id"], services)
+    session.expire_all()
+    assert read_file(tools, ReadFileInput(document_id=sheet["id"])).splitlines()[1:] == [
         '1 sheet: "Sheet" (A1:B2).',
         'Sheet "Sheet":',
         'A1 "Item" | B1 "Price"',
@@ -252,7 +282,7 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
     client, session, services, account, project
 ):
     uploaded = kept(client, project["id"], "Invoice.docx", letter())
-    view(services)
+    process_document(uploaded["id"], services)
     tools = context(session, services, project["id"], account.user.id)
     changes = [
         {"op": "replace", "paragraph": 3, "text": "Pay within **30** days."},
@@ -263,10 +293,10 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
     done = edit_document(
         tools,
         EditDocumentInput.model_validate(
-            {"file_id": uploaded["id"], "version": 1, "changes": changes, "note": "30 days."}
+            {"document_id": uploaded["id"], "version": 1, "changes": changes, "note": "30 days."}
         ),
     )
-    assert done.startswith(f"Kept version 2 of Invoice.docx (file {uploaded['id']}): replaced")
+    assert done.startswith(f"Kept version 2 of Invoice.docx (doc {uploaded['id']}): replaced")
     assert tools.wrote == {"id": uploaded["id"], "name": "Invoice.docx", "version": 2}
 
     document = opened(services, session, uploaded["id"])
@@ -301,7 +331,7 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
     stale = edit_document(
         tools,
         EditDocumentInput.model_validate(
-            {"file_id": uploaded["id"], "version": 1, "changes": changes[:1], "note": "Again."}
+            {"document_id": uploaded["id"], "version": 1, "changes": changes[:1], "note": "Again."}
         ),
     )
     assert "Version 1 is not the newest of Invoice.docx: version 2 is." in stale
@@ -309,7 +339,7 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
         tools,
         EditDocumentInput.model_validate(
             {
-                "file_id": uploaded["id"],
+                "document_id": uploaded["id"],
                 "version": 2,
                 "changes": [{"op": "delete", "paragraph": 12}],
                 "note": "Shorter.",
@@ -389,12 +419,16 @@ def test_the_agent_copies_a_project_document_to_edit_it_as_a_private_copy(
     session.expire_all()
 
     copied = copy_to_my_files(tools, CopyToMyFilesInput(document_id=policy.id))
-    file = session.scalars(select(MyFile)).one()
+    file = own_file(session)
     # By the title the indexing read, its file's name kept.
     assert copied.startswith(
-        f"Copied {policy.display_title} into the member's My files as file {file.id}, policy.docx."
+        f"Copied {policy.display_title} into the member's My files as doc {file.id}, policy.docx."
     )
-    assert (file.name, file.origin_document_id, file.answer_id) == ("policy.docx", policy.id, None)
+    assert (file.filename, file.origin_document_id, file.answer_id) == (
+        "policy.docx",
+        policy.id,
+        None,
+    )
     detail = shown(client, file.id)
     assert (detail["origin_name"], detail["latest"]["note"]) == ("policy.docx", COPIED)
     assert opened(services, session, file.id).paragraphs[0].text == "Travel Policy"
@@ -402,7 +436,7 @@ def test_the_agent_copies_a_project_document_to_edit_it_as_a_private_copy(
     assert "neither a Word document" in copy_to_my_files(
         tools, CopyToMyFilesInput(document_id=scanned.id)
     )
-    assert "No document with id" in copy_to_my_files(
+    assert "No document of the project's library with id" in copy_to_my_files(
         tools, CopyToMyFilesInput(document_id=scanned.id + 100)
     )
 
@@ -412,7 +446,7 @@ def test_the_agent_copies_a_project_document_to_edit_it_as_a_private_copy(
         tools,
         EditDocumentInput.model_validate(
             {
-                "file_id": file.id,
+                "document_id": file.id,
                 "version": 1,
                 "changes": [{"op": "find_replace", "find": "14 days", "text": "21 days"}],
                 "note": "Three weeks ahead.",
@@ -447,7 +481,7 @@ def test_an_answer_written_again_writes_its_file_again_as_a_version(
 
     # One file, both writings its versions, the name the first gave it.
     assert files(session) == 1
-    file = session.scalars(select(MyFile)).one()
+    file = own_file(session)
     assert shown(client, file.id)["latest"]["number"] == 2
     assert opened(services, session, file.id).paragraphs[0].text == "Memo, again"
     assert the_answer(client, chat_id)["steps"][0]["file"] == {
@@ -491,33 +525,35 @@ def test_the_file_tools_are_offered_to_whoever_may_keep_a_file(session, account)
 
 
 def test_my_files_refusals_reach_the_agent(
-    client, session, services, account, project, monkeypatch
+    client, session, services, account, project, make_document, sample_docx
 ):
-    monkeypatch.setattr("app.my_files.MAX_FILES", 1)
+    # The member holds a file's bytes once in My files, as the project holds its documents'.
+    policy = make_document(sample_docx, project=session.get(Project, project["id"]))
+    session.commit()
+    process_document(policy.id, services)
+    session.expire_all()
     tools = context(session, services, project["id"], account.user.id)
-    assert create_document(tools, CreateDocumentInput(title="One", markdown="One")).startswith(
-        "Kept One.docx"
-    )
-    refused = create_document(tools, CreateDocumentInput(title="Two", markdown="Two"))
-    assert "as many as it keeps" in refused
+    assert copy_to_my_files(tools, CopyToMyFilesInput(document_id=policy.id)).startswith("Copied")
+    refused = copy_to_my_files(tools, CopyToMyFilesInput(document_id=policy.id))
+    assert refused == "Already in your My files as 'policy.docx'."
     assert files(session) == 1
 
 
 def test_a_file_the_member_uploaded_is_read_through_the_answer(client, session, services, project):
     uploaded = kept(client, project["id"], "Letter.docx", word("Dear Acme,", "Pay us."))
-    view(services)
+    process_document(uploaded["id"], services)
     asked(
         client,
         services,
         project["id"],
         "Read my letter.",
         FakeTurn(ToolCallPart("list_my_files", {}, "list-1")),
-        FakeTurn(ToolCallPart("read_file", {"file_id": uploaded["id"]}, "read-1")),
+        FakeTurn(ToolCallPart("read_file", {"document_id": uploaded["id"]}, "read-1")),
         FakeTurn(TextPart("It asks Acme to pay.")),
     )
     listed, read = results(services)
     assert listed.splitlines()[1].startswith(
-        f"file {uploaded['id']} · Letter.docx · Word document · version 1 · changed "
+        f"doc {uploaded['id']} · Letter.docx · Word document · version 1 · changed "
     )
     assert "[2] (Normal) Pay us." in read
 
@@ -561,15 +597,15 @@ def test_an_answer_writes_an_excel_workbook_its_formulas_worked_out(
     )
 
     assert {"create_spreadsheet", "edit_spreadsheet"} <= set(services.llm.agent_tools[0])
-    file = session.scalars(select(MyFile)).one()
-    assert (file.name, file.kind, file.answer_id, file.answer_ordinal) == (
+    file = own_file(session)
+    assert (file.filename, kind_of_document(file), file.answer_id, file.answer_ordinal) == (
         "Invoice lines.xlsx",
         "xlsx",
         message_id,
         0,
     )
     written = results(services)[-1]
-    assert written.startswith(f"Kept Invoice lines.xlsx in the member's My files as file {file.id}")
+    assert written.startswith(f"Kept Invoice lines.xlsx in the member's My files as doc {file.id}")
     assert UNCALCULATED not in written
     # The formulas, and the values the converter worked out, are the file's.
     assert sheets(services, session, file.id)["Lines"]["D4"].value == "=SUM(D2:D3)"
@@ -600,14 +636,15 @@ def test_without_the_converter_a_workbook_is_kept_with_its_formulas_alone(
     # No converter in the deployment.
     kept_alone = create_spreadsheet(tools, CreateSpreadsheetInput.model_validate(lines))
     assert UNCALCULATED in kept_alone
-    file_id = session.scalars(select(MyFile.id)).one()
-    assert "D4 =SUM(D2:D3) → (not worked out)" in read_file(tools, ReadFileInput(file_id=file_id))
+    file_id = own_file(session).id
+    assert "D4 =SUM(D2:D3) → (not worked out)" in read_file(
+        tools, ReadFileInput(document_id=file_id)
+    )
     # A converter that fails keeps nothing from being written either.
     services.converter = FakeConverter(sample_pdf)
     services.converter.refusal = ConvertError("The converter is busy.", transient=True)
-    assert UNCALCULATED in create_spreadsheet(
-        tools, CreateSpreadsheetInput.model_validate({**lines, "title": "Lines again"})
-    )
+    again = {"title": "Lines again", "sheets": [{"name": "Again", "rows": INVOICE_LINES}]}
+    assert UNCALCULATED in create_spreadsheet(tools, CreateSpreadsheetInput.model_validate(again))
     # Nor does a workbook of no formulas ask it.
     services.converter.refusal = None
     plain = {"title": "Plain", "sheets": [{"name": "Items", "rows": [["Item"], ["Bolts"]]}]}
@@ -634,7 +671,7 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
         "Prices.xlsx",
         workbook(("Item", "Price"), ("Bolts", 0.35), ("Washers", 0.1), ("Total", "=SUM(B2:B3)")),
     )
-    view(services)
+    process_document(uploaded["id"], services)
     tools = context(session, services, project["id"], account.user.id)
 
     def edit(version: int, *changes: dict) -> str:
@@ -642,7 +679,7 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
             tools,
             EditSpreadsheetInput.model_validate(
                 {
-                    "file_id": uploaded["id"],
+                    "document_id": uploaded["id"],
                     "version": version,
                     "changes": list(changes),
                     "note": "Added the nuts.",
@@ -657,7 +694,7 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
         {"op": "rename_sheet", "name": "Prices"},
     )
     assert done.startswith(
-        f'Kept version 2 of Prices.xlsx (file {uploaded["id"]}): inserted row 3 of "Sheet"; set '
+        f'Kept version 2 of Prices.xlsx (doc {uploaded["id"]}): inserted row 3 of "Sheet"; set '
         'A3:B3 of "Sheet"; renamed the sheet "Sheet" "Prices". '
     )
     # No converter here, so the total is the formula's to work out in Excel.
@@ -684,13 +721,14 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
     assert shown(client, uploaded["id"])["latest"]["number"] == 2
     # Each kind of file is changed by its own tool.
     letter_file = kept(client, project["id"], "Letter.docx", word("Dear Acme,"))
-    view(services)
+    process_document(letter_file["id"], services)
+    session.expire_all()
     assert (
         edit_spreadsheet(
             tools,
             EditSpreadsheetInput.model_validate(
                 {
-                    "file_id": letter_file["id"],
+                    "document_id": letter_file["id"],
                     "version": 1,
                     "changes": [{"op": "delete_sheet"}],
                     "note": "x",
@@ -704,7 +742,7 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
             tools,
             EditDocumentInput.model_validate(
                 {
-                    "file_id": uploaded["id"],
+                    "document_id": uploaded["id"],
                     "version": 2,
                     "changes": [{"op": "delete", "paragraph": 1}],
                     "note": "x",
@@ -725,11 +763,56 @@ def test_the_agent_copies_a_workbook_of_the_library_to_edit_it(
     tools = context(session, services, project["id"], account.user.id)
 
     copied = copy_to_my_files(tools, CopyToMyFilesInput(document_id=budget.id))
-    file = session.scalars(select(MyFile)).one()
-    assert (file.name, file.kind, file.origin_document_id) == ("budget.xlsx", "xlsx", budget.id)
+    file = own_file(session)
+    assert (file.filename, kind_of_document(file), file.origin_document_id) == (
+        "budget.xlsx",
+        "xlsx",
+        budget.id,
+    )
     assert copied.endswith(
         "Read the copy with read_file, then change it with edit_spreadsheet: the project's "
         "document stays as it is until the member copies the file back into the library."
     )
-    read = read_file(tools, ReadFileInput(file_id=file.id, sheet="Totals"))
+    read = read_file(tools, ReadFileInput(document_id=file.id, sheet="Totals"))
     assert read.splitlines()[-2:] == ['Sheet "Totals":', 'A1 "Total" | B1 1500.5']
+
+
+def test_an_answer_reads_the_askers_own_files_and_other_readers_see_none_of_them(
+    client, session, services, account, project, make_account, act_as
+):
+    # A member's own files are indexed as the project's documents are, so their answers find,
+    # list and cite them; a chat they share with the project names none of them to its readers.
+    services.scanner = None
+    file = kept(client, project["id"], "Dispute.docx", word("The pallet surcharge is 40 EUR."))
+    process_document(file["id"], services)
+    with every_owner():
+        passage = session.scalar(select(Passage).where(Passage.document_id == file["id"]))
+    chat_id, message_id = asked(
+        client,
+        services,
+        project["id"],
+        "What did I write about the surcharge?",
+        FakeTurn(ToolCallPart("search", {"query": "pallet surcharge"}, "search-1")),
+        FakeTurn(ToolCallPart("list_documents", {"folder": "My files"}, "list-1")),
+        FakeTurn(TextPart(f"You wrote it is 40 EUR [P{passage.id}].")),
+    )
+    found, listed = results(services)
+    assert f"[P{passage.id}] doc {file['id']}" in found
+    assert "the member's own in My files, which no one else sees" in listed
+    (source,) = the_answer(client, chat_id)["sources"]
+    assert source["document_id"] == file["id"] and "40 EUR" in source["excerpt"]
+    # A chat may be about the asker's own files.
+    scoped = client.patch(f"/api/chats/{chat_id}", json={"scope": {"document_ids": [file["id"]]}})
+    assert scoped.status_code == 200, scoped.text
+    assert [d["id"] for d in scoped.json()["scope"]["documents"]] == [file["id"]]
+
+    shared = client.patch(f"/api/chats/{chat_id}", json={"visibility": "project"})
+    assert shared.status_code == 200, shared.text
+    act_as(make_account("bo@example.com", account.organization, role="member"))
+    (hidden,) = the_answer(client, chat_id)["sources"]
+    assert (hidden["document_title"], hidden["excerpt"], hidden["context"]) == (OTHERS_OWN, "", "")
+    assert client.get(f"/api/passages/{passage.id}").status_code == 404
+    exported = client.get(f"/api/chats/{chat_id}/export", params={"format": "md"})
+    assert exported.status_code == 200, exported.text
+    assert "Dispute" not in exported.text and "40 EUR" in exported.text
+    assert client.get(f"/api/chats/{chat_id}").json()["scope"]["documents"] == []

@@ -246,7 +246,7 @@ def test_a_member_s_own_go_with_their_account(session, library):
 SQL_TEXT = {
     "jobs.py": (1, "queues the documents it is handed, whoever's, for indexing"),
     "languages.py": (3, "moves every passage of the organisation to its language: nobody's work"),
-    "maintenance.py": (5, "the operator's commands and the storage walk, every owner's rows"),
+    "maintenance.py": (7, "the operator's commands and the storage walk, every owner's rows"),
     "metrics.py": (1, "the operator's counts by status, naming no document"),
     "notices.py": (1, "whether an upload's own documents are indexed: one member's upload"),
     "onboarding.py": (1, "whether the organisation uploaded anything, naming nothing"),

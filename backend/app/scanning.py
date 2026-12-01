@@ -220,6 +220,11 @@ def quarantine_message(threat: str) -> str:
     )
 
 
+# The scan stage's detail of a file the agent wrote (app/agent/writing.py), marked done as it is
+# kept: the app wrote its bytes, or copied a document whose scan had passed.
+WRITTEN_HERE = "Written by the agent here, so it needs no scan."
+
+
 def scan_passed(document: Document) -> bool:
     """Whether the file may be opened: its scan found nothing, or there was no scanner to run
     it and the stage was skipped. A scan that is pending, running or failed has not passed."""
@@ -245,7 +250,11 @@ class Quarantine:
 
     @property
     def about(self) -> str:
-        """Where the file is, as "acme / Contracts / invoice.pdf"."""
+        """Where the file is, as "acme / Contracts / invoice.pdf"; a member's own document by its
+        id alone (app/private_documents.py), its name being theirs."""
+        if self.document.owner_id is not None:
+            named = f"document {self.document.id} in a member's My files"
+            return f"{self.organization} / {self.project} / {named}"
         return f"{self.organization} / {self.project} / {self.document.filename}"
 
 
