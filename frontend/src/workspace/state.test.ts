@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { closedByMenu, documentTab as d, droppedAt, moved, myFileTab, pinned, shownAfter } from './state.ts'
+import { asDocuments, closedByMenu, documentTab as d, droppedAt, moved, pinned, shownAfter } from './state.ts'
 import type { OpenTab } from './state.ts'
 
 const tabs = (...ids: number[]): OpenTab[] => ids.map((id) => ({ id }))
@@ -69,22 +69,20 @@ describe('pinned', () => {
   })
 })
 
-describe('a tab of My files', () => {
-  it('is told apart from the document of the same id', () => {
-    const open: OpenTab[] = [{ id: 1 }, { id: 1, myFile: true }, { id: 2 }]
-    expect(moved(open, myFileTab(1), 0)).toEqual([{ id: 1, myFile: true }, { id: 1 }, { id: 2 }])
-    expect(pinned(open, myFileTab(1), true)).toEqual([{ id: 1, myFile: true, pinned: true }, { id: 1 }, { id: 2 }])
-    expect(closedByMenu(open, d(1))).toEqual([myFileTab(1), d(2)])
+describe('a tab of My files stored before they were documents', () => {
+  it('is read as the document of its id, each document once', () => {
+    const open: OpenTab[] = [{ id: 1 }, { id: 4, myFile: true, pinned: true }, { id: 1, myFile: true }, { id: 2 }]
+    expect(asDocuments(open)).toEqual([{ id: 1 }, { id: 4, pinned: true }, { id: 2 }])
   })
 })
 
 describe('shownAfter', () => {
   it('shows the nearest tab that stays open, to the right, else to the left, and none once all close', () => {
-    const open: OpenTab[] = [{ id: 1 }, { id: 2, myFile: true }, { id: 3 }]
-    expect(shownAfter(open, myFileTab(2), new Set([myFileTab(2)]))).toEqual({ id: 3 })
-    expect(shownAfter(open, d(3), new Set([d(3)]))).toEqual({ id: 2, myFile: true })
-    expect(shownAfter(open, d(1), new Set([d(1), myFileTab(2)]))).toEqual({ id: 3 })
-    expect(shownAfter(open, d(1), new Set(open.map((tab) => (tab.myFile ? myFileTab(tab.id) : d(tab.id)))))).toBeUndefined()
+    const open: OpenTab[] = [{ id: 1 }, { id: 2 }, { id: 3 }]
+    expect(shownAfter(open, d(2), new Set([d(2)]))).toEqual({ id: 3 })
+    expect(shownAfter(open, d(3), new Set([d(3)]))).toEqual({ id: 2 })
+    expect(shownAfter(open, d(1), new Set([d(1), d(2)]))).toEqual({ id: 3 })
+    expect(shownAfter(open, d(1), new Set(open.map((tab) => d(tab.id))))).toBeUndefined()
   })
 })
 

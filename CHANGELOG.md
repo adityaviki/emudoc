@@ -16,6 +16,16 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- My files work as the project's files do: the same list, whatever your role, with folders that
+  open in place, several files selected at once, favourites, where each file stands with its
+  indexing, "Index again", "Upload a new version", a file's details and note, and "Ask about"
+  them in a chat. They take any file the project's files take, not Word documents and Excel
+  workbooks alone. A file of yours opens as a document does, a lock on its tab, and offers "Copy
+  to project files". A file crosses between your files and the project's as a copy: drag it from
+  one list onto the other, or choose "Copy to My files" or "Copy to project files" in its menu.
+  Deleting a file or folder of My files asks first and deletes it for good, rather than into the
+  project's trash. A search shows the passages found in your own files under "In My files",
+  above the project's.
 - Your files in My files are read as the project's documents are: Emudoc indexes each one, so
   "Search the project" finds it by its text as well as its name, and the assistant reads, lists
   and cites your own files in your chats. Nobody else's search, chat or listing finds them, and
@@ -56,6 +66,13 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The page's own routes for My files went: a member's own files and folders are changed through
+  the routes the project's documents and folders take (`/api/documents/…`, `/api/folders/…`),
+  which a viewer may use on their own alone. What stays of `/api/my-files` (an upload into My
+  files, a copy into the project's files) and the new copy into My files (`POST
+  /api/documents/{id}/copy-to-my-files`) take a session, never an API key. `/api/v1` is
+  unchanged. The audit log's `my_file_*` rows name a file that is neither a Word document nor a
+  workbook by its extension.
 - The upgrade moves each member's My files into the documents, theirs alone (migration
   3d4c826f2f14): their folders and files become folders and documents owned by their member, the
   earlier versions kept, the stored files left where they are, under `my-files/`, which the

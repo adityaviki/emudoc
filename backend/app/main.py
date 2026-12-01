@@ -378,7 +378,6 @@ KEYED = (
     chats.router,
     trash.router,
     mailbox.router,
-    my_files.router,
 )
 
 
@@ -468,6 +467,8 @@ def create_app(
         *KEYED,
         connectors.router,
         favorites.router,
+        # A member's own files in a project, which a program never reaches (app/api/my_files.py).
+        my_files.router,
         # The search of every project a member sees, which the page alone asks.
         search.router,
         share_links.router,

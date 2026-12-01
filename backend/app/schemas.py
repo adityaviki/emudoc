@@ -115,6 +115,8 @@ FactType = Literal["text", "number", "date", "money"]
 class FolderIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     parent_id: int | None = None
+    # One of the member's own, in their My files (app/private_documents.py), not the project's.
+    mine: bool = False
 
 
 class FolderPatch(BaseModel):
@@ -284,6 +286,9 @@ class DocumentOut(_FromORM):
     # Whether it is the reader's own, in their My files (app/private_documents.py): nobody else
     # is ever shown one.
     private: bool = False
+    # The document of the project's library a member's own was copied from, which "Copy to
+    # project files" may give its next version (app/api/my_files.py); None for the project's.
+    origin_document_id: int | None = None
 
 
 class DocumentVersionOut(BaseModel):
@@ -304,6 +309,10 @@ class DocumentVersionOut(BaseModel):
     served: bool
     # Whether its text was read, which an earlier version shows (`…/versions/{n}/content`).
     has_text: bool
+    # For a member's own, in their My files: whether the agent wrote it, and what it changed
+    # ("Uploaded" for the member's own upload, the agent's words otherwise; app/my_files.py).
+    by_model: bool = False
+    note: str = ""
 
 
 class DocumentPage(BaseModel):
@@ -868,103 +877,19 @@ class RemoteFoldersOut(BaseModel):
 DRAFT_CHARS = 100_000
 
 
-# The kinds of file the page's My files take (`MEDIA_TYPES` in app/my_files.py), and where a
-# file's version stands with the malware scan, as the page words it.
-MyFileKind = Literal["docx", "xlsx"]
-MyFileScan = Literal["pending", "passed", "skipped", "flagged"]
-
-
-class MyFileVersionOut(_FromORM):
-    """A version of a file in My files (app/my_files.py): who made it (`by_model` for the agent's
-    writing), what changed, its malware scan, and its view, whose pages the page draws."""
-
-    number: int
-    size_bytes: int
-    by_model: bool
-    note: str
-    scan: MyFileScan
-    view_state: Literal["queued", "ready", "failed"] | None
-    view_page_sizes: list[list[float]]
-    view_error: str | None
-    created_at: dt.datetime
-
-
-class MyFileOut(BaseModel):
-    """A file of the member's My files as their list shows it: its name and kind, the document of
-    the library it was copied from while that is there to see, its newest version and how many
-    it has."""
-
-    id: int
-    project_id: int
-    name: str
-    kind: MyFileKind
-    # The member's folder it is in, null for the top of their My files.
-    folder_id: int | None
-    origin_document_id: int | None
-    origin_name: str | None
-    latest: MyFileVersionOut
-    versions: int
-    created_at: dt.datetime
-    updated_at: dt.datetime
-
-
-class MyFileDetailOut(MyFileOut):
-    """A file with every version, the newest first."""
-
-    history: list[MyFileVersionOut]
-
-
-class MyFolderOut(_FromORM):
-    """A folder of the member's My files: its name and the folder it is in, null for the top."""
-
-    id: int
-    parent_id: int | None
-    name: str
-
-
-class MyFilesOut(BaseModel):
-    """The member's files in the project, the one changed last first, and their folders by name;
-    the page builds the tree from `folder_id` and `parent_id`. `limit` is how many files it keeps,
-    null since they are documents, held to nothing but the uploads' own limits."""
-
-    files: list[MyFileOut]
-    folders: list[MyFolderOut]
-    limit: int | None = None
-
-
-class MyFilesAddedOut(BaseModel):
-    """The files an upload kept in My files, in the order sent, and those it refused, each with
-    its path below the folder chosen and the sentence saying why."""
-
-    files: list[MyFileDetailOut]
-    rejected: list[RejectedFile]
-
-
-class MyFilePatch(BaseModel):
-    """A file renamed, moved into another folder of its member's (`folder_id`, null for the
-    top), or both; a field left out stays as it is."""
-
-    name: str | None = Field(default=None, min_length=1, max_length=300)
-    folder_id: int | None = None
-
-
-class MyFolderIn(BaseModel):
-    """A new folder of the member's My files, in `parent_id` or at the top."""
-
-    name: str = Field(min_length=1, max_length=200)
-    parent_id: int | None = None
-
-
-class MyFolderRenameIn(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
-
-
 class MyFileCopyIn(BaseModel):
     """Where a file goes in the project's library: a new document in `folder_id` (the root for
     none), or with `as_version` the next version of the document it was copied from."""
 
     folder_id: int | None = None
     as_version: bool = False
+
+
+class MyFilesCopyIn(BaseModel):
+    """Where a document of the project's library goes in the member's My files: their folder
+    `folder_id`, or the top for none."""
+
+    folder_id: int | None = None
 
 
 # Enough to catch a typo; the verification email settles whether the address is real.

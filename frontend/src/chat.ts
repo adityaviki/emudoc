@@ -12,7 +12,6 @@ import type { QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { ApiError, api, streamEvents } from './api.ts'
 import type { AskResult, Chat, ChatDetail, ChatEvent, ChatMessage, MessageStatus, ScopeIn, Source, StepFile, Usage } from './api.ts'
-import { myFileKey } from './myFiles.ts'
 
 export interface Step {
   id: string
@@ -397,8 +396,9 @@ async function run(
     await follow(chatId, messageId, update, controller.signal, after, (event) => {
       // A file the agent wrote into the asker's My files: their list and the file show it at once.
       if (event.type === 'tool_result' && event.file) {
-        void queryClient.invalidateQueries({ queryKey: ['my-files'] })
-        void queryClient.invalidateQueries({ queryKey: myFileKey(event.file.id) })
+        // A file of the member's own, written or edited: the library's listings and its open tab show it again.
+        void queryClient.invalidateQueries({ queryKey: ['documents'] })
+        void queryClient.invalidateQueries({ queryKey: ['document', event.file.id] })
       }
     })
   } catch (error) {

@@ -26,7 +26,9 @@ told where it went.
 
 Reading needs any role; changing or deleting something needs the member role or better, which
 the `Editable...` dependencies check after the object itself is found, so that another
-organisation's id stays 404 and a viewer's is 403; the `Trashed...` ones do the same for
+organisation's id stays 404 and a viewer's is 403; the `Changeable...` ones check it for the
+project's documents and folders alone, a member's own in their My files being theirs to change
+whatever their role (app/private_documents.py); the `Trashed...` ones do the same for
 restoring from the trash and deleting for good.
 
 A request that changes something must also carry the header the app's own requests send.
@@ -197,9 +199,9 @@ def reads_see_own(request: Request, session: Session, account: Account) -> None:
     """A member's request that reads sees their private documents and folders beside the
     project's (app/private_documents.py), so that their own open, search, cite and answer as the
     project's do; the listings of the project's places say whose they list themselves. A
-    request that changes something sees the project's alone, but where its route names the
-    member's own (`see_own`), and an API key's request never sees them, `/api/v1` being the
-    project's."""
+    request that changes something sees the project's alone, but where its route takes the
+    member's own (`see_own`, the `Seen…` and `Changeable…` dependencies), and an API key's
+    request never sees them, `/api/v1` being the project's."""
     if request.method in SAFE_METHODS:
         session.info[MEMBER] = account.user.id
 
@@ -265,17 +267,20 @@ AccountDep = Annotated[Account, Depends(get_secured_account)]
 
 def see_own(session: SessionDep, account: AccountDep) -> None:
     """Let the rest of the request see the member's private documents and folders beside the
-    project's, for a route about their own whatever it changes (app/api/my_files.py)."""
-    session.info[MEMBER] = account.user.id
+    project's, for a route that changes their own as it changes the project's (a document or a
+    folder renamed, moved, deleted, given a version, starred) or that is about their own alone
+    (app/api/my_files.py). An API key's request still sees the project's alone."""
+    if account.key is None:
+        session.info[MEMBER] = account.user.id
 
 
 def get_editor(account: AccountDep) -> Account:
     """The account, provided its role allows changing what the organisation holds."""
-    _refuse_viewer(account)
+    refuse_viewer(account)
     return account
 
 
-def _refuse_viewer(account: Account) -> None:
+def refuse_viewer(account: Account) -> None:
     if not account.is_at_least("member"):
         raise HTTPException(403, READ_ONLY)
 
@@ -366,6 +371,33 @@ def _in_organization[T: (Document, Folder, Passage, Chat)](
     return found
 
 
+def get_seen_document(document_id: int, session: SessionDep, account: AccountDep) -> Document:
+    """The document, the member's own among those found (`see_own`), for a route that changes
+    something about it for the member alone: a star, a visit, its view made."""
+    see_own(session, account)
+    return get_document(document_id, session, account)
+
+
+def get_changeable_document(document_id: int, session: SessionDep, account: AccountDep) -> Document:
+    """The document, for a route that changes it: the project's for a member or better (403 for
+    a viewer), or the member's own, in their My files, whatever their role, since it changes
+    nothing the members share. Another member's own is not found."""
+    document = get_seen_document(document_id, session, account)
+    if document.owner_id is None:
+        refuse_viewer(account)
+    return document
+
+
+def get_changeable_folder(folder_id: int, session: SessionDep, account: AccountDep) -> Folder:
+    """The folder, for a route that changes it, as `get_changeable_document` finds a document:
+    the project's for a member or better, the member's own whatever their role."""
+    see_own(session, account)
+    folder = get_folder(folder_id, session, account)
+    if folder.owner_id is None:
+        refuse_viewer(account)
+    return folder
+
+
 def get_my_file(file_id: int, session: SessionDep, account: AccountDep) -> Document:
     """A file of the account's own My files (app/my_files.py), its private document, provided it
     still sees the project and the project is out of the trash. Another member's file, the
@@ -388,47 +420,29 @@ def get_my_file(file_id: int, session: SessionDep, account: AccountDep) -> Docum
     return file
 
 
-def get_my_folder(folder_id: int, session: SessionDep, account: AccountDep) -> Folder:
-    """A folder of the account's own My files, found as `get_my_file` finds a file: another
-    member's is not found."""
-    see_own(session, account)
-    folder = session.scalar(
-        select(Folder)
-        .join(Project, Project.id == Folder.project_id)
-        .where(
-            Folder.id == folder_id,
-            Folder.owner_id == account.user.id,
-            Folder.deleted_at.is_(None),
-            visible_to(account),
-        )
-    )
-    if folder is None:
-        raise HTTPException(404, "Folder not found")
-    about(project_id=folder.project_id)
-    return folder
-
-
 ProjectDep = Annotated[Project, Depends(get_project)]
 DocumentDep = Annotated[Document, Depends(get_document)]
 FolderDep = Annotated[Folder, Depends(get_folder)]
 PassageDep = Annotated[Passage, Depends(get_passage)]
 ChatDep = Annotated[Chat, Depends(get_chat)]
 MyFileDep = Annotated[Document, Depends(get_my_file)]
-MyFolderDep = Annotated[Folder, Depends(get_my_folder)]
+SeenDocumentDep = Annotated[Document, Depends(get_seen_document)]
+ChangeableDocumentDep = Annotated[Document, Depends(get_changeable_document)]
+ChangeableFolderDep = Annotated[Folder, Depends(get_changeable_folder)]
 
 
 def get_editable_project(project: ProjectDep, account: AccountDep) -> Project:
-    _refuse_viewer(account)
+    refuse_viewer(account)
     return project
 
 
 def get_editable_document(document: DocumentDep, account: AccountDep) -> Document:
-    _refuse_viewer(account)
+    refuse_viewer(account)
     return document
 
 
 def get_editable_folder(folder: FolderDep, account: AccountDep) -> Folder:
-    _refuse_viewer(account)
+    refuse_viewer(account)
     return folder
 
 
@@ -457,7 +471,7 @@ def get_trashed_project(project_id: int, session: SessionDep, account: AccountDe
     )
     if project is None:
         raise HTTPException(404, NOT_IN_TRASH)
-    _refuse_viewer(account)
+    refuse_viewer(account)
     about(project_id=project.id)
     return project
 
@@ -466,7 +480,7 @@ def get_trashed_folder(folder_id: int, session: SessionDep, account: AccountDep)
     folder = _in_organization(session, account, Folder, folder_id, trashed=True)
     if folder is None:
         raise HTTPException(404, NOT_IN_TRASH)
-    _refuse_viewer(account)
+    refuse_viewer(account)
     return folder
 
 
@@ -474,7 +488,7 @@ def get_trashed_document(document_id: int, session: SessionDep, account: Account
     document = _in_organization(session, account, Document, document_id, trashed=True)
     if document is None:
         raise HTTPException(404, NOT_IN_TRASH)
-    _refuse_viewer(account)
+    refuse_viewer(account)
     about(document_id=document.id)
     return document
 

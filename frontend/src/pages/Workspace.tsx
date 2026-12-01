@@ -4,23 +4,21 @@ import { FileText, Library as LibraryIcon, MessageSquare } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api.ts'
-import type { Document, MyFileDetail } from '../api.ts'
+import type { Document } from '../api.ts'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
 import { Loading, Notice, Segmented } from '../components/ui.tsx'
 import { libraryPlace } from '../failures.ts'
 import { useFolderTree, useFolders, useLocalStorage } from '../hooks.ts'
-import { myFileQuery } from '../myFiles.ts'
 import { ChatPane } from '../workspace/ChatPane.tsx'
 import { DocumentTab } from '../workspace/DocumentTab.tsx'
 import { Library } from '../workspace/Library.tsx'
 import { documentQuery, isGone, placeListingsKey } from '../workspace/listing.ts'
-import { MyFileView } from '../workspace/MyFiles.tsx'
 import { WorkspaceShortcuts } from '../workspace/Shortcuts.tsx'
 import { SplitPanes } from '../workspace/SplitPane.tsx'
 import type { Pane as SplitPane } from '../workspace/SplitPane.tsx'
 import { DOCUMENT_PANEL, TAB_ID, TabStrip } from '../workspace/TabStrip.tsx'
-import { SPLIT_KEY, WorkspaceContext, documentTab, isTabsStore, moved, myFileTab, pinned, shownAfter, tabKey, tabsStorageKey, useWorkspace } from '../workspace/state.ts'
-import type { OpenTab, Pane, TabKey, TabsStore, Workspace as WorkspaceState } from '../workspace/state.ts'
+import { SPLIT_KEY, WorkspaceContext, asDocuments, documentTab, isTabsStore, moved, pinned, shownAfter, tabKey, tabsStorageKey, useWorkspace } from '../workspace/state.ts'
+import type { OpenTab, Pane, TabsStore, Workspace as WorkspaceState } from '../workspace/state.ts'
 import { buildWorkspaceUrl, sameFocus, useWorkspaceUrl, withSearch } from '../workspace/url.ts'
 import type { Go, WorkspaceUrl } from '../workspace/url.ts'
 
@@ -56,24 +54,27 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
 
   const activeDocumentId = url.document?.id ?? null
   const activeFocus = url.document?.focus ?? null
-  const activeMyFileId = url.document ? null : url.myFile
-  const activeTab = activeDocumentId != null ? documentTab(activeDocumentId) : activeMyFileId != null ? myFileTab(activeMyFileId) : null
+  const activeTab = activeDocumentId != null ? documentTab(activeDocumentId) : null
+
+  // A store written before 2026-12-01 marks a file of My files apart: it is a document now, of the same id.
+  useEffect(() => {
+    if (tabs.open.some((tab) => tab.myFile)) setTabs((store) => ({ v: 1, open: asDocuments(store.open) }))
+  }, [tabs.open, setTabs])
 
   // The URL is the active tab: make sure it is in the open list, and remember where a document's
   // points so that coming back to it restores the highlight.
   useEffect(() => {
-    if (activeTab == null) return
+    if (activeDocumentId == null) return
     setTabs((store) => {
-      const entry = store.open.find((tab) => tabKey(tab) === activeTab)
-      if (entry && (entry.myFile || sameFocus(entry.focus, activeFocus))) return store
-      const updated: OpenTab =
-        activeDocumentId != null ? { ...entry, id: activeDocumentId, focus: activeFocus ?? undefined } : { ...entry, id: activeMyFileId!, myFile: true }
+      const entry = store.open.find((tab) => tab.id === activeDocumentId)
+      if (entry && sameFocus(entry.focus, activeFocus)) return store
+      const updated: OpenTab = { ...entry, id: activeDocumentId, focus: activeFocus ?? undefined }
       return {
         v: 1,
-        open: entry ? store.open.map((tab) => (tabKey(tab) === activeTab ? updated : tab)) : [...store.open, updated],
+        open: entry ? store.open.map((tab) => (tab.id === activeDocumentId ? updated : tab)) : [...store.open, updated],
       }
     })
-  }, [activeTab, activeDocumentId, activeMyFileId, activeFocus, setTabs])
+  }, [activeDocumentId, activeFocus, setTabs])
 
   // A document opened in the middle pane is one of the member's recent ones (backend/app/recents.py);
   // the list shows it next time it is asked for, and a visit that does not reach the server is let go.
@@ -85,32 +86,25 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
     )
   }, [activeDocumentId, projectId, queryClient])
 
-  // Each tab's document, or file of My files, is asked for by itself; the library holds only the pages it shows.
-  const documentTabs = useMemo(() => tabs.open.filter((tab) => !tab.myFile), [tabs.open])
-  const myFileTabs = useMemo(() => tabs.open.filter((tab) => tab.myFile), [tabs.open])
+  // Each tab's document, the project's or the member's own, is asked for by itself; the library holds only the pages it
+  // shows.
+  const documentTabs = tabs.open
   const tabDocuments = useQueries({
     queries: documentTabs.map((tab) => documentQuery(queryClient, projectId, tab.id)),
     combine: tabsCame<Document>,
   })
-  const tabMyFiles = useQueries({
-    queries: myFileTabs.map((tab) => myFileQuery(tab.id)),
-    combine: tabsCame<MyFileDetail>,
-  })
   const openDocuments = useMemo(() => new Map(tabDocuments.came.map((document) => [document.id, document])), [tabDocuments.came])
-  const openMyFiles = useMemo(() => new Map(tabMyFiles.came.map((file) => [file.id, file])), [tabMyFiles.came])
 
-  // Tabs whose documents or files are gone (deleted here or elsewhere) are closed.
-  const goneKeys = [
-    ...documentTabs.filter((_, index) => tabDocuments.gone[index]),
-    ...myFileTabs.filter((_, index) => tabMyFiles.gone[index]),
-  ]
+  // Tabs whose documents are gone (deleted here or elsewhere) are closed.
+  const goneKeys = documentTabs
+    .filter((_, index) => tabDocuments.gone[index])
     .map(tabKey)
     .join()
   useEffect(() => {
     if (!goneKeys) return
     const closing = new Set(goneKeys.split(','))
     setTabs((store) => ({ v: 1, open: store.open.filter((tab) => !closing.has(tabKey(tab))) }))
-    if (activeTab != null && closing.has(activeTab)) go({ document: null, myFile: null }, { replace: true })
+    if (activeTab != null && closing.has(activeTab)) go({ document: null }, { replace: true })
   }, [goneKeys, activeTab, setTabs, go])
 
   const goToFolder = useCallback<WorkspaceState['goToFolder']>(
@@ -124,25 +118,15 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
     return {
       project: project.data,
       openDocuments,
-      openMyFiles,
       folders: folders.data ?? [],
       tree,
       url,
       openTabs,
       activeTab,
       openDocument(id, focus = null, options) {
-        setTabs((store) =>
-          store.open.some((tab) => !tab.myFile && tab.id === id) ? store : { v: 1, open: [...store.open, { id }] },
-        )
+        setTabs((store) => (store.open.some((tab) => tab.id === id) ? store : { v: 1, open: [...store.open, { id }] }))
         setMobilePane('document')
-        go({ document: { id, focus }, myFile: null }, options)
-      },
-      openMyFile(id, options) {
-        setTabs((store) =>
-          store.open.some((tab) => tab.myFile && tab.id === id) ? store : { v: 1, open: [...store.open, { id, myFile: true }] },
-        )
-        setMobilePane('document')
-        go({ document: null, myFile: id }, options)
+        go({ document: { id, focus } }, options)
       },
       closeTabs(keys) {
         const closing = new Set(keys)
@@ -194,7 +178,7 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
       setMobilePane,
       draggingFiles,
     }
-  }, [project.data, openDocuments, openMyFiles, folders.data, tree, url, openTabs, activeTab, activeDocumentId, mobilePane, draggingFiles, go, goToFolder, setTabs])
+  }, [project.data, openDocuments, folders.data, tree, url, openTabs, activeTab, activeDocumentId, mobilePane, draggingFiles, go, goToFolder, setTabs])
 
   if (project.isPending) return <Loading />
   if (project.isError || !workspace) {
@@ -283,8 +267,7 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
 
 /** Where the URL goes to show an open tab, or to show none. */
 function shownIn(tab: OpenTab | undefined): Parameters<Go>[0] {
-  if (!tab) return { document: null, myFile: null }
-  return tab.myFile ? { document: null, myFile: tab.id } : { document: { id: tab.id, focus: tab.focus ?? null }, myFile: null }
+  return { document: tab ? { id: tab.id, focus: tab.focus ?? null } : null }
 }
 
 interface Came<T> {
@@ -293,7 +276,7 @@ interface Came<T> {
 }
 
 /**
- * The tabs' documents (or files) that have come, and for each tab whether its document is gone.
+ * The tabs' documents that have come, and for each tab whether its document is gone.
  * Plain arrays, which the queries' combined result keeps as they were while nothing in them changes.
  */
 function tabsCame<T>(results: UseQueryResult<T>[]): Came<T> {
@@ -303,26 +286,13 @@ function tabsCame<T>(results: UseQueryResult<T>[]): Came<T> {
   }
 }
 
-/** The middle pane: the tab strip with the active document, or file of My files, below it. */
+/** The middle pane: the tab strip with the active document, the project's or the member's own, below it. */
 function MiddlePane() {
   const { url } = useWorkspace()
   return (
     <div className="flex h-full min-h-0 flex-col bg-page">
       <TabStrip />
-      {url.document ? <DocumentPanel documentId={url.document.id} /> : url.myFile != null ? <MyFilePanel fileId={url.myFile} /> : null}
-    </div>
-  )
-}
-
-/** The active file of My files below the tabs. */
-function MyFilePanel({ fileId }: { fileId: number }) {
-  const key: TabKey = myFileTab(fileId)
-  return (
-    <div id={DOCUMENT_PANEL} role="tabpanel" aria-labelledby={`${TAB_ID}${key}`} className="min-h-0 flex-1">
-      {/* A file that breaks leaves the tabs, from which another opens. */}
-      <ErrorBoundary part="document" resetKey={key}>
-        <MyFileView key={fileId} fileId={fileId} />
-      </ErrorBoundary>
+      {url.document ? <DocumentPanel documentId={url.document.id} /> : null}
     </div>
   )
 }

@@ -55,7 +55,7 @@ from tests.test_api import create_project
 from tests.test_audit import actions
 from tests.test_chats import ask, new_chat
 from tests.test_conversion import FakeConverter
-from tests.test_my_files import kept, shown, word, workbook
+from tests.test_my_files import kept, shown, versions, word, workbook
 from tests.test_regenerate import regenerate
 from tests.test_sheet_files import worked_out
 
@@ -211,12 +211,8 @@ def test_an_answer_writes_a_word_document_into_the_askers_own_files(
     step = the_answer(client, chat_id)["steps"][-1]
     assert step["input"] == {"title": "Booking flights"}
     assert step["file"] == {"id": file.id, "name": "Booking flights.docx", "version": 1}
-    detail = shown(client, file.id)
-    assert (detail["latest"]["by_model"], detail["latest"]["scan"], detail["latest"]["note"]) == (
-        True,
-        "passed",
-        WRITTEN,
-    )
+    latest = versions(client, file.id)[0]
+    assert (latest["by_model"], latest["served"], latest["note"]) == (True, True, WRITTEN)
 
     # A real Word document, its citation a numbered note naming the passage.
     session.refresh(policy)
@@ -231,7 +227,7 @@ def test_an_answer_writes_a_word_document_into_the_askers_own_files(
         {
             "kind": "docx",
             "by_model": True,
-            "size_bytes": detail["latest"]["size_bytes"],
+            "size_bytes": latest["size_bytes"],
             "chat": chat_id,
         },
     ) in actions(session)
@@ -322,7 +318,7 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
     cell = document.tables[0].cell(1, 1).paragraphs[0]
     assert [(run.text, run.bold) for run in cell.runs] == [("1,255.", True), ("00 Acme Ltd", None)]
     assert document.sections[0].header.paragraphs[0].text == "Acme Ltd Ltd"
-    latest = shown(client, uploaded["id"])["latest"]
+    latest = versions(client, uploaded["id"])[0]
     assert (latest["number"], latest["by_model"], latest["note"]) == (2, True, "30 days.")
     assert "my_file_version_added" in [action for action, _ in actions(session)]
 
@@ -347,7 +343,7 @@ def test_an_edit_keeps_a_version_and_whatever_it_does_not_touch(
         ),
     )
     assert wrong.startswith("Nothing was changed: Change 1 (delete) must name a paragraph")
-    assert shown(client, uploaded["id"])["latest"]["number"] == 2
+    assert shown(client, uploaded["id"])["version"] == 2
 
 
 def test_an_edit_is_made_whole_or_not_at_all():
@@ -429,8 +425,8 @@ def test_the_agent_copies_a_project_document_to_edit_it_as_a_private_copy(
         policy.id,
         None,
     )
-    detail = shown(client, file.id)
-    assert (detail["origin_name"], detail["latest"]["note"]) == ("policy.docx", COPIED)
+    assert shown(client, file.id)["origin_document_id"] == policy.id
+    assert versions(client, file.id)[0]["note"] == COPIED
     assert opened(services, session, file.id).paragraphs[0].text == "Travel Policy"
     # Only a Word document or a workbook, of this project and out of its trash.
     assert "neither a Word document" in copy_to_my_files(
@@ -482,7 +478,7 @@ def test_an_answer_written_again_writes_its_file_again_as_a_version(
     # One file, both writings its versions, the name the first gave it.
     assert files(session) == 1
     file = own_file(session)
-    assert shown(client, file.id)["latest"]["number"] == 2
+    assert shown(client, file.id)["version"] == 2
     assert opened(services, session, file.id).paragraphs[0].text == "Memo, again"
     assert the_answer(client, chat_id)["steps"][0]["file"] == {
         "id": file.id,
@@ -622,7 +618,7 @@ def test_an_answer_writes_an_excel_workbook_its_formulas_worked_out(
         {
             "kind": "xlsx",
             "by_model": True,
-            "size_bytes": shown(client, file.id)["latest"]["size_bytes"],
+            "size_bytes": shown(client, file.id)["size_bytes"],
             "chat": chat_id,
         },
     ) in actions(session)
@@ -707,8 +703,8 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
         ["Washers", 0.1],
         ["Total", "=SUM(B2:B4)"],
     ]
-    detail = shown(client, uploaded["id"])
-    assert (detail["latest"]["number"], detail["latest"]["note"]) == (2, "Added the nuts.")
+    latest = versions(client, uploaded["id"])[0]
+    assert (latest["number"], latest["note"]) == (2, "Added the nuts.")
 
     # An edit names the newest version, and is made whole or not at all.
     assert "Version 1 is not the newest of Prices.xlsx: version 2 is" in edit(
@@ -718,7 +714,7 @@ def test_the_agent_edits_a_workbook_by_its_cells_keeping_a_version(
     assert refused == (
         "Nothing was changed: Change 2 (delete_sheet): a workbook keeps at least one sheet."
     )
-    assert shown(client, uploaded["id"])["latest"]["number"] == 2
+    assert shown(client, uploaded["id"])["version"] == 2
     # Each kind of file is changed by its own tool.
     letter_file = kept(client, project["id"], "Letter.docx", word("Dear Acme,"))
     process_document(letter_file["id"], services)

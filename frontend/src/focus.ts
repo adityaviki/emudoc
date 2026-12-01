@@ -4,17 +4,20 @@
 /** The button that shows and hides the library's project files under its search (workspace/Library.tsx). */
 export const PROJECT_FILES_TOGGLE = 'project-files-toggle'
 /**
- * The button that shows and hides the member's My files above them (workspace/MyFiles.tsx); in a search's results, the
+ * The button that shows and hides the member's My files above them (workspace/Library.tsx); in a search's results, the
  * heading of the files of My files it found, which takes the keyboard as the button would.
  */
 export const MY_FILES_TOGGLE = 'my-files-toggle'
 
+/** The tree of the project's files, named apart from the member's own My files' above it (workspace/Library.tsx). */
+export const projectTree = () => window.document.querySelector<HTMLElement>('[role="tree"][aria-label="Files"]')
+
 /**
- * Gives the library the keyboard once what held it went (the last tab closed): its tree, or, while the project's files
- * are hidden or show a page without one (the trash, Email in), the button of their heading.
+ * Gives the library the keyboard once what held it went (the last tab closed): the project's files' tree, or, while
+ * they are hidden or show a page without one (the trash, Email in), the button of their heading.
  */
 export function focusLibrary() {
-  const tree = window.document.querySelector<HTMLElement>('[role="tree"]')
+  const tree = projectTree()
   if (tree && !tree.closest('[hidden]')) tree.focus()
   else window.document.getElementById(PROJECT_FILES_TOGGLE)?.focus()
 }

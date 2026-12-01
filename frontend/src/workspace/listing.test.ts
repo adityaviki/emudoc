@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BY_NAME, REFRESH, WAITING_REFRESH, editListings, fetchListing, findListed, listed, listingKey, partlyCountBehind, refreshAfter, settledMeanwhile, showMore } from './listing.ts'
+import { BY_NAME, REFRESH, WAITING_REFRESH, editListings, fetchListing, findListed, listed, listingKey, partlyCountBehind, placeKey, refreshAfter, settledMeanwhile, showMore } from './listing.ts'
 import type { ListedPage, Listing } from './listing.ts'
 import type { Document } from '../api.ts'
 
@@ -32,6 +32,7 @@ function doc(id: number, filename: string, folderId: number | null = null): Docu
     view_state: null,
     view_error: null,
     private: false,
+    origin_document_id: null,
   }
 }
 
@@ -77,6 +78,17 @@ afterEach(() => {
 const [a, b, c, d] = [doc(1, 'a.txt'), doc(2, 'b.txt'), doc(3, 'c.txt'), doc(4, 'd.txt')]
 const ROOT = { folder: null }
 const SEVEN = { folder: 7 }
+
+describe('placeKey', () => {
+  it('keys the member\'s own top and places apart from the project\'s, a folder of theirs by its id', () => {
+    expect(placeKey({ folder: null })).toBeNull()
+    expect(placeKey({ folder: null, mine: true })).toBe('mine')
+    expect(placeKey({ folder: 7, mine: true })).toBe(7)
+    expect(placeKey({ name: 'inv' })).toBe('named')
+    expect(placeKey({ name: 'inv', mine: true })).toBe('mine-named')
+    expect(placeKey({ favorites: true, mine: true })).toBe('mine-favorites')
+  })
+})
 
 describe('fetchListing', () => {
   it('asks for the first page without a tag, and again with the tag it was given', async () => {

@@ -1,5 +1,7 @@
-// Every change the library makes. Renames and moves show at once and are undone if the server
-// refuses them; the lists are fetched again afterwards either way. A deletion puts things in the project's trash (backend/app/trash.py). The library offers to
+// Every change the library makes, to the project's files and to the member's own in My files alike. Renames and moves
+// show at once and are undone if the server refuses them; the lists are fetched again afterwards either way. A deletion
+// puts things in the project's trash (backend/app/trash.py), the member's own being deleted for good (the page asks
+// first), and a file crosses between the two sides by a copy alone (backend/app/api/my_files.py). The library offers to
 // take back the last deletion, move or rename at once (changes.ts) through the mutation that made
 // it, so that an undo shows at once too and is put back if the server refuses it. An upload
 // goes in as many requests as the server's limits ask (uploads.ts), its progress kept apart for
@@ -11,8 +13,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Unreachable, api } from '../api.ts'
 import type { Document, DocumentDetailsInput, Folder, UploadItem, UploadResult } from '../api.ts'
-import { useStatus } from '../hooks.ts'
+import { foldersKey as ownFolders, useStatus } from '../hooks.ts'
 import { unfinishedStages } from '../indexing.ts'
+import { MY_FILES, copiedInWords, copiedOutWords } from '../myFiles.ts'
 import { exportWords, reprocessedWords } from '../selection.ts'
 import { trashKey } from '../trash.ts'
 import { givenWords, versionsKey } from '../versions.ts'
@@ -38,10 +41,11 @@ interface Undoing {
   undoing?: boolean
 }
 
-/** What an upload sends, and the folder it goes into; `resent` for the files one cut off did not send. */
+/** What an upload sends, and the folder it goes into, the member's own with `mine`; `resent` for the files one cut off did not send. */
 export interface UploadRequest {
   items: UploadItem[]
   folderId: number | null
+  mine?: boolean
   resent?: boolean
 }
 
@@ -49,6 +53,20 @@ export interface UploadRequest {
 export interface Followed {
   uploads: number[]
   folderId: number | null
+}
+
+/** Files and folders of the member's own deleted for good: the documents inside the folders as far as the library holds them, whose tabs close. */
+export interface DeleteOwn {
+  folderIds: number[]
+  documentIds: number[]
+  inFolders: number[]
+}
+
+/** Documents copied across: into a folder of the member's My files, or of the project's (null its top), or with `asVersion` back as the next version of the document each was copied from. */
+export interface CopyAcross {
+  ids: number[]
+  folderId: number | null
+  asVersion?: boolean
 }
 
 export function useLibraryMutations() {
@@ -65,6 +83,7 @@ export function useLibraryMutations() {
   const documentsKey = [...listingsKey(projectId)]
   // Every open document; a deleted folder's are found gone by asking.
   const openKey = ['document']
+  // The project's folders and the member's own, each list of them under this key.
   const foldersKey = ['folders', projectId]
   const projectKey = ['project', projectId]
   // The upload the panel follows, whose documents may be indexed again or deleted.
@@ -84,8 +103,13 @@ export function useLibraryMutations() {
   const offer = (change: Change | null, { undoing }: Undoing) => {
     if (!undoing) setLast(change)
   }
+  // A folder is in the project's list or the member's own: both are changed, the one without it as it was.
   const editFolders = (change: (folders: Folder[]) => Folder[]) =>
-    queryClient.setQueryData<Folder[]>(foldersKey, (folders) => folders && change(folders))
+    queryClient.setQueriesData<Folder[]>({ queryKey: foldersKey }, (folders) => folders && change(folders))
+  async function snapshotFolders() {
+    await queryClient.cancelQueries({ queryKey: foldersKey })
+    return queryClient.getQueriesData<Folder[]>({ queryKey: foldersKey })
+  }
   /** Change the documents wherever they are held: the listings, and each one open by itself. */
   const editDocuments = (ids: number[], change: (document: Document) => Document | null) => {
     editListings(queryClient, projectId, (documents) =>
@@ -97,9 +121,10 @@ export function useLibraryMutations() {
   }
 
   const createFolder = useMutation({
-    mutationFn: ({ name, parentId }: { name: string; parentId: number | null }) =>
-      api.createFolder(projectId, { name, parent_id: parentId }),
-    onSuccess: (folder) => editFolders((folders) => [...folders, folder]),
+    mutationFn: ({ name, parentId, mine = false }: { name: string; parentId: number | null; mine?: boolean }) =>
+      api.createFolder(projectId, { name, parent_id: parentId, ...(mine ? { mine } : {}) }),
+    onSuccess: (folder, { mine = false }) =>
+      queryClient.setQueryData<Folder[]>(ownFolders(projectId, mine), (folders) => folders && [...folders, folder]),
     onError: fail,
     onSettled: () => invalidate(foldersKey),
   })
@@ -109,14 +134,15 @@ export function useLibraryMutations() {
     onMutate: async (variables) => {
       const { id, name } = variables
       begin(variables)
-      const previous = await snapshot<Folder[]>(foldersKey)
+      const previous = await snapshotFolders()
       editFolders((folders) => folders.map((folder) => (folder.id === id ? { ...folder, name } : folder)))
-      return { previous, from: previous?.find((folder) => folder.id === id)?.name }
+      const from = previous.flatMap(([, folders]) => folders ?? []).find((folder) => folder.id === id)?.name
+      return { previous, from }
     },
     // The name as the server keeps it, its spaces tidied.
     onSuccess: (folder, variables, context) => offer(renamed('folder', folder.id, context.from, folder.name), variables),
     onError: (error, _variables, context) => {
-      queryClient.setQueryData(foldersKey, context?.previous)
+      restore(queryClient, context?.previous)
       fail(error)
     },
     onSettled: () => invalidate(foldersKey),
@@ -154,11 +180,12 @@ export function useLibraryMutations() {
       const { folderIds, documentIds, targetId } = variables
       begin(variables)
       const previous = {
-        folders: await snapshot<Folder[]>(foldersKey),
+        folders: await snapshotFolders(),
         documents: await snapshotListings(queryClient, projectId),
       }
       const held = previous.documents.flatMap(([, listing]) => listed(listing))
-      const change = moved(variables, previous.folders ?? [], held, workspace.project.name)
+      const folders = previous.folders.flatMap(([, list]) => list ?? [])
+      const change = moved(variables, folders, held, variables.mine ? MY_FILES : workspace.project.name)
       editFolders((folders) =>
         folders.map((folder) => (folderIds.includes(folder.id) ? { ...folder, parent_id: targetId } : folder)),
       )
@@ -169,11 +196,52 @@ export function useLibraryMutations() {
     },
     onSuccess: (_data, variables, context) => offer(context.change, variables),
     onError: (error, _variables, context) => {
-      queryClient.setQueryData(foldersKey, context?.previous.folders)
+      restore(queryClient, context?.previous.folders)
       restore(queryClient, context?.previous.documents)
       fail(error)
     },
     onSettled: () => invalidate(foldersKey, documentsKey, openKey),
+  })
+
+  // The member's own, deleted for good once the page asked: nothing offers to take them back.
+  const deleteOwn = useMutation({
+    mutationFn: ({ folderIds, documentIds }: DeleteOwn) =>
+      Promise.all([...folderIds.map((id) => api.deleteFolder(id)), ...documentIds.map((id) => api.deleteDocument(id))]),
+    onMutate: async ({ documentIds, inFolders }) => {
+      setLast(null)
+      const previous = await snapshotListings(queryClient, projectId)
+      editDocuments(documentIds, () => null)
+      workspace.closeTabs([...documentIds, ...inFolders].map(documentTab))
+      return { previous }
+    },
+    onError: (error, _variables, context) => {
+      restore(queryClient, context?.previous)
+      fail(error)
+    },
+    onSettled: () => invalidate(foldersKey, documentsKey, openKey),
+  })
+
+  // A copy across the two sides, each document one request, one after another so that a refusal stops the rest: the
+  // project's documents into the member's My files, which any role may, and theirs into the project's, an editor's.
+  const copyIn = useMutation({
+    mutationFn: async ({ ids, folderId }: CopyAcross) => {
+      const made: Document[] = []
+      for (const id of ids) made.push(await api.copyToMyFiles(id, folderId))
+      return made
+    },
+    onSuccess: (made) => setNotice(copiedInWords(made)),
+    onError: fail,
+    onSettled: () => invalidate(foldersKey, documentsKey),
+  })
+  const copyOut = useMutation({
+    mutationFn: async ({ ids, folderId, asVersion }: CopyAcross) => {
+      const made: Document[] = []
+      for (const id of ids) made.push(await api.copyMyFile(id, asVersion ? { as_version: true } : { folder_id: folderId }))
+      return made
+    },
+    onSuccess: (made, { asVersion = false }) => setNotice(copiedOutWords(made, asVersion)),
+    onError: fail,
+    onSettled: () => invalidate(foldersKey, documentsKey, projectKey, uploadsKey),
   })
 
   // What a deletion and its undoing touch: the library, the counts, the open documents and the
@@ -243,11 +311,11 @@ export function useLibraryMutations() {
     setFollowed((before) => ({ uploads: [...(resent && before ? before.uploads : []), ...uploads], folderId }))
   }
   const upload = useMutation({
-    mutationFn: ({ items, folderId }: UploadRequest) => {
+    mutationFn: ({ items, folderId, mine }: UploadRequest) => {
       const controller = new AbortController()
       sending.current = controller
       const send = (batch: UploadItem[], onProgress: (loaded: number, total: number) => void) =>
-        api.upload(projectId, batch, folderId, { onProgress, signal: controller.signal })
+        api.upload(projectId, batch, folderId, { onProgress, signal: controller.signal, mine })
       return sendInBatches(items, limits, send, progress.set)
     },
     onMutate: () => {
@@ -277,18 +345,18 @@ export function useLibraryMutations() {
   })
 
   /**
-   * Uploads what was dropped or chosen into the folder: what cannot go is listed at once, in
-   * place of what an upload before left out, and the rest is sent. Answers why nothing was when
-   * another upload is under way, which this one does not join, or nothing is left to send.
+   * Uploads what was dropped or chosen into the folder, of the member's My files with `mine`: what cannot go is listed at
+   * once, in place of what an upload before left out, and the rest is sent. Answers why nothing was when another upload
+   * is under way, which this one does not join, or nothing is left to send.
    */
-  const startUpload = (items: UploadItem[], folderId: number | null, unread: string[] = []): string | null => {
+  const startUpload = (items: UploadItem[], folderId: number | null, unread: string[] = [], mine = false): string | null => {
     if (underWay.current) return UPLOAD_UNDER_WAY
     const screened = screen(items, limits, unread)
     setRejected(screened.left)
     setFollowed(null)
     if (!screened.items.length) return screened.left.length ? null : NOTHING_TO_UPLOAD
     underWay.current = true
-    upload.mutate({ items: screened.items, folderId })
+    upload.mutate({ items: screened.items, folderId, ...(mine ? { mine } : {}) })
     return null
   }
 
@@ -346,6 +414,9 @@ export function useLibraryMutations() {
     renameDocument,
     moveItems,
     trashItems,
+    deleteOwn,
+    copyIn,
+    copyOut,
     undo,
     upload,
     startUpload,

@@ -4,10 +4,12 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Copy,
   Download,
   FileUp,
   Folder as FolderIcon,
   FolderInput,
+  FolderLock,
   FolderPlus,
   FolderSync,
   FolderUp,
@@ -48,10 +50,10 @@ import { RenameInput } from '../components/RenameInput.tsx'
 import { useContextMenu } from '../components/useContextMenu.tsx'
 import { uploadCutOff, uploadWaiting } from '../connection.ts'
 import { libraryPlace } from '../failures.ts'
-import { PROJECT_FILES_TOGGLE, cursorAfter } from '../focus.ts'
-import { useFolders, useLocalStorage, useOnline, useStatus } from '../hooks.ts'
+import { MY_FILES_TOGGLE, PROJECT_FILES_TOGGLE, cursorAfter, projectTree } from '../focus.ts'
+import { useFolderTree, useFolders, useLocalStorage, useOnline, useStatus } from '../hooks.ts'
 import type { FolderTree } from '../hooks.ts'
-import { partlyIndexedWords, restHeld, unfinishedStages } from '../indexing.ts'
+import { partlyIndexedWords, restHeld, scanPassed, unfinishedStages } from '../indexing.ts'
 import {
   EMPTY_FILTER,
   SORT_NAMES,
@@ -62,6 +64,7 @@ import {
   placeName,
   placeOf,
 } from '../library.ts'
+import { MY_FILES, NO_MY_FILES, noMyFileNameWords, ownDeletionQuestion } from '../myFiles.ts'
 import { SUMMARY_QUESTION, comparisonQuestion } from '../scopes.ts'
 import { LIBRARY_SEARCH, librarySearchPlaceholder } from '../search.ts'
 import { MAX_CHOSEN } from '../selection.ts'
@@ -72,7 +75,7 @@ import { chosenFolder, droppedEntries, readEntries } from './dropped.ts'
 import { photoName } from './uploads.ts'
 import { ConnectorsView } from './Connectors.tsx'
 import { MailboxView } from './Mailbox.tsx'
-import { MyFilesSection } from './MyFiles.tsx'
+import { CopyDialog } from './MyFiles.tsx'
 import { fileKind, originalFileItem } from './files.ts'
 import { BY_NAME, growing, hasMore, listed, nameOf, placeKey, showMore, useListings } from './listing.ts'
 import type { Arrangement, Listing } from './listing.ts'
@@ -117,6 +120,8 @@ const ITEMS_TYPE = 'application/x-emudoc-items'
 interface DragPayload {
   folderIds: number[]
   documentIds: number[]
+  /** Whether they are the member's own, from My files: dropped among the project's files they are copied, and back. */
+  mine: boolean
 }
 // What is being dragged, while it is: dataTransfer data cannot be read until the drop, only its types.
 type DragRef = RefObject<DragPayload | null>
@@ -131,8 +136,9 @@ const NO_FOLDER_DROPS = 'This browser cannot upload a folder dropped on the page
 /** How a drop or a picker hands the library what to upload into a folder. */
 type Uploads = (transfer: DataTransfer, targetId: number | null) => void
 
-// The folders left open in the tree, per project.
+// The folders left open in the tree, per project, and in the tree of the member's own My files.
 const treeKey = (projectId: number) => `emudoc.tree-open.${projectId}`
+const ownTreeKey = (projectId: number) => `emudoc.my-folders-open.${projectId}`
 const isIdList = (value: unknown): value is number[] =>
   Array.isArray(value) && value.every((id) => typeof id === 'number')
 // The order the member chose last, in this browser.
@@ -156,16 +162,19 @@ const isOpenSections = (value: unknown): value is OpenSections =>
   typeof (value as OpenSections).project === 'boolean'
 
 /**
- * The file manager: a folder's contents, and the project's search in their place, the files whose names hold its words
- * first, the member's own in My files apart above the project's, and the passages it finds below them. A viewer reads
- * and searches it; uploading, folders, renaming, moving, deleting and indexing again are offered only to a role the
- * server lets change them.
+ * The file manager: the member's own My files and a folder of the project's, each the same listing, and the project's
+ * search in their place, the files whose names hold its words first, the member's own apart above the project's, and
+ * the passages it finds below them. A viewer reads and searches the project's files; uploading, folders, renaming,
+ * moving, deleting and indexing them again are offered only to a role the server lets change them. The member's own are
+ * theirs to change whatever their role, deleted for good once asked; a file crosses between the two by a copy alone.
  */
 export function Library() {
   const workspace = useWorkspace()
   const { tree, project } = workspace
   const { folderId, search } = workspace.url.library
   const folders = useFolders(project.id)
+  const ownFolders = useFolders(project.id, true)
+  const ownTree = useFolderTree(ownFolders.data)
   const mutations = useLibraryMutations()
   const { upload } = mutations
   // Offline, TanStack Query holds the upload until the browser is back; one cut off on its way
@@ -188,9 +197,16 @@ export function Library() {
   const versionInput = useRef<HTMLInputElement>(null)
   // The document whose new version the file picker is choosing.
   const versionOf = useRef<Document | null>(null)
+  // My files' own pickers, and the folder of theirs what they choose goes into, null for the top.
+  const ownFileInput = useRef<HTMLInputElement>(null)
+  const ownFolderInput = useRef<HTMLInputElement>(null)
+  const ownTarget = useRef<number | null>(null)
   const dragging = useRef<DragPayload | null>(null)
   const [creating, setCreating] = useState(false)
+  // The folder of the member's own a new folder is being named in, null for the top of My files; undefined for none.
+  const [creatingOwn, setCreatingOwn] = useState<number | null | undefined>(undefined)
   const [overPane, setOverPane] = useState(false)
+  const [overOwn, setOverOwn] = useState(false)
 
   // A folder that no longer exists falls back to the root.
   const folderMissing = folders.isSuccess && folderId != null && !tree.byId.has(folderId)
@@ -201,6 +217,7 @@ export function Library() {
   const current = folderId == null ? null : tree.byId.get(folderId)
   const currentName = current?.name ?? project.name
   const folderName = (id: number | null | undefined) => tree.byId.get(id ?? -1)?.name ?? project.name
+  const ownFolderName = (id: number | null | undefined) => ownTree.byId.get(id ?? -1)?.name ?? MY_FILES
   const { followed } = mutations
 
   // The member's favourites or recent ones, each across the project's folders, or the files whose
@@ -210,6 +227,7 @@ export function Library() {
   const [arrangement, setArrangement] = useLocalStorage<Arrangement>(ARRANGEMENT_KEY, BY_NAME, isArrangement)
   const [sections, setSections] = useLocalStorage<OpenSections>(SECTIONS_KEY, BOTH_OPEN, isOpenSections)
   const projectBody = useId()
+  const ownBody = useId()
   // A folder, a place, a search or a page of the project's files opened from elsewhere (a document's path, the trash's
   // way back) is shown, never left behind a closed heading.
   const shownPlace = useRef(JSON.stringify(workspace.url.library))
@@ -245,22 +263,63 @@ export function Library() {
     ]
   }
 
-  function uploadItems(items: UploadItem[], targetId: number | null, unread: string[] = []) {
-    const refusal = project.sample ? SAMPLE_UPLOADS : mutations.startUpload(items, targetId, unread)
+  // Into the project's folder, or with `mine` into the member's own My files, which the sample project takes too.
+  function uploadItems(items: UploadItem[], targetId: number | null, unread: string[] = [], mine = false) {
+    const refusal = project.sample && !mine ? SAMPLE_UPLOADS : mutations.startUpload(items, targetId, unread, mine)
     if (refusal) mutations.setNotice(refusal)
   }
 
   // A drop's folders are read through before anything is sent, each file with the folders it is in.
-  function uploadDropped(transfer: DataTransfer, targetId: number | null) {
+  function uploadDropped(transfer: DataTransfer, targetId: number | null, mine = false) {
     const entries = droppedEntries(transfer)
     if (entries) {
-      void readEntries(entries).then(({ items, unread }) => uploadItems(items, targetId, unread))
+      void readEntries(entries).then(({ items, unread }) => uploadItems(items, targetId, unread, mine))
       return
     }
     const files = [...transfer.files]
     const accepted = files.filter((file) => file.size > 0 || file.type !== '')
     if (accepted.length < files.length) mutations.setNotice(NO_FOLDER_DROPS)
-    if (accepted.length) uploadItems(accepted.map((file) => ({ file, folder: '' })), targetId)
+    if (accepted.length) uploadItems(accepted.map((file) => ({ file, folder: '' })), targetId, [], mine)
+  }
+  const uploadOwn: Uploads = (transfer, targetId) => uploadDropped(transfer, targetId, true)
+
+  // What adds to the member's own My files, whatever their role: their heading's "More actions", a right-click on its empty
+  // space, and a folder of theirs' menu, into that folder. A new folder is named in the listing, opened if it was closed.
+  const ownBarMenu = useContextMenu()
+  function ownAddingMenu(parentId: number | null = null): MenuItem[] {
+    return [
+      {
+        label: 'New folder',
+        icon: FolderPlus,
+        onSelect: () => {
+          setSections((current) => (current.mine ? current : { ...current, mine: true }))
+          setCreatingOwn(parentId)
+        },
+      },
+      {
+        label: 'Upload files',
+        icon: Upload,
+        onSelect: () => {
+          ownTarget.current = parentId
+          ownFileInput.current?.click()
+        },
+      },
+      {
+        label: 'Upload a folder',
+        icon: FolderUp,
+        onSelect: () => {
+          ownTarget.current = parentId
+          ownFolderInput.current?.click()
+        },
+      },
+    ]
+  }
+
+  /** A copy across: the project's documents into the member's My files, or theirs into the project's, an editor's. */
+  function copyAcross(payload: DragPayload, folderId: number | null) {
+    const across = { ids: payload.documentIds, folderId }
+    if (payload.mine) mutations.copyOut.mutate(across)
+    else mutations.copyIn.mutate(across)
   }
 
   // The partly indexed documents are indexed in full in one go, once the services their rest
@@ -279,12 +338,53 @@ export function Library() {
       <SearchResults search={search} />
     </ErrorBoundary>
   )
+  // What both sides' listings share: the mutations, the drag, both trees, and the role's say over the project's files.
+  const shared = {
+    arrangement,
+    mutations,
+    dragging,
+    onDragChange: (payload: DragPayload | null) => {
+      dragging.current = payload
+    },
+    ownTree,
+    editor: changes,
+    onCopyAcross: copyAcross,
+    onPickVersion: (document: Document) => {
+      versionOf.current = document
+      versionInput.current?.click()
+    },
+  }
+  // The member's own, whatever their role: a viewer keeps, changes and deletes their own as anyone does.
+  const own = {
+    ...shared,
+    mine: true,
+    tree: ownTree,
+    changes: true,
+    versions: true,
+    creating: creatingOwn !== undefined,
+    creatingParent: creatingOwn ?? null,
+    onCreatingChange: (on: boolean) => {
+      if (!on) setCreatingOwn(undefined)
+    },
+    onUploadDropped: uploadOwn,
+    backgroundMenu: () => ownAddingMenu(),
+    folderMenu: ownAddingMenu,
+    onPickFiles: () => {
+      ownTarget.current = null
+      ownFileInput.current?.click()
+    },
+    onPickFolder: () => {
+      ownTarget.current = null
+      ownFolderInput.current?.click()
+    },
+  }
   // A search with words across the project finds the member's own files by name too, apart above the project's: the
-  // favourites and the recent documents, which My files has none of, keep their own.
+  // favourites and the recent documents, which list the member's own among the project's, keep their own.
   const myFilesFound = search?.q && allNamed(place) && (
     // My files that break leave the project's files and the passages.
     <ErrorBoundary part="library">
-      <MyFilesSection found={search.q} />
+      {/* A search's space offers nothing to add, as the project's listing's in a search does not. */}
+      <Listing key={`mine:${search.q}`} {...own} place={{ name: search.q, mine: true }} heading={MY_FILES} embedded backgroundMenu={() => []} />
     </ErrorBoundary>
   )
   return (
@@ -346,7 +446,7 @@ export function Library() {
         {waiting && <Notice tone="info">{waiting}</Notice>}
         <UploadPanel
           progress={mutations.uploadProgress}
-          into={folderName(upload.variables?.folderId)}
+          into={upload.variables?.mine ? ownFolderName(upload.variables.folderId) : folderName(upload.variables?.folderId)}
           onStop={mutations.stopUpload}
           followed={followed && { uploads: followed.uploads, into: folderName(followed.folderId) }}
           onDismiss={mutations.clearFollowed}
@@ -428,7 +528,7 @@ export function Library() {
                 // The notice goes once they are queued: the keyboard goes on from the tree.
                 onClick={() =>
                   mutations.indexProjectRest.mutate(undefined, {
-                    onSuccess: () => window.document.querySelector<HTMLElement>('[role="tree"]')?.focus(),
+                    onSuccess: () => projectTree()?.focus(),
                   })
                 }
                 disabled={mutations.indexProjectRest.isPending || partlyHeld != null}
@@ -441,14 +541,60 @@ export function Library() {
       </div>
 
       {/* Under the search, the member's own files, then the project's files, each opened and closed by its heading; a search
-          shows what it finds alone, of each apart. My files that break leave the project's files. */}
+          shows what it finds alone, of each apart. Open, the project's files take the rest of the pane and My files at most
+          a third of it, scrolling past it; closed, My files take what they need. A drop on My files, its heading or its
+          empty space, goes into its top: files from the computer uploaded, the project's documents copied, their own
+          moved. My files that break leave the project's files. */}
       {!search && (
         <ErrorBoundary part="library">
-          <MyFilesSection
-            open={sections.mine}
-            onToggle={() => setSections((current) => ({ ...current, mine: !current.mine }))}
-            capped={sections.project}
-          />
+          <section
+            aria-labelledby={MY_FILES_TOGGLE}
+            className={`flex min-h-0 flex-col ${sections.project ? 'max-h-[35%]' : ''} ${overOwn ? 'bg-accent-soft/40' : ''}`}
+            onDragOver={(event) => {
+              const items = hasItems(event) && canDropItems(ownTree, null, dragging.current, true, true)
+              if (!items && !hasFiles(event)) return
+              event.preventDefault()
+              event.stopPropagation()
+              // Their own moved to the top, the project's copied there.
+              event.dataTransfer.dropEffect = items && dragging.current?.mine ? 'move' : 'copy'
+              setOverPane(false)
+              setOverOwn(true)
+            }}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOverOwn(false)
+            }}
+            onDrop={(event) => {
+              setOverOwn(false)
+              if (hasItems(event)) {
+                const payload = JSON.parse(event.dataTransfer.getData(ITEMS_TYPE)) as DragPayload
+                if (!canDropItems(ownTree, null, payload, true, true)) return
+                event.preventDefault()
+                event.stopPropagation()
+                if (payload.mine) mutations.moveItems.mutate({ ...payload, targetId: null })
+                else copyAcross(payload, null)
+              } else if (hasFiles(event)) {
+                event.preventDefault()
+                event.stopPropagation()
+                uploadOwn(event.dataTransfer, null)
+              }
+            }}
+          >
+            <SectionBar
+              id={MY_FILES_TOGGLE}
+              controls={ownBody}
+              open={sections.mine}
+              onToggle={() => setSections((current) => ({ ...current, mine: !current.mine }))}
+              icon={<FolderLock />}
+              title={MY_FILES}
+              onMenu={(element) => ownBarMenu.openAt(element, ownAddingMenu())}
+              menuOpen={ownBarMenu.isOpen}
+            />
+            {ownBarMenu.element}
+            {/* Closed, the listing stays, hidden, as the project's does. */}
+            <div id={ownBody} hidden={!sections.mine} className="flex min-h-0 flex-1 flex-col">
+              <Listing {...own} place={{ folder: null, mine: true }} />
+            </div>
+          </section>
         </ErrorBoundary>
       )}
       {!search && (
@@ -467,7 +613,8 @@ export function Library() {
               placeLabel={placeLabel}
               mutations={mutations}
               dragging={dragging}
-              onUpload={uploads ? uploadDropped : null}
+              onUpload={uploads ? (transfer, targetId) => uploadDropped(transfer, targetId) : null}
+              onCopyAcross={copyAcross}
             />
           }
         >
@@ -531,31 +678,21 @@ export function Library() {
           ) : (
             <Listing
               key={`${placeKey(place)}:${nameOf(place) ?? ''}`}
+              {...shared}
               place={place}
+              tree={tree}
               before={myFilesFound || undefined}
               heading={search ? (allNamed(place) ? 'Project files' : placeName(place)) : undefined}
               after={searchResults || undefined}
-              arrangement={arrangement}
               creating={creating}
               onCreatingChange={setCreating}
-              mutations={mutations}
               changes={changes}
-              dragging={dragging}
-              onDragChange={(payload) => {
-                dragging.current = payload
-              }}
-              onUploadDropped={uploadDropped}
+              onUploadDropped={(transfer, targetId) => uploadDropped(transfer, targetId)}
               backgroundMenu={addingMenu}
               onPickFiles={() => fileInput.current?.click()}
               onPickFolder={() => folderInput.current?.click()}
-              onPickVersion={
-                uploads
-                  ? (document) => {
-                      versionOf.current = document
-                      versionInput.current?.click()
-                    }
-                  : undefined
-              }
+              // The project's documents take no new version in the sample project, the member's own do.
+              versions={uploads}
             />
           )}
         </ErrorBoundary>
@@ -605,21 +742,50 @@ export function Library() {
               event.target.value = ''
             }}
           />
-          {/* A document's new file, chosen from its menu (backend/app/versions.py). */}
-          <input
-            ref={versionInput}
-            type="file"
-            name="version"
-            hidden
-            accept={VERSION_EXTENSIONS.join(',')}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file && versionOf.current) mutations.uploadVersion(versionOf.current, file)
-            }}
-          />
         </>
       )}
+      {/* A document's new file, chosen from its menu (backend/app/versions.py): the project's for an editor, the member's
+          own for anyone. */}
+      <input
+        ref={versionInput}
+        type="file"
+        name="version"
+        hidden
+        accept={VERSION_EXTENSIONS.join(',')}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file && versionOf.current) mutations.uploadVersion(versionOf.current, file)
+        }}
+      />
+      {/* What goes into the member's own My files, whatever their role, into the folder its menu was opened on. */}
+      <input
+        ref={ownFileInput}
+        type="file"
+        name="my-files"
+        multiple
+        hidden
+        accept={ACCEPTED_EXTENSIONS.join(',')}
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          if (files.length) uploadItems(files.map((file) => ({ file, folder: '' })), ownTarget.current, [], true)
+          event.target.value = ''
+        }}
+      />
+      <input
+        ref={(input) => {
+          ownFolderInput.current = input
+          if (input) input.webkitdirectory = true
+        }}
+        type="file"
+        name="my-folder"
+        hidden
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          if (files.length) uploadItems(chosenFolder(files), ownTarget.current, [], true)
+          event.target.value = ''
+        }}
+      />
 
       {workspace.draggingFiles && overPane && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-page/80 p-4 backdrop-blur-xs">
@@ -644,13 +810,15 @@ interface BreadcrumbProps {
   dragging: DragRef
   /** Null for a role that may not change the library: then the path takes no drops. */
   onUpload: Uploads | null
+  /** A file of My files dropped on a part, copied into that folder. */
+  onCopyAcross: (payload: DragPayload, folderId: number | null) => void
 }
 
 /**
  * The path to the current folder after the heading "Project files", nothing at the top. Each part opens that folder and
  * takes drops into it.
  */
-function Breadcrumb({ folderId, placeLabel, mutations, dragging, onUpload }: BreadcrumbProps) {
+function Breadcrumb({ folderId, placeLabel, mutations, dragging, onUpload, onCopyAcross }: BreadcrumbProps) {
   const workspace = useWorkspace()
   // After the heading "Project files", the folders down to the one shown, or the place shown, where nothing is dropped
   // (-1 is no folder's id); nothing at the top, whose way back is "All files" above (the owner's word of 2026-11-27).
@@ -673,11 +841,11 @@ function Breadcrumb({ folderId, placeLabel, mutations, dragging, onUpload }: Bre
               onClick={() => workspace.goToFolder(crumb.id)}
               onDragOver={(event) => {
                 if (last || !onUpload) return
-                if (hasItems(event) && !canDropItems(workspace.tree, crumb.id, dragging.current)) return
+                if (hasItems(event) && !canDropItems(workspace.tree, crumb.id, dragging.current, false, true)) return
                 if (!hasItems(event) && !hasFiles(event)) return
                 event.preventDefault()
                 event.stopPropagation()
-                event.dataTransfer.dropEffect = hasItems(event) ? 'move' : 'copy'
+                event.dataTransfer.dropEffect = hasItems(event) && !dragging.current?.mine ? 'move' : 'copy'
                 setOver(crumb.id)
               }}
               onDragLeave={() => setOver('none')}
@@ -688,7 +856,8 @@ function Breadcrumb({ folderId, placeLabel, mutations, dragging, onUpload }: Bre
                 event.stopPropagation()
                 if (hasItems(event)) {
                   const payload = JSON.parse(event.dataTransfer.getData(ITEMS_TYPE)) as DragPayload
-                  mutations.moveItems.mutate({ ...payload, targetId: crumb.id })
+                  if (payload.mine) onCopyAcross(payload, crumb.id)
+                  else mutations.moveItems.mutate({ ...payload, targetId: crumb.id })
                 } else if (hasFiles(event)) {
                   onUpload(event.dataTransfer, crumb.id)
                 }
@@ -709,10 +878,14 @@ function Breadcrumb({ folderId, placeLabel, mutations, dragging, onUpload }: Bre
   )
 }
 
-/** Whether the items being dragged may land in this folder. */
-function canDropItems(tree: FolderTree, targetId: number | null, payload: DragPayload | null): boolean {
+/**
+ * Whether the items being dragged may land in this folder, of the member's own My files with `mine`: moved within one
+ * side, or copied across, files alone, where `copies` says the side takes them (the project's, an editor's).
+ */
+function canDropItems(tree: FolderTree, targetId: number | null, payload: DragPayload | null, mine = false, copies = true): boolean {
   if (!payload) return false
   const { folderIds, documentIds } = payload
+  if (payload.mine !== mine) return copies && folderIds.length === 0 && documentIds.length > 0
   // A folder cannot go inside itself or any folder below it.
   if (targetId != null && folderIds.some((id) => tree.subtree(id).has(targetId))) return false
   // Nothing to do when every item is already in the target.
@@ -727,21 +900,39 @@ const documentsParent = new Map<number, number | null>()
 interface ListingProps {
   /** A folder, shown as a tree of it and the folders in it; or a place across the project's folders, shown flat. */
   place: ListingPlace
+  /** Whether it lists the member's own My files, whose folders `tree` is then, rather than the project's files. */
+  mine?: boolean
+  /** The folders of the side it lists. */
+  tree: FolderTree
+  /** The member's own folders, for where a file of theirs a place of the project's lists is. */
+  ownTree: FolderTree
   arrangement: Arrangement
   creating: boolean
+  /** The folder a new folder is named in, the one shown by default. */
+  creatingParent?: number | null
   onCreatingChange: (creating: boolean) => void
   mutations: LibraryMutations
-  /** Whether the member's role may change the library; a viewer opens, downloads and selects only. */
+  /** Whether the side may be changed: the project's by a role the server lets change it, the member's own by them always. */
   changes: boolean
+  /** Whether the role may change the project's files, which a copy into them needs. */
+  editor: boolean
   dragging: DragRef
   onDragChange: (payload: DragPayload | null) => void
   onUploadDropped: Uploads
+  /** Files dropped from the other side, copied into a folder of this one. */
+  onCopyAcross: (payload: DragPayload, folderId: number | null) => void
   /** What a right-click on the empty space offers: what adds to the folder shown, as the heading's "More actions" does. */
   backgroundMenu: () => MenuItem[]
+  /** What adds into a folder of the member's own, from its menu. */
+  folderMenu?: (folderId: number) => MenuItem[]
   onPickFiles: () => void
   onPickFolder: () => void
-  /** Choose a file to give the document as its new version; none where the library takes no uploads. */
-  onPickVersion?: (document: Document) => void
+  /** Choose a file to give the document as its new version. */
+  onPickVersion: (document: Document) => void
+  /** Whether the project's documents take new versions here: not in the sample project; the member's own always do. */
+  versions: boolean
+  /** Drawn inside a search's scroller, its heading, rows and selection in its flow, rather than in a scroller of its own. */
+  embedded?: boolean
   /**
    * A search's, in one scroller: the files of My files it found above, what the project's files whose names hold its
    * words are headed by, and its passages below them.
@@ -751,21 +942,34 @@ interface ListingProps {
   after?: ReactNode
 }
 
-/** The folders and files in one place, with selection, renaming, drag and drop and a menu. */
+/**
+ * The folders and files in one place, with selection, renaming, drag and drop and a menu: the project's, or the member's
+ * own My files (`mine`), which the same listing serves, their folders opening in place and their files deleted for good
+ * once asked. A file dragged to the other side is copied there.
+ */
 function Listing({
   place,
+  mine = false,
+  tree,
+  ownTree,
   arrangement,
   creating,
+  creatingParent,
   onCreatingChange,
   mutations,
   changes,
+  editor,
   dragging,
   onDragChange,
   onUploadDropped,
+  onCopyAcross,
   backgroundMenu,
+  folderMenu,
   onPickFiles,
   onPickFolder,
   onPickVersion,
+  versions,
+  embedded = false,
   before,
   heading,
   after,
@@ -776,19 +980,21 @@ function Listing({
   const health = useStatus()
   const online = useOnline()
   const asking = !online || askHeld(health.data) !== null
-  const { tree, project } = workspace
-  const [openFolders, setOpenFolders] = useLocalStorage<number[]>(treeKey(project.id), [], isIdList)
+  const { project } = workspace
+  const [openFolders, setOpenFolders] = useLocalStorage<number[]>(mine ? ownTreeKey(project.id) : treeKey(project.id), [], isIdList)
   const marks = useDocumentMarks(project.id, (error) => mutations.setNotice(error.message))
   const favorites = useFavorites(project.id)
   const flat = !('folder' in place)
   const folderId = 'folder' in place ? place.folder : null
   // A flat place has no folders to open.
   const openSet = flat ? new Set<number>() : new Set(openFolders)
+  // A folder of this side, as a place to list.
+  const side = (id: number | null): ListingPlace => (mine ? { folder: id, mine: true } : { folder: id })
   // Each folder the tree shows open is listed by itself, a page at a time; a flat place is one listing.
-  const listedPlaces: ListingPlace[] = flat ? [place] : foldersShown(tree, folderId, openSet).map((id) => ({ folder: id }))
+  const listedPlaces: ListingPlace[] = flat ? [place] : foldersShown(tree, folderId, openSet).map(side)
   const listingResults = useListings(project.id, listedPlaces, arrangement)
   const listings = new Map(listedPlaces.map((listedPlace, index) => [placeKey(listedPlace), listingResults[index]]))
-  const lines = flat ? flatLines(place, listings.get(placeKey(place))) : treeLines(tree, listings, folderId, openSet)
+  const lines = flat ? flatLines(place, listings.get(placeKey(place))) : treeLines(tree, listings, folderId, openSet, side)
   const entries = lines.filter(isEntry)
   const items = entries.map((entry) => entry.item)
   const keys = items.map(itemKey)
@@ -801,8 +1007,11 @@ function Listing({
   const [cursor, setCursor] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  // What "Move to…" moves while its dialog asks where.
+  // What "Move to…" moves while its dialog asks where, what a deletion of the member's own asks about, and the file of
+  // theirs "Copy to project files…" asks where to copy.
   const [moving, setMoving] = useState<Item[] | null>(null)
+  const [deleting, setDeleting] = useState<Item[] | null>(null)
+  const [copying, setCopying] = useState<Document | null>(null)
   // The item whose own menu was opened last, marked while a menu is open in place of being selected.
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const menu = useContextMenu()
@@ -851,14 +1060,24 @@ function Listing({
     }
   }
 
+  // An item of the member's own: every one of My files, and a file of theirs a place of the project's lists among its own.
+  const isOwn = (item: Item) => mine || (item.kind === 'file' && item.document.private)
+  // The folders an item may go into, and their top's name.
+  const treeOf = (own: boolean) => (own ? ownTree : tree)
+  const topOf = (own: boolean) => (own ? MY_FILES : project.name)
+
+  // A folder of the project's opens as the place shown; one of the member's own opens in place, in its tree.
   function open(item: Item) {
-    if (item.kind === 'folder') workspace.goToFolder(item.folder.id)
-    else workspace.openDocument(item.document.id)
+    if (item.kind === 'folder') {
+      if (mine) setExpanded(item.folder.id, true)
+      else workspace.goToFolder(item.folder.id)
+    } else workspace.openDocument(item.document.id)
   }
 
-  /** The folder a document of a flat place is in, by its path, to say where it is. */
+  /** The folder a document of a flat place is in, by its path, to say where it is: a file of the member's own in My files. */
   function whereOf(document: Document): string {
-    const path = tree.pathTo(document.folder_id).map((folder) => folder.name)
+    const path = treeOf(document.private).pathTo(document.folder_id).map((folder) => folder.name)
+    if (document.private) return mine && path.length ? path.join(' / ') : [MY_FILES, ...path].join(' / ')
     return path.length ? path.join(' / ') : project.name
   }
 
@@ -876,19 +1095,30 @@ function Listing({
     else open(item)
   }
 
-  /** Put the items in the project's trash, from which the library offers to take them back. */
+  /**
+   * Put the items in the project's trash, from which the library offers to take them back; the member's own are deleted
+   * for good, so the page asks first.
+   */
   function remove(chosen: Item[]) {
     const targets = outermost(chosen, tree)
     if (!targets.length) return
-    const folderIds = targets.flatMap((item) => (item.kind === 'folder' ? [item.folder.id] : []))
-    const below = new Set(folderIds.flatMap((id) => [...tree.subtree(id)]))
-    mutations.trashItems.mutate({
-      folderIds,
-      documentIds: targets.flatMap((item) => (item.kind === 'file' ? [item.document.id] : [])),
-      inFolders: items.flatMap((i) => (i.kind === 'file' && i.document.folder_id != null && below.has(i.document.folder_id) ? [i.document.id] : [])),
-      names: targets.map(itemName),
-    })
-    unselect(chosen)
+    if (targets.some(isOwn)) setDeleting(targets)
+    else discard(targets)
+  }
+
+  /** The items gone: the member's own for good, the project's into its trash. */
+  function discard(targets: Item[]) {
+    const folderIds = (of: Item[]) => of.flatMap((item) => (item.kind === 'folder' ? [item.folder.id] : []))
+    const documentIds = (of: Item[]) => of.flatMap((item) => (item.kind === 'file' ? [item.document.id] : []))
+    const below = new Set(folderIds(targets).flatMap((id) => [...tree.subtree(id)]))
+    const inFolders = items.flatMap((i) => (i.kind === 'file' && i.document.folder_id != null && below.has(i.document.folder_id) ? [i.document.id] : []))
+    const own = targets.filter(isOwn)
+    const theirs = targets.filter((item) => !isOwn(item))
+    if (own.length) mutations.deleteOwn.mutate({ folderIds: folderIds(own), documentIds: documentIds(own), inFolders })
+    if (theirs.length) {
+      mutations.trashItems.mutate({ folderIds: folderIds(theirs), documentIds: documentIds(theirs), inFolders, names: theirs.map(itemName) })
+    }
+    unselect(targets)
     leaving(targets)
   }
 
@@ -915,7 +1145,7 @@ function Listing({
   /** Move the items into a folder chosen from a list, as a drag does, which the library offers to undo. */
   function move(chosen: Item[], targetId: number | null) {
     const targets = outermost(chosen, tree)
-    mutations.moveItems.mutate({ ...payloadOf(targets), targetId })
+    mutations.moveItems.mutate({ ...payloadOf(targets, targets.every(isOwn)), targetId })
     unselect(chosen)
     leaving(targets)
   }
@@ -978,7 +1208,7 @@ function Listing({
    */
   function chosenMenu(targets: Item[]): MenuItem[] {
     const files = targets.flatMap((item) => (item.kind === 'file' ? [item.document] : []))
-    if (!changes || files.length !== targets.length) return []
+    if (!(changes || targets.every(isOwn)) || files.length !== targets.length) return []
     if (files.length > MAX_CHOSEN) {
       return [{ label: `Choose at most ${MAX_CHOSEN} files to index or export them together`, disabled: true, onSelect: () => {} }]
     }
@@ -1002,30 +1232,59 @@ function Listing({
             },
           ]
         : []),
-      { label: `Export ${files.length} documents`, icon: Download, onSelect: () => mutations.exportChosen.mutate(ids) },
+      // The project's export leaves the member's own out, as it leaves out everything only they see.
+      ...(files.some((document) => document.private)
+        ? []
+        : [{ label: `Export ${files.length} documents`, icon: Download, onSelect: () => mutations.exportChosen.mutate(ids) }]),
+    ]
+  }
+
+  /** "Copy to My files": the project's documents copied into the top of the member's own, to work on alone. */
+  function copyInItem(files: Document[]): MenuItem[] {
+    if (!files.length || files.some((document) => document.private)) return []
+    return [
+      {
+        label: files.length === 1 ? 'Copy to My files' : `Copy ${files.length} documents to My files`,
+        icon: Copy,
+        disabled: !files.every(servable),
+        onSelect: () => mutations.copyIn.mutate({ ids: files.map((document) => document.id), folderId: null }),
+      },
     ]
   }
 
   /** What can be done to the items; for several at once, a chat about them and what the role may change. */
   function itemsMenu(targets: Item[]): MenuItem[] {
+    // The member's own are theirs to change whatever their role; the project's and theirs are never moved together.
+    const own = targets.every(isOwn)
+    const changing = own || (changes && !targets.some(isOwn))
     // Moving is what a drag does, for the keyboard, and for a pointer that cannot drag.
     const moveTo: MenuItem = {
       label: targets.length > 1 ? `Move ${targets.length} items to…` : 'Move to…',
       icon: FolderInput,
-      disabled: placesFor(tree, project.name, payloadOf(outermost(targets, tree))).length === 0,
+      disabled: placesFor(treeOf(own), topOf(own), payloadOf(outermost(targets, tree), own)).length === 0,
       onSelect: () => setMoving(targets),
     }
     const asked = askingMenu(targets)
     if (targets.length > 1) {
-      const changing: MenuItem[] = changes ? [moveTo, { label: `Delete ${targets.length} items`, icon: Trash2, danger: true, onSelect: () => remove(targets) }] : []
-      const groups = [asked, chosenMenu(targets), changing].filter((group) => group.length > 0)
+      const changed: MenuItem[] = changing ? [moveTo, { label: `Delete ${targets.length} items`, icon: Trash2, danger: true, onSelect: () => remove(targets) }] : []
+      // The project's documents chosen together copy into My files whatever the role.
+      const files = targets.flatMap((target) => (target.kind === 'file' ? [target.document] : []))
+      const copies = files.length === targets.length ? copyInItem(files) : []
+      const groups = [asked, chosenMenu(targets), copies, changed].filter((group) => group.length > 0)
       return groups.flatMap((group, index): MenuItem[] => (index > 0 ? ['separator', ...group] : group))
     }
     const [item] = targets
     const rename: MenuItem = { label: 'Rename', icon: Pencil, shortcut: 'F2', onSelect: () => setRenaming(itemKey(item)) }
     const del: MenuItem = { label: 'Delete', icon: Trash2, shortcut: 'Del', danger: true, onSelect: () => remove([item]) }
     if (item.kind === 'folder') {
-      return [{ label: 'Open', onSelect: () => open(item) }, ...asked, ...(changes ? ['separator' as const, rename, moveTo, 'separator' as const, del] : [])]
+      // A folder of the member's own takes what adds to it from its menu, as their heading's does.
+      const adding = mine && folderMenu ? ['separator' as const, ...folderMenu(item.folder.id)] : []
+      return [
+        { label: 'Open', onSelect: () => open(item) },
+        ...asked,
+        ...adding,
+        ...(changing ? ['separator' as const, rename, moveTo, 'separator' as const, del] : []),
+      ]
     }
     const starred = favorites.has(item.document.id)
     const reading: MenuItem[] = [
@@ -1039,7 +1298,7 @@ function Listing({
         onSelect: () => marks.star.mutate({ id: item.document.id, starred: !starred }),
       },
     ]
-    if (!changes) return reading
+    if (!changing) return [...reading, ...copyInItem([item.document])]
     const unfinished = unfinishedStages(item.document)
     // A partly indexed document runs what it went without, once the services for it are back.
     const rest: MenuItem[] = unfinished.length
@@ -1052,21 +1311,30 @@ function Listing({
           },
         ]
       : []
-    const version: MenuItem[] = onPickVersion
-      ? [
-          {
-            label: 'Upload a new version…',
-            icon: FileUp,
-            disabled: item.document.status === 'processing',
-            onSelect: () => onPickVersion(item.document),
-          },
-        ]
-      : []
+    // The member's own takes one while it is read, the read taking the new file; the project's waits.
+    const version: MenuItem[] =
+      own || versions
+        ? [
+            {
+              label: 'Upload a new version…',
+              icon: FileUp,
+              disabled: !own && item.document.status === 'processing',
+              onSelect: () => onPickVersion(item.document),
+            },
+          ]
+        : []
+    // A file crosses by a copy: the project's into My files, any role's; the member's own into the project's, an editor's.
+    const copy: MenuItem[] = own
+      ? editor && !project.sample
+        ? [{ label: 'Copy to project files…', icon: Copy, disabled: !servable(item.document), onSelect: () => setCopying(item.document) }]
+        : []
+      : copyInItem([item.document])
     return [
       ...reading,
       rename,
       moveTo,
       ...version,
+      ...copy,
       ...rest,
       {
         // On a quarantined document this scans it again, for signatures that have changed.
@@ -1158,16 +1426,18 @@ function Listing({
         return goUp()
       case 'F2':
         // The item the cursor is on, selected or not.
-        if (changes && item) {
+        if (item && (changes || isOwn(item))) {
           event.preventDefault()
           setRenaming(keys[index])
         }
         return
-      case 'Delete':
+      case 'Delete': {
         // The selection, else the item the cursor is on.
-        if (!changes) return
+        const targets = selectedItems.length ? selectedItems : item ? [item] : []
+        if (!(changes || targets.every(isOwn))) return
         event.preventDefault()
-        return remove(selectedItems.length ? selectedItems : item ? [item] : [])
+        return remove(targets)
+      }
       case 'Escape':
         setSelected(new Set())
         return
@@ -1180,8 +1450,9 @@ function Listing({
     }
   }
 
+  // Up from the project's folder shown to the one holding it; My files shows its top alone.
   function goUp() {
-    const current = folderId == null ? null : tree.byId.get(folderId)
+    const current = folderId == null || mine ? null : tree.byId.get(folderId)
     if (current) workspace.goToFolder(current.parent_id)
   }
 
@@ -1190,10 +1461,11 @@ function Listing({
     // A folder carries its contents, so anything selected inside a dragged folder stays where it is.
     const dragged = outermost(liveSelected.has(key) ? selectedItems : [item], tree)
     setCursor(key)
-    const payload = payloadOf(dragged)
+    const payload = payloadOf(dragged, mine)
     onDragChange(payload)
     event.dataTransfer.setData(ITEMS_TYPE, JSON.stringify(payload))
-    event.dataTransfer.effectAllowed = 'move'
+    // Moved within its side, copied to the other.
+    event.dataTransfer.effectAllowed = 'copyMove'
   }
 
   function cancelExpand() {
@@ -1203,8 +1475,8 @@ function Listing({
 
   function onFolderDragOver(event: DragEvent, folder: Folder) {
     if (hasItems(event)) {
-      if (!canDropItems(tree, folder.id, dragging.current)) return
-      event.dataTransfer.dropEffect = 'move'
+      if (!canDropItems(tree, folder.id, dragging.current, mine, mine || editor)) return
+      event.dataTransfer.dropEffect = dragging.current?.mine === mine ? 'move' : 'copy'
     } else if (hasFiles(event)) {
       event.dataTransfer.dropEffect = 'copy'
     } else {
@@ -1230,7 +1502,9 @@ function Listing({
       event.preventDefault()
       event.stopPropagation()
       const payload = JSON.parse(event.dataTransfer.getData(ITEMS_TYPE)) as DragPayload
-      if (canDropItems(tree, folder.id, payload)) mutations.moveItems.mutate({ ...payload, targetId: folder.id })
+      if (!canDropItems(tree, folder.id, payload, mine, mine || editor)) return
+      if (payload.mine !== mine) onCopyAcross(payload, folder.id)
+      else mutations.moveItems.mutate({ ...payload, targetId: folder.id })
     } else if (hasFiles(event)) {
       event.preventDefault()
       event.stopPropagation()
@@ -1238,12 +1512,20 @@ function Listing({
     }
   }
 
-  const empty = lines.length === 0 && !creating
+  const loaded = lines.length === 0 && listingResults.every((result) => !result.isPending)
+  const empty = loaded && !creating
   const name = nameOf(place)
   const emptyState = empty &&
-    // A search's files say so in a line, leaving the room to its passages below.
-    (name != null && after !== undefined ? (
-      <p className="px-2 py-1.5 text-[13px] text-muted">{noNameWords({ ...place, name })}</p>
+    // A search's files say so in a line, leaving the room to its passages below; an empty side, in a dashed box under its
+    // heading, so that it is not taken for one closed.
+    (name != null && (after !== undefined || embedded) ? (
+      <p className="px-2 py-1.5 text-[13px] text-muted">{mine ? noMyFileNameWords(name) : noNameWords({ ...place, name })}</p>
+    ) : mine ? (
+      // A line in a dashed box, so that My files, which sit above the project's, take little room while they hold nothing.
+      <p className="flex items-center gap-2 rounded-md border border-dashed border-line px-3 py-2 text-[13px] text-muted">
+        <FolderLock aria-hidden className="size-4 shrink-0" />
+        {NO_MY_FILES}
+      </p>
     ) : flat ? (
       <EmptyState icon={<FolderIcon />} title={emptyPlaceWords(place).title} framed>
         {emptyPlaceWords(place).body}
@@ -1279,7 +1561,9 @@ function Listing({
           mutations.setNotice("A name cannot contain '/'.")
           return
         }
-        mutations.createFolder.mutate({ name: trimmed, parentId: folderId })
+        const parentId = creatingParent === undefined ? folderId : creatingParent
+        mutations.createFolder.mutate({ name: trimmed, parentId, ...(mine ? { mine } : {}) })
+        if (parentId != null) setExpanded(parentId, true)
       }}
       onCancel={() => onCreatingChange(false)}
     />
@@ -1298,16 +1582,18 @@ function Listing({
   }
   const propsOf = (item: Item, depth: number): RowProps => {
     const key = itemKey(item)
+    const changing = changes || isOwn(item)
     return {
       item,
+      id: rowId(key, mine),
       depth,
       expanded: item.kind === 'folder' && openSet.has(item.folder.id),
       selected: liveSelected.has(key),
       selecting: liveSelected.size > 0,
       isCursor: cursor === key,
       renaming: renaming === key,
-      // A flat place holds no folder to drag a file into.
-      movable: changes && !flat,
+      // A flat place holds no folder to drag a file into; a file of either side is dragged to the other to copy it.
+      movable: changing && !flat,
       dropping: dropTarget === key,
       favorite: item.kind === 'file' && favorites.has(item.document.id),
       where: flat && item.kind === 'file' ? whereOf(item.document) : undefined,
@@ -1335,13 +1621,13 @@ function Listing({
         setDropTarget(null)
         cancelExpand()
       },
-      onDragOver: changes && item.kind === 'folder' ? (event) => onFolderDragOver(event, item.folder) : undefined,
+      onDragOver: changing && item.kind === 'folder' ? (event) => onFolderDragOver(event, item.folder) : undefined,
       onDragLeave: (event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
         if (dropTarget === key) setDropTarget(null)
         if (item.kind === 'folder' && expandTimer.current?.id === item.folder.id) cancelExpand()
       },
-      onDrop: changes && item.kind === 'folder' ? (event) => onFolderDrop(event, item.folder) : undefined,
+      onDrop: changing && item.kind === 'folder' ? (event) => onFolderDrop(event, item.folder) : undefined,
       folderCount: item.kind === 'folder' ? (tree.children.get(item.folder.id)?.length ?? 0) + item.folder.document_count : undefined,
     }
   }
@@ -1349,10 +1635,10 @@ function Listing({
   // when its line says so in a row's place.
   const keyboard = {
     ref: list,
-    'aria-label': 'Files',
+    'aria-label': mine ? MY_FILES : 'Files',
     'aria-busy': lines.some((line) => !isEntry(line) && line.gap === 'loading') || undefined,
     'aria-multiselectable': true,
-    'aria-activedescendant': cursor && present.has(cursor) ? rowId(cursor) : undefined,
+    'aria-activedescendant': cursor && present.has(cursor) ? rowId(cursor, mine) : undefined,
     tabIndex: 0,
     // Tabbed into without a cursor, the cursor starts on the first row; a click puts it on its own.
     onFocus: (event: FocusEvent<HTMLDivElement>) => {
@@ -1362,18 +1648,57 @@ function Listing({
     onKeyDown,
   }
   // A click on the empty space keeps the selection, as does the click there that closes a menu (the owner's word of
-  // 2026-11-05): Esc and Clear selection let it go, the boxes and the keys held change it.
+  // 2026-11-05): Esc and Clear selection let it go, the boxes and the keys held change it. A file of My files dropped on
+  // the project's empty space is copied into the folder shown, for an editor; My files' own section takes the drops on
+  // its top (Library).
+  const takesCopies = !mine && !flat && editor && !project.sample
   const background = {
     onContextMenu: (event: MouseEvent) => onContextMenu(event),
+    onDragOver: (event: DragEvent) => {
+      if (!takesCopies || !hasItems(event) || !dragging.current?.mine) return
+      if (!canDropItems(tree, folderId, dragging.current, false, true)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    },
+    onDrop: (event: DragEvent) => {
+      if (!takesCopies || !hasItems(event)) return
+      const payload = JSON.parse(event.dataTransfer.getData(ITEMS_TYPE)) as DragPayload
+      if (!payload.mine || !canDropItems(tree, folderId, payload, false, true)) return
+      event.preventDefault()
+      event.stopPropagation()
+      onCopyAcross(payload, folderId)
+    },
   }
   // What the items selected together offer, from the bar under the listing as from the menu of one of them.
   const selectionMenu = liveSelected.size ? itemsMenu(selectedItems) : []
   const treeRows = lines.map((line) => (isEntry(line) ? <Row key={itemKey(line.item)} {...propsOf(line.item, line.depth)} /> : gapOf(line)))
+  const movingOwn = moving != null && moving.every(isOwn)
   return (
     <>
-      {after === undefined ? (
-        <div {...keyboard} {...background} role="tree" className="group/list min-h-0 flex-1 overflow-y-auto p-2 outline-none">
+      {embedded ? (
+        // A search's files of My files, in the search's one scroller above the project's.
+        <div {...background}>
+          {heading && (
+            <ListingHeading id={mine ? MY_FILES_TOGGLE : undefined}>{heading}</ListingHeading>
+          )}
           {emptyState}
+          {lines.length > 0 && (
+            <div {...keyboard} role="tree" className="group/list outline-none">
+              {treeRows}
+            </div>
+          )}
+          {menu.element}
+        </div>
+      ) : after === undefined && emptyState ? (
+        // Nothing to list: the box says so where the tree would be, a tree holding its rows alone (axe's
+        // aria-required-children), and the right-click on it offers what adds here. My files' line is cut short rather
+        // than scrolled, a scroller needing something to focus (axe's scrollable-region-focusable).
+        <div {...background} className={`min-h-0 flex-1 p-2 ${mine ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          {emptyState}
+          {menu.element}
+        </div>
+      ) : after === undefined ? (
+        <div {...keyboard} {...background} role="tree" className="group/list min-h-0 flex-1 overflow-y-auto p-2 outline-none">
           {ghost}
           {treeRows}
           {menu.element}
@@ -1427,18 +1752,46 @@ function Listing({
       {moving && (
         <MoveDialog
           items={moving}
-          places={placesFor(tree, project.name, payloadOf(outermost(moving, tree)))}
+          places={placesFor(treeOf(movingOwn), topOf(movingOwn), payloadOf(outermost(moving, tree), movingOwn))}
           onMove={(targetId) => move(moving, targetId)}
           onClose={() => setMoving(null)}
+        />
+      )}
+      {deleting && (
+        <Confirm
+          {...ownDeletionQuestion(deleting.map(itemName), deleting.filter((item) => item.kind === 'folder').length)}
+          onConfirm={() => discard(deleting)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {copying && (
+        <CopyDialog
+          file={copying}
+          onCopy={(choice) =>
+            mutations.copyOut.mutate(
+              choice.asVersion ? { ids: [copying.id], folderId: null, asVersion: true } : { ids: [copying.id], folderId: choice.folderId },
+            )
+          }
+          onClose={() => setCopying(null)}
         />
       )}
     </>
   )
 }
 
-/** The heading of a search's project files, above them as My files' is above its own and the passages' above theirs. */
-function ListingHeading({ children }: { children: string }) {
-  return <h2 className="px-2 pb-1.5 text-xs font-semibold text-muted">{children}</h2>
+/** Whether a file may be copied: its malware scan passed it, and it was never flagged. */
+const servable = (document: Document) => scanPassed(document) && document.status !== 'quarantined'
+
+/**
+ * The heading of a search's project files, above them as My files' is above its own and the passages' above theirs.
+ * My files' carries the id its section's heading has, focused once what held the focus is deleted.
+ */
+function ListingHeading({ children, id }: { children: string; id?: string }) {
+  return (
+    <h2 id={id} tabIndex={id ? -1 : undefined} className="px-2 pb-1.5 text-xs font-semibold text-muted outline-none">
+      {children}
+    </h2>
+  )
 }
 
 interface MoveDialogProps {
@@ -1499,11 +1852,12 @@ function placesFor(tree: FolderTree, top: string, payload: DragPayload): Place[]
   return found.filter((place) => canDropItems(tree, place.id, payload))
 }
 
-/** What a drag or a move carries: the folders and files, the folders taking what is in them. */
-function payloadOf(items: Item[]): DragPayload {
+/** What a drag or a move carries: the folders and files, the folders taking what is in them, and which side they are of. */
+function payloadOf(items: Item[], mine: boolean): DragPayload {
   return {
     folderIds: items.flatMap((item) => (item.kind === 'folder' ? [item.folder.id] : [])),
     documentIds: items.flatMap((item) => (item.kind === 'file' ? [item.document.id] : [])),
+    mine,
   }
 }
 
@@ -1536,6 +1890,7 @@ function treeLines(
   listings: Map<number | string | null, ListingResult>,
   rootId: number | null,
   open: Set<number>,
+  side: (folderId: number | null) => ListingPlace,
 ): Line[] {
   const lines: Line[] = []
   const visit = (folderId: number | null, depth: number) => {
@@ -1543,7 +1898,8 @@ function treeLines(
       lines.push({ item: { kind: 'folder', folder }, depth })
       if (open.has(folder.id)) visit(folder.id, depth + 1)
     }
-    lines.push(...listingLines({ folder: folderId }, listings.get(folderId), depth))
+    const place = side(folderId)
+    lines.push(...listingLines(place, listings.get(placeKey(place)), depth))
   }
   visit(rootId, 0)
   return lines
@@ -1569,13 +1925,14 @@ function outermost(items: Item[], tree: FolderTree): Item[] {
   return items.filter((item) => !tree.pathTo(parentOf(item)).some((folder) => folderIds.has(folder.id)))
 }
 
-/** A row's id, which the listing names as the one its cursor is on. */
-function rowId(key: string): string {
-  return `library-${key.replace(':', '-')}`
+/** A row's id, which the listing names as the one its cursor is on; My files' apart, since a place may list one of them too. */
+function rowId(key: string, mine = false): string {
+  return `library-${mine ? 'mine-' : ''}${key.replace(':', '-')}`
 }
 
 interface RowProps {
   item: Item
+  id: string
   /** How far below the shown folder the item sits, which is how far it is indented. */
   depth: number
   /** Whether the reader starred the file. */
@@ -1649,9 +2006,8 @@ function Where({ id, where, className = '' }: { id: string; where: string; class
 }
 
 function Row(props: RowProps) {
-  const { item, depth, expanded, selected, selecting, menuOpen, isCursor, renaming, movable, dropping, folderCount } = props
+  const { item, id, depth, expanded, selected, selecting, menuOpen, isCursor, renaming, movable, dropping, folderCount } = props
   const name = itemName(item)
-  const id = rowId(itemKey(item))
 
   const handlers = {
     role: 'treeitem' as const,

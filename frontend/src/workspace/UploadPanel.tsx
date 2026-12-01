@@ -3,6 +3,7 @@ import { CircleAlert, ShieldAlert, X } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { api } from '../api.ts'
 import { Button, IconButton } from '../components/ui.tsx'
+import { projectTree } from '../focus.ts'
 import { WAITING_REFRESH } from './listing.ts'
 import { useWorkspace } from './state.ts'
 import { files, followAfter, followedBatches, followedKey, pathOf, shareWords, sharesOf, standingOf, summed, wholeOf } from './uploads.ts'
@@ -92,7 +93,7 @@ function Following({ uploads, into, onDismiss }: { uploads: number[]; into: stri
   // The panel goes with the focus on its button: the keyboard goes on from the tree.
   const dismiss = () => {
     onDismiss()
-    window.document.querySelector<HTMLElement>('[role="tree"]')?.focus()
+    projectTree()?.focus()
   }
   return (
     <section aria-label="Upload" className="rounded-md border border-line bg-surface px-3 py-2 text-[13px]">

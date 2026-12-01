@@ -5,7 +5,7 @@ import { StatusDot } from '../components/IndexingStatus.tsx'
 import { useContextMenu } from '../components/useContextMenu.tsx'
 import { focusLibrary } from '../focus.ts'
 import { onMac, tabMoveKeys, tabMoveOf } from '../shortcuts.ts'
-import { fileKind, myFileDownloadItem, myFileKind, originalFileItem } from './files.ts'
+import { fileKind, originalFileItem } from './files.ts'
 import { closedByMenu, droppedAt, moved, tabKey, useWorkspace } from './state.ts'
 import type { OpenTab, TabKey } from './state.ts'
 
@@ -60,8 +60,7 @@ export function TabStrip() {
     const all = closedByMenu(openTabs)
     const index = openTabs.findIndex((open) => tabKey(open) === key)
     const pinned = openTabs[index]?.pinned ?? false
-    const document = tab.myFile ? undefined : workspace.openDocuments.get(tab.id)
-    const file = tab.myFile ? workspace.openMyFiles.get(tab.id) : undefined
+    const document = workspace.openDocuments.get(tab.id)
     menu.open(event, [
       { label: 'Close', shortcut: 'Delete', onSelect: () => workspace.closeTabs([key]) },
       { label: 'Close others', disabled: others.length === 0, onSelect: () => workspace.closeTabs(others) },
@@ -85,14 +84,12 @@ export function TabStrip() {
         onSelect: () => workspace.moveTab(key, index + 1),
       },
       ...(document ? ['separator' as const, originalFileItem(document)] : []),
-      ...(file ? ['separator' as const, myFileDownloadItem(file)] : []),
     ])
   }
 
   function show(key: TabKey) {
     const tab = openTabs.find((open) => tabKey(open) === key)
-    if (tab?.myFile) workspace.openMyFile(tab.id)
-    else if (tab) workspace.openDocument(tab.id, tab.focus ?? null)
+    if (tab) workspace.openDocument(tab.id, tab.focus ?? null)
   }
 
   function close(key: TabKey) {
@@ -210,12 +207,13 @@ export function TabStrip() {
     >
       {openTabs.map((tab, index) => {
         const key = tabKey(tab)
-        const document = tab.myFile ? undefined : workspace.openDocuments.get(tab.id)
-        const file = tab.myFile ? workspace.openMyFiles.get(tab.id) : undefined
+        const document = workspace.openDocuments.get(tab.id)
         const selected = key === activeTab
-        const kind = document ? fileKind(document) : file ? myFileKind(file.kind) : null
+        const kind = document ? fileKind(document) : null
         const Icon = kind?.icon ?? FileText
-        const name = document?.filename ?? file?.name ?? (tab.myFile ? `File ${tab.id}` : `Document ${tab.id}`)
+        const name = document?.filename ?? `Document ${tab.id}`
+        // The member's own, in their My files, which nobody else sees.
+        const own = document?.private ?? false
         // Where the dragged tab would drop: a line at this tab's left edge, or the last's right.
         const mark = gap === index ? DROP_BEFORE : gap === openTabs.length && index === openTabs.length - 1 ? DROP_AFTER : ''
         const width = held?.get(key)
@@ -228,7 +226,7 @@ export function TabStrip() {
             aria-controls={selected ? DOCUMENT_PANEL : undefined}
             aria-keyshortcuts={`Delete ${moveKeys.named}`}
             tabIndex={selected ? 0 : -1}
-            title={document?.title ?? document?.filename ?? file?.name}
+            title={document?.title ?? document?.filename}
             draggable
             onDragStart={(event) => {
               dragged.current = key
@@ -257,10 +255,10 @@ export function TabStrip() {
                 (pl-1, gap-2, mr-1), so that nothing of it is left once both are gone. */}
             <span className={`flex min-w-0 items-center gap-2 overflow-hidden ${NAME_WIDTH}`}>
               <span className="min-w-0 truncate pl-1">{name}</span>
-              {tab.myFile && <span className="sr-only">, in My files</span>}
+              {own && <span className="sr-only">, in My files</span>}
               {tab.pinned && <span className="sr-only">, pinned</span>}
-              {document && <StatusDot document={document} className="mr-1 size-1.5" />}
-              {tab.myFile && <Lock aria-hidden className="mr-1 size-3 shrink-0 text-muted" />}
+              {document && <StatusDot document={document} className={own ? 'size-1.5' : 'mr-1 size-1.5'} />}
+              {own && <Lock aria-hidden className="mr-1 size-3 shrink-0 text-muted" />}
             </span>
             {tab.pinned ? (
               <span

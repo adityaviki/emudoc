@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { searchAllParams } from './api.ts'
+import type { SearchHit } from './api.ts'
 import {
   EMPTY_SEARCH_ALL,
+  groupedHits,
   hitUrl,
   librarySearchPlaceholder,
   narrowsAll,
@@ -76,5 +78,36 @@ describe("the library's search box", () => {
   it("searches the files' names and the documents' text, or within what narrows the passages", () => {
     expect(librarySearchPlaceholder(false)).toBe('Search files by name or content')
     expect(librarySearchPlaceholder(true)).toBe('Search within these documents')
+  })
+})
+
+describe("the library's search's passages", () => {
+  const hit = (passage_id: number, own: boolean): SearchHit => ({
+    passage_id,
+    document_id: passage_id,
+    document_title: `Document ${passage_id}`,
+    doc_type: null,
+    context: '',
+    snippet: [],
+    page_start: null,
+    page_end: null,
+    score: 1,
+    keyword_rank: 1,
+    vector_rank: null,
+    private: own,
+  })
+
+  it('shows the member\'s own under "In My files" above the project\'s, each in its order', () => {
+    const grouped = groupedHits([hit(1, false), hit(2, true), hit(3, false), hit(4, true)])
+    expect(grouped.map(({ heading, hits }) => [heading, hits.map((one) => one.passage_id)])).toEqual([
+      ['In My files', [2, 4]],
+      ['In project files', [1, 3]],
+    ])
+  })
+
+  it('heads nothing while the project\'s are all there are', () => {
+    expect(groupedHits([hit(1, false)])).toEqual([{ heading: null, hits: [hit(1, false)] }])
+    expect(groupedHits([hit(2, true)]).map(({ heading }) => heading)).toEqual(['In My files'])
+    expect(groupedHits([])).toEqual([])
   })
 })

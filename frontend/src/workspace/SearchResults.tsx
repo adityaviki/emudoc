@@ -10,7 +10,7 @@ import { api, pageLabel, sectionPath } from '../api.ts'
 import type { SearchHit } from '../api.ts'
 import { Button, Chip, EmptyState, IconButton, Loading, Notice } from '../components/ui.tsx'
 import { EMPTY_FILTER, MAX_WITHIN, filterParts, filterWords, folderChoices, narrows, withoutPart } from '../library.ts'
-import { EMPTY_SEARCH_ALL, LIBRARY_SEARCH, searchAllUrl } from '../search.ts'
+import { EMPTY_SEARCH_ALL, LIBRARY_SEARCH, groupedHits, searchAllUrl } from '../search.ts'
 import { useDocumentTypes } from './organizing.ts'
 import { SearchFilterDialog } from './Places.tsx'
 import { useWorkspace } from './state.ts'
@@ -101,8 +101,14 @@ export function SearchResults({ search }: { search: WorkspaceSearch }) {
           </div>
         </EmptyState>
       )}
-      {hits.map((hit) => (
-        <Hit key={hit.passage_id} hit={hit} onOpen={() => workspace.openDocument(hit.document_id, { passage: hit.passage_id })} />
+      {/* The member's own passages apart, under "In My files", above the project's, each in its ranking's order. */}
+      {groupedHits(hits).map(({ heading, hits: grouped }) => (
+        <div key={heading ?? 'all'} className="space-y-2">
+          {heading && <h3 className="px-1 text-xs font-semibold text-muted">{heading}</h3>}
+          {grouped.map((hit) => (
+            <Hit key={hit.passage_id} hit={hit} onOpen={() => workspace.openDocument(hit.document_id, { passage: hit.passage_id })} />
+          ))}
+        </div>
       ))}
       {filtering && (
         <SearchFilterEditor
@@ -118,6 +124,7 @@ export function SearchResults({ search }: { search: WorkspaceSearch }) {
 
 /** The passages' heading, which names their section. */
 const PASSAGES_HEADING = 'search-passages'
+
 
 /** The search's filter form, with the types the model gave the project's documents to choose from, asked for as it opens. */
 function SearchFilterEditor(props: Omit<Parameters<typeof SearchFilterDialog>[0], 'types'>) {

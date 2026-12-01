@@ -266,6 +266,10 @@ describe('a row', () => {
       'a Word document, version 3, by the agent in a chat',
     )
     expect(describeDetail(event('my_file_moved', { kind: 'xlsx' }))).toBe('an Excel workbook')
+    // Any file the library takes, since My files were documents, by its extension; a copy of the project's by its document.
+    expect(describeDetail(event('my_file_added', { kind: 'pdf', size_bytes: 9 }))).toBe('a PDF file')
+    expect(describeDetail(event('my_file_deleted', { kind: 'md' }))).toBe('an MD file')
+    expect(describeDetail(event('my_file_added', { kind: 'docx', size_bytes: 9, document: 41 }))).toBe('a Word document, copied from document 41')
   })
 
   it('words a folder of My files deleted by what went with it, never by its name', () => {

@@ -14,6 +14,8 @@ const version = (fields: Partial<DocumentVersion> = {}): DocumentVersion => ({
   uploaded_by: 'Ada',
   served: true,
   has_text: true,
+  by_model: false,
+  note: '',
   ...fields,
 })
 

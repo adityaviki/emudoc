@@ -10,6 +10,8 @@ export interface MoveItems {
   folderIds: number[]
   documentIds: number[]
   targetId: number | null
+  /** Whether they are the member's own, moved among the folders of their My files. */
+  mine?: boolean
 }
 
 export interface TrashItems {
@@ -37,7 +39,7 @@ export function moved(move: MoveItems, folders: Folder[], documents: Document[],
   if (to == null) return null
   const back = new Map<number | null, MoveItems>()
   const from = (targetId: number | null) => {
-    const group = back.get(targetId) ?? { folderIds: [], documentIds: [], targetId }
+    const group = back.get(targetId) ?? { folderIds: [], documentIds: [], targetId, ...(move.mine ? { mine: true } : {}) }
     back.set(targetId, group)
     return group
   }
