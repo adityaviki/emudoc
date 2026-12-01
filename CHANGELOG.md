@@ -16,6 +16,9 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- In the menu that moves you to another project, the project you are in is a highlighted row,
+  lined up with the others, rather than a check mark in front of its name. Menus of choices,
+  such as the library's order, mark the chosen one the same way.
 - The first project you open no longer shows a tour, and the menu behind your initials no longer
   offers "Take the tour".
 - Your team no longer has a name to choose. The setup page asks for the admin's name, address
