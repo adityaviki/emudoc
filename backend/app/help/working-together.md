@@ -3,23 +3,25 @@
 ## My files
 
 The library shows two lists under its search box, each opened and closed by its heading. **My
-files** holds your own Word documents and Excel workbooks in the project, which only you see:
-nobody else does, the owners and admins included. **Project files**, below it, holds
-the documents and folders every member of the project sees.
-Right-click the My files heading or the list's empty space for "Upload files", "Upload a folder"
-and "New folder": keep them in folders of your own as you would in Project files. A folder uploaded brings its Word documents and workbooks with its
-subfolders, and says which other files it left out. Right-click a folder to upload into it, make a
-folder in it, rename it or delete it with everything in it. A file opens in a tab beside the
-documents you have open$my_views, a lock on it saying it is yours alone. Edit it in Word or
-Excel and give it back with "Upload a new version": every version stays, to show or download.
-"Copy to project files" gives the project's members a copy, as a new document or as the next
-version of the document it came from, if you may change the project. Right-click a file in the
-list for all of these, as in Project files: open, download, rename, move it to another folder,
-upload a new version, copy or delete it. Your files are read as the project's documents are, so
-**Search the project** finds them by their names, under "My files" above the project's files it
-finds, and by their text among its passages, and the assistant reads and cites them in your
-chats; nobody else's search or chat finds them. My files are not exported with the project or
-shared by link.
+files** holds your own files in the project, which only you see: nobody else does, the owners and
+admins included. **Project files**, below it, holds the documents and folders every member of the
+project sees. Both lists work the same way, and My files whatever your role: right-click the My
+files heading or its empty space for "Upload files", "Upload a folder" and "New folder", or drop
+files on it; keep them in folders, select several to act on them together, star them, rename them,
+move them, index them again or upload a new version. A file of yours opens in a tab beside the
+documents you have open$my_views, a lock on it saying it is yours alone, and every version stays
+to open or download. Deleting a file or a folder of My files asks first, then deletes it for good,
+rather than putting it in the project's trash.
+
+A file crosses between the two lists as a copy. Drag a document of the project onto My files, or
+choose "Copy to My files" in its menu, to work on a copy of your own. Drag one of yours onto a
+folder of the project, or choose "Copy to project files", to give the project's members a copy,
+as a new document or as the next version of the document it came from, if you may change the
+project. Your files are read as the project's documents are, so **Search the project** finds them
+by their names, under "My files" above the project's files it finds, and by their text, their
+passages "In My files" above the project's, and the assistant reads and cites them in your chats;
+nobody else's search or chat finds them. My files are not exported with the project or shared by
+link.
 
 The assistant writes there for you, whatever your role. Ask in a chat for a letter, a memo or a
 report and it writes the Word document into your My files, its sources as numbered notes, and

@@ -64,11 +64,15 @@ export interface Arrangement {
 /** The library's first order: by name, as the server lists when none is named. */
 export const BY_NAME: Arrangement = { sort: 'name', order: 'asc' }
 
-/** A place as a query key: a folder by its id, the root's null, the others by a word of their own, a search's names alone `named`. */
+/**
+ * A place as a query key: a folder by its id (the member's own folders' ids are no project folder's), the root's null,
+ * the others by a word of their own, a search's names alone `named`; the member's own My files' top `mine`, and their
+ * other places the same word after `mine-`.
+ */
 export function placeKey(place: ListingPlace): number | string | null {
-  if ('folder' in place) return place.folder
-  if ('favorites' in place) return 'favorites'
-  return 'recent' in place ? 'recent' : 'named'
+  if ('folder' in place) return place.folder ?? (place.mine ? 'mine' : null)
+  const word = 'favorites' in place ? 'favorites' : 'recent' in place ? 'recent' : 'named'
+  return place.mine ? `mine-${word}` : word
 }
 
 /** The letters a place's file names are filtered by, or null for none. */
@@ -171,7 +175,7 @@ export function useListings(projectId: number, places: ListingPlace[], arrangeme
           }
           if (settledMeanwhile(listed(held), listed(listing))) {
             const own = JSON.stringify(listingKey(projectId, place, arrangement))
-            void queryClient.invalidateQueries({ queryKey: ['folders', projectId], exact: true })
+            void queryClient.invalidateQueries({ queryKey: ['folders', projectId] })
             void queryClient.invalidateQueries({
               queryKey: listingsKey(projectId),
               predicate: (query) => JSON.stringify(query.queryKey) !== own,

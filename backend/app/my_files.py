@@ -10,13 +10,17 @@ the project's library (app/api/my_files.py). Its folders are folders with the sa
 at the top of their My files or in one another, beside the project's at its root yet named apart
 from them (app/folders.py).
 
-The page reaches them through the routes of app/api/my_files.py, and the agent writes and edits
-the Word documents and Excel workbooks among them (app/agent/writing.py): a file added is an
-upload of the member's own (`take_files` with `Own`), a change a version (`take_version`), each
+The page lists, opens, renames, moves, stars and indexes them through the document and folder
+routes, as the project's (the `Changeable…` dependencies in app/api/deps.py), and adds and copies
+them through those of app/api/my_files.py; the agent writes and edits the Word documents and Excel
+workbooks among them (app/agent/writing.py). A file added is an upload of the member's own of any
+type the library takes (`take_files` with `Own`), a change a version (`take_version`), each
 version's words of what changed kept with it (`change_note`, "Uploaded" for the member's own, the
 agent's otherwise). One the agent wrote needs no malware scan; the member's own upload is scanned
 as any is, and read and shown only once its scan passed. A file or a folder deleted is deleted for
-good, with its files; one of a member who leaves the organisation goes with their membership.
+good, with its files, never put in the project's trash; one of a member who leaves the
+organisation goes with their membership. The audit log names a file by its kind and id and a folder
+by its id, never their names, which are their member's own (`audit_own`, `audit_own_folder`).
 
 Every function here reads and writes as the member, whoever calls it (`seen_by`), since their
 own are hidden from every statement that does not name them.
@@ -27,16 +31,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
 
+from fastapi import Request
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.folders import (
-    NAME_LENGTH,
-    PATH_SEPARATOR,
-    folder_name_taken,
-    folder_names,
-    subtree_ids,
-)
+from app.accounts import Account
+from app.audit import audit
+from app.folders import PATH_SEPARATOR, folder_names, subtree_ids
 from app.models import Document, DocumentVersion, Folder, Project
 from app.private_documents import seen_by
 from app.scanning import scan_passed
@@ -55,20 +56,15 @@ KINDS = {media_type: kind for kind, media_type in MEDIA_TYPES.items()}
 KIND_NAMES = {"docx": "Word document", "xlsx": "Excel workbook"}
 # How long a file's name may be before its extension.
 NAME_CHARS = 200
-# What a member's own upload says it changed, in the versions' list.
+# What a member's own upload says it changed, in the versions' list, and a copy of a document of
+# the project's library.
 UPLOADED = "Uploaded"
+COPIED_IN = "Copied from the project's files"
 
-WRONG_KIND = (
-    "My files keeps Word documents (.docx) and Excel workbooks (.xlsx). Save this file as one of "
-    "them, then upload it again."
-)
-OTHER_KIND = "This file is a {kind}, so its new version must be one too: a {suffix} file."
 SAVED_MEANWHILE = (
     "A newer version of this file was added meanwhile. Look at it, then upload yours again to keep "
     "it as the newest."
 )
-FOLDER_NAME = 'A folder\'s name cannot be empty, "." or "..", or hold a "/". Choose another.'
-FOLDER_TAKEN = "A folder named “{name}” is here already. Choose another name."
 NO_FOLDER = "That folder is no longer in your My files. Choose another."
 # What a refusal of a version is answered with, by its label, as the library's is.
 REFUSED = {"too_large": 413, "duplicate": 409, "indexing": 409}
@@ -85,7 +81,8 @@ class Refused(Exception):
 
 
 def kind_of(name: str) -> str | None:
-    """The kind of file a name's extension says, None for one My files does not keep."""
+    """The kind of file a name's extension says, None for neither a Word document nor a workbook,
+    which the agent's writing tools leave alone."""
     return {".docx": "docx", ".xlsx": "xlsx"}.get(Path(name).suffix.lower())
 
 
@@ -95,12 +92,13 @@ def kind_of_document(document: Document) -> str | None:
     return KINDS.get(document.mime_type)
 
 
-def own_name(name: str, kind: str) -> str:
+def own_name(name: str, kind: str | None = None) -> str:
     """The name a file is kept under: its own, without folders, cut to NAME_CHARS, with the
-    extension of its kind whatever was typed."""
+    extension of `kind` whatever was typed, or without one its own."""
     typed = Path(name).name.strip()
-    stem = Path(typed).stem if Path(typed).suffix.lower() == f".{kind}" else typed
-    return f"{stem[:NAME_CHARS].strip() or 'Untitled'}.{kind}"
+    suffix = f".{kind}" if kind else Path(typed).suffix
+    stem = typed[: -len(suffix)] if suffix and typed.lower().endswith(suffix.lower()) else typed
+    return f"{stem[:NAME_CHARS].strip() or 'Untitled'}{suffix}"
 
 
 def servable(document: Document) -> bool:
@@ -209,46 +207,6 @@ def own_folder(
     return folder
 
 
-def make_folder(
-    session: Session, project: Project, user_id: int, parent_id: int | None, name: str
-) -> Folder:
-    """Make a folder in the member's My files in the project, in `parent_id` or at the top, and
-    commit; raises `Refused` with nothing written for a name taken there, whatever its case."""
-    with seen_by(user_id):
-        own_folder(session, project.id, user_id, parent_id)
-        cleaned = _folder_name(name)
-        if folder_name_taken(session, project.id, parent_id, cleaned, owner_id=user_id):
-            raise Refused(FOLDER_TAKEN.format(name=cleaned), 409)
-        folder = Folder(project_id=project.id, parent_id=parent_id, owner_id=user_id, name=cleaned)
-        session.add(folder)
-        session.commit()
-    return folder
-
-
-def rename_folder(session: Session, folder: Folder, name: str) -> None:
-    """Give the folder a new name no other folder beside it carries, and commit."""
-    cleaned = _folder_name(name)
-    with seen_by(folder.owner_id):
-        if folder_name_taken(
-            session,
-            folder.project_id,
-            folder.parent_id,
-            cleaned,
-            exclude_id=folder.id,
-            owner_id=folder.owner_id,
-        ):
-            raise Refused(FOLDER_TAKEN.format(name=cleaned), 409)
-        folder.name = cleaned
-        session.commit()
-
-
-def move_file(session: Session, document: Document, folder_id: int | None) -> None:
-    """Put the file into another of its member's folders, or at the top, and commit."""
-    own_folder(session, document.project_id, document.owner_id, folder_id)
-    document.folder_id = folder_id
-    session.commit()
-
-
 def delete_folder(session: Session, storage: Storage, folder: Folder) -> tuple[int, int]:
     """Delete the folder for good with the folders and files in it, then the files' stored files,
     as `delete_file` does a file's; returns how many folders were inside and how many files."""
@@ -280,15 +238,13 @@ def add_file(
     path: str = "",
 ) -> Document:
     """Keep `upload`, named `name`, as a new file of the member's My files in the project and
-    commit, an upload of theirs indexed as any; raises `Refused` with nothing written.
+    commit, an upload of theirs indexed as any, of any type the library takes; raises `Refused`
+    with nothing written, with the sentence an upload's refusal has.
     `by_model` says the agent wrote it, which needs no scan; `answer` is the answer that made it
     and which of its files it is (app/agent/writing.py). It goes into the member's folder
     `folder_id`, or the top for none, and below it into the folders `path` names
     ("Letters/2026", a folder's file uploaded with its folders), each made where none of its
     name is. `audited(document, size)` writes its audit row in its commit."""
-    kind = kind_of(name)
-    if kind is None:
-        raise Refused(WRONG_KIND)
     with seen_by(user_id):
         own_folder(session, project.id, user_id, folder_id)
         folders = folder_names(path) if path else []
@@ -297,7 +253,7 @@ def add_file(
             storage,
             project,
             folder_id,
-            [Incoming(own_name(name, kind), folders, upload)],
+            [Incoming(own_name(name, kind_of(name)), folders, upload)],
             user_id=user_id,
             audited=audited,
             own=Own(
@@ -329,15 +285,11 @@ def add_version(
     base: int | None = None,
 ) -> DocumentVersion:
     """Keep `upload` as the file's next version and commit; raises `Refused` with nothing
-    written. `name`, when given, must name a file of the file's kind; `base` is the version the
-    member worked from, refused when another was added meanwhile. A file being indexed is read
-    again from the new version at once. `audited(action, detail)` writes its audit row."""
-    kind = kind_of_document(document)
-    if kind is None:
-        raise Refused(WRONG_KIND)
-    suffix = f".{kind}"
-    if name is not None and kind_of(name) != kind:
-        raise Refused(OTHER_KIND.format(kind=KIND_NAMES[kind], suffix=suffix))
+    written. `name`, the file uploaded's, gives the file its extension, as a project's document
+    takes a new version of another type (app/versions.py); the agent's edits keep the file's own.
+    `base` is the version the member worked from, refused when another was added meanwhile. A
+    file being indexed is read again from the new version at once. `audited(action, detail)`
+    writes its audit row."""
     project = session.get_one(Project, document.project_id)
     with seen_by(user_id):
         # One version at a time, so that two uploads at once never take the same number; the
@@ -352,7 +304,7 @@ def add_version(
                 storage,
                 project,
                 document,
-                document.filename,
+                name or document.filename,
                 upload,
                 user_id=user_id,
                 audited=audited,
@@ -363,13 +315,6 @@ def add_version(
         except VersionRefused as refused:
             session.rollback()
             raise Refused(refused.reason, REFUSED.get(refused.label, 400)) from None
-
-
-def rename(session: Session, document: Document, name: str) -> None:
-    """Give the file a new name, keeping the extension of its kind, and commit."""
-    kind = kind_of_document(document) or Path(document.filename).suffix.lstrip(".")
-    document.filename = own_name(name, kind)
-    session.commit()
 
 
 def delete_file(session: Session, storage: Storage, document: Document) -> None:
@@ -417,10 +362,48 @@ def _discard(storage: Storage, prefixes: set[str]) -> None:
             log.warning("Could not delete the files of a file in My files at %s: %s", prefix, error)
 
 
-def _folder_name(name: str) -> str:
-    """A folder's name with its spaces tidied, as the project's folders' are; raises `Refused`
-    for one no folder can take."""
-    cleaned = " ".join(name.split())
-    if cleaned in ("", ".", "..") or PATH_SEPARATOR in cleaned or len(cleaned) > NAME_LENGTH:
-        raise Refused(FOLDER_NAME)
-    return cleaned
+def audit_own(
+    session: Session,
+    account: Account,
+    request: Request | None,
+    action: str,
+    file: Document,
+    **detail,
+) -> None:
+    """A row of the organisation's audit log about a file of the member's My files, by its kind
+    and id, never its name; the caller commits."""
+    audit(
+        session,
+        account,
+        request,
+        action,
+        project_id=file.project_id,
+        target=("my_file", file.id),
+        detail={"kind": kind_of_document(file) or _suffix(file.filename), **detail},
+    )
+
+
+def audit_own_folder(
+    session: Session,
+    account: Account,
+    request: Request | None,
+    action: str,
+    folder: Folder,
+    **detail,
+) -> None:
+    """A row of the organisation's audit log about a folder of the member's My files, by its id
+    alone; the caller commits."""
+    audit(
+        session,
+        account,
+        request,
+        action,
+        project_id=folder.project_id,
+        target=("my_folder", folder.id),
+        detail=detail or None,
+    )
+
+
+def _suffix(name: str) -> str | None:
+    """A file's extension without its point, as a kind the audit log reads: "pdf"."""
+    return Path(name).suffix.lstrip(".").lower() or None

@@ -119,7 +119,9 @@ def world(client, session, services, sample_pdf, account, make_account, monkeypa
     letter = [("files", ("Letter.docx", word("Dear Acme,")))]
     my_file = client.post(f"/api/projects/{project['id']}/my-files", files=letter)
     assert my_file.status_code == 201, my_file.text
-    my_folder = client.post(f"/api/projects/{project['id']}/my-folders", json={"name": "Letters"})
+    my_folder = client.post(
+        f"/api/projects/{project['id']}/folders", json={"name": "Letters", "mine": True}
+    )
     assert my_folder.status_code == 201, my_folder.text
     for path in (
         f"/api/folders/{trashed_folder['id']}",
@@ -148,7 +150,7 @@ def world(client, session, services, sample_pdf, account, make_account, monkeypa
         connector.id,
         hook.json()["id"],
         link.json()["id"],
-        my_file.json()["files"][0]["id"],
+        my_file.json()["documents"][0]["id"],
         my_folder.json()["id"],
     )
 
@@ -385,32 +387,42 @@ def members(w: World) -> list[Route]:
 
 
 def keeps(w: World) -> list[Route]:
-    """A reader's own My files in the project (test_my_files.py): their list and a file kept
-    there, which a viewer keeps too, since it changes nothing the members share."""
+    """A reader's own My files in the project (test_my_files.py): their files and folders, a
+    file kept there, a folder made and a document of the project's copied in, which a viewer
+    does too, since it changes nothing the members share."""
     letter = [("files", ("Notes.docx", word("My notes.")))]
+    project = f"/api/projects/{w.project_id}"
     return [
-        ("GET", f"/api/projects/{w.project_id}/my-files", {}),
-        ("POST", f"/api/projects/{w.project_id}/my-files", {"files": letter}),
-        ("POST", f"/api/projects/{w.project_id}/my-folders", {"json": {"name": "Mine"}}),
+        ("GET", f"{project}/documents?mine=true", {}),
+        ("GET", f"{project}/folders?mine=true", {}),
+        ("POST", f"{project}/my-files", {"files": letter}),
+        ("POST", f"{project}/folders", {"json": {"name": "Mine", "mine": True}}),
+        ("POST", f"/api/documents/{w.document_id}/copy-to-my-files", {"json": {}}),
     ]
 
 
 def own_files(w: World) -> list[Route]:
-    """The routes that name a file or a folder of the owner's My files, which nobody else finds,
-    the organisation's admins included."""
-    file = f"/api/my-files/{w.my_file_id}"
+    """The routes that name a document or a folder of the owner's My files, which nobody else
+    finds, the organisation's admins included: the project's documents' and folders' own, which
+    take the member's own, and the copy into the library."""
+    file = f"/api/documents/{w.my_file_id}"
     version = {"file": ("Letter.docx", word("Dear Acme, again."))}
     return [
         ("GET", file, {}),
-        ("PATCH", file, {"json": {"name": "Mine"}}),
+        ("GET", f"{file}/file", {}),
+        ("GET", f"{file}/versions", {}),
+        ("PATCH", file, {"json": {"filename": "Mine.docx"}}),
+        ("PATCH", f"{file}/details", {"json": {"title": "Mine"}}),
+        ("PUT", f"{file}/note", {"json": {"text": "Mine."}}),
+        ("PUT", f"{file}/favorite", {}),
+        ("PUT", f"{file}/visit", {}),
+        ("POST", f"{file}/reprocess", {}),
         ("POST", f"{file}/versions", {"files": version}),
-        ("GET", f"{file}/versions/1/file", {}),
-        ("GET", f"{file}/versions/1/pages/1.png", {}),
-        ("POST", f"{file}/versions/1/view", {}),
-        ("POST", f"{file}/copy", {"json": {}}),
+        ("POST", f"{file}/view", {}),
+        ("POST", f"/api/my-files/{w.my_file_id}/copy", {"json": {}}),
         ("DELETE", file, {}),
-        ("PATCH", f"/api/my-folders/{w.my_folder_id}", {"json": {"name": "Mine"}}),
-        ("DELETE", f"/api/my-folders/{w.my_folder_id}", {}),
+        ("PATCH", f"/api/folders/{w.my_folder_id}", {"json": {"name": "Mine"}}),
+        ("DELETE", f"/api/folders/{w.my_folder_id}", {}),
     ]
 
 

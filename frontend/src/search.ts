@@ -3,8 +3,9 @@
 // (components/HeaderSearch.tsx) to a page of its own at /search: its address, what narrows it in words, and where a hit
 // opens.
 
-import type { Project, SearchAllFilter, SearchAllHit } from './api.ts'
+import type { Project, SearchAllFilter, SearchAllHit, SearchHit } from './api.ts'
 import { EMPTY_FILTER, datesProblem, filterParts, listed } from './library.ts'
+import { MY_FILES } from './myFiles.ts'
 import { buildWorkspaceUrl } from './workspace/url.ts'
 
 export const SEARCH_PATH = '/search'
@@ -98,7 +99,6 @@ export function hitUrl(hit: Pick<SearchAllHit, 'project_id' | 'document_id' | 'p
     projectId: hit.project_id,
     library: { folderId: null },
     document: { id: hit.document_id, focus: { passage: hit.passage_id } },
-    myFile: null,
     chatId: null,
     about: null,
   })
@@ -109,3 +109,17 @@ export function hitUrl(hit: Pick<SearchAllHit, 'project_id' | 'document_id' | 'p
  * search's filter narrows its passages, within those documents.
  */
 export const librarySearchPlaceholder = (narrowed: boolean) => (narrowed ? 'Search within these documents' : 'Search files by name or content')
+
+/**
+ * The hits as the section shows them: the member's own, in their My files, under "In My files" and the project's under
+ * "In project files" while there are both; one group without a heading while there are only the project's.
+ */
+export function groupedHits(hits: SearchHit[]): { heading: string | null; hits: SearchHit[] }[] {
+  const own = hits.filter((hit) => hit.private)
+  const theirs = hits.filter((hit) => !hit.private)
+  if (!own.length) return theirs.length ? [{ heading: null, hits: theirs }] : []
+  return [
+    { heading: `In ${MY_FILES}`, hits: own },
+    ...(theirs.length ? [{ heading: 'In project files', hits: theirs }] : []),
+  ]
+}

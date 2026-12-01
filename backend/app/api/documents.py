@@ -32,15 +32,18 @@ from app.accounts import Account
 from app.api.auth import app_url
 from app.api.deps import (
     AccountDep,
+    ChangeableDocumentDep,
     DocumentDep,
-    EditableDocumentDep,
     EditableProjectDep,
     PassageDep,
     ProjectDep,
+    SeenDocumentDep,
     ServicesDep,
     SessionDep,
     WorkerDep,
     limited,
+    refuse_viewer,
+    see_own,
 )
 from app.api.folders import resolve_folder
 from app.api.query import fact_out
@@ -69,7 +72,7 @@ from app.models import (
     Project,
     Section,
 )
-from app.my_files import KINDS
+from app.my_files import KINDS, audit_own, delete_file
 from app.notices import NOT_INDEXED, record_upload, settle_upload
 from app.parsing import IMAGE_TYPES, PAGE_TYPES, FileTooLarge
 from app.parsing.images import open_image
@@ -560,20 +563,32 @@ def get_document(document: DocumentDep):
 
 
 @router.patch("/documents/{document_id}", response_model=DocumentOut)
-def update_document(document: EditableDocumentDep, body: DocumentPatch, session: SessionDep):
-    """Rename the document, move it to another folder, or both."""
+def update_document(
+    document: ChangeableDocumentDep,
+    body: DocumentPatch,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+):
+    """Rename the document, move it to another folder, or both: a document of the project's
+    among the project's folders, a member's own among theirs (404 for a folder of the other
+    side: a copy is how one crosses, app/api/my_files.py). A member's own is audited by its id,
+    as their My files are."""
     project = session.get(Project, document.project_id)
+    owner_id = document.owner_id
     folder_id = document.folder_id
     if "folder_id" in body.model_fields_set:
-        folder = resolve_folder(session, project, body.folder_id)
+        folder = resolve_folder(session, project, body.folder_id, owner_id)
         folder_id = folder.id if folder else None
     filename = document.filename
     if body.filename is not None:
         filename = renamed(document.filename, body.filename)
-    if (filename, folder_id) != (document.filename, document.folder_id):
+    moved, named = folder_id != document.folder_id, filename != document.filename
+    if moved or named:
         clash = session.scalar(
             select(Document.id).where(
                 Document.project_id == project.id,
+                owned_by(Document.owner_id, owner_id),
                 Document.folder_id == folder_id,
                 Document.deleted_at.is_(None),
                 func.lower(Document.filename) == filename.lower(),
@@ -584,12 +599,17 @@ def update_document(document: EditableDocumentDep, body: DocumentPatch, session:
             raise HTTPException(409, f"A file named {filename!r} already exists here")
     document.filename = filename
     document.folder_id = folder_id
+    if owner_id is not None:
+        if moved:
+            audit_own(session, account, request, "my_file_moved", document)
+        if named:
+            audit_own(session, account, request, "my_file_renamed", document)
     session.commit()
     return document
 
 
 @router.patch("/documents/{document_id}/details", response_model=DocumentOut)
-def change_details(document: EditableDocumentDep, body: DocumentDetailsIn, session: SessionDep):
+def change_details(document: ChangeableDocumentDep, body: DocumentDetailsIn, session: SessionDep):
     """Set the document's title, kind, date or language as the member's, which later readings
     keep, or take what the reading found again (app/details.py)."""
     given = {
@@ -618,9 +638,19 @@ def renamed(current: str, requested: str) -> str:
 
 @router.delete("/documents/{document_id}", status_code=204)
 def delete_document(
-    document: EditableDocumentDep, session: SessionDep, account: AccountDep, request: Request
+    document: ChangeableDocumentDep,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+    services: ServicesDep,
 ):
-    """Put the document in the project's trash, where nothing reads it until it is restored."""
+    """Put the document in the project's trash, where nothing reads it until it is restored; a
+    member's own, in their My files, is deleted for good with its versions (app/my_files.py),
+    the page asking first, since the project's trash is what the members share."""
+    if document.owner_id is not None:
+        audit_own(session, account, request, "my_file_deleted", document)
+        delete_file(session, services.storage, document)
+        return
     audit(
         session,
         account,
@@ -636,7 +666,7 @@ def delete_document(
 
 @router.post("/documents/{document_id}/reprocess", response_model=DocumentOut, status_code=202)
 def reprocess_document(
-    document: EditableDocumentDep,
+    document: ChangeableDocumentDep,
     session: SessionDep,
     worker: WorkerDep,
     from_stage: Stage = "parse",
@@ -657,20 +687,25 @@ def reprocess_document(
     "/projects/{project_id}/documents/reprocess",
     response_model=DocumentsReprocessOut,
     status_code=202,
+    dependencies=[Depends(see_own)],
 )
 def reprocess_documents(
-    project: EditableProjectDep,
+    project: ProjectDep,
     body: DocumentsReprocessIn,
     session: SessionDep,
     worker: WorkerDep,
+    account: AccountDep,
 ):
     """Index the documents chosen in the library again, each as its own "Index again" (from
     `from_stage`) or "Index the rest" (without one) would, behind fresh uploads as the project's
     "Index the rest" is. One being indexed right now is left to its run and counted, where its
-    own route refuses it, so that the others still go."""
+    own route refuses it, so that the others still go. The member's own may be among them, which
+    a viewer indexes too; one of the project's needs a member or better."""
     documents = chosen_documents(session, project.id, body.document_ids, lock=True)
     if documents is None:
         raise HTTPException(404, NOT_CHOSEN)
+    if any(document.owner_id is None for document in documents):
+        refuse_viewer(account)
     queued, skipped = [], 0
     for document in documents:
         if document.status == "processing":
@@ -734,10 +769,11 @@ def downloaded(
     document: Document, version: int | None = None, filename: str | None = None
 ) -> tuple[str, tuple[str, int], dict]:
     """The audit row of a file that leaves, its action, target and detail: the document's by its
-    name, or a member's own by its id alone, as their My files' are (app/api/my_files.py), its
-    name being theirs."""
+    name, or a member's own by its id alone, as their My files' are (`audit_own`), its name
+    being theirs."""
     if document.owner_id is not None:
-        detail = {"kind": KINDS.get(document.mime_type)}
+        kind = KINDS.get(document.mime_type) or Path(document.filename).suffix[1:].lower()
+        detail = {"kind": kind}
         if version is not None:
             detail["version"] = version
         return "my_file_downloaded", ("my_file", document.id), detail
@@ -817,7 +853,7 @@ def drawn_from(document: Document) -> tuple[str, int] | None:
 
 
 @router.post("/documents/{document_id}/view", response_model=DocumentOut)
-def make_view(document: DocumentDep, services: ServicesDep, session: SessionDep) -> Document:
+def make_view(document: SeenDocumentDep, services: ServicesDep, session: SessionDep) -> Document:
     """Have the document's view made (app/conversion.py): one it never had, as a member opens it
     (a document from before the converter answered), or one that failed, from "Try again". Any
     member who reads the project may, a viewer too: it changes nothing of the project, only

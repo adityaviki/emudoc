@@ -20,9 +20,12 @@ export function versionName(version: DocumentVersion): string {
 export function versionWords(version: DocumentVersion): string {
   const pages = version.page_count ? `${version.page_count} page${version.page_count === 1 ? '' : 's'}` : null
   const by = version.uploaded_by ? ` by ${version.uploaded_by}` : ''
-  return [version.filename, formatSize(version.size_bytes), pages, `uploaded${by} on ${formatDateTime(version.uploaded_at)}`]
-    .filter(Boolean)
-    .join(' · ')
+  // A file of My files the agent wrote says so, and what it changed, in the agent's words.
+  const made = version.by_model
+    ? `written by the agent on ${formatDateTime(version.uploaded_at)}`
+    : `uploaded${by} on ${formatDateTime(version.uploaded_at)}`
+  const note = version.by_model && version.note ? version.note : null
+  return [version.filename, formatSize(version.size_bytes), pages, made, note].filter(Boolean).join(' · ')
 }
 
 /** Why an earlier version's file or text is not offered. */

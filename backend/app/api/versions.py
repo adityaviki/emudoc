@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 from app.api.auth import app_url
 from app.api.deps import (
     AccountDep,
+    ChangeableDocumentDep,
     DocumentDep,
-    EditableDocumentDep,
     ServicesDep,
     SessionDep,
     WorkerDep,
@@ -19,6 +19,7 @@ from app.api.deps import (
 from app.api.documents import MISSING_FILE, downloaded
 from app.audit import audit
 from app.models import Document, DocumentVersion, Project, Upload, User
+from app.my_files import Refused, add_version, audit_own
 from app.notices import record_upload, settle_upload
 from app.parsing import IMAGE_TYPES
 from app.ratelimit import UPLOADS
@@ -55,6 +56,8 @@ def list_versions(document: DocumentDep, session: SessionDep):
             DocumentVersion.scan_passed,
             func.jsonb_array_length(DocumentVersion.blocks) > 0,
             User.name,
+            DocumentVersion.by_model,
+            DocumentVersion.change_note,
         )
         .outerjoin(Upload, Upload.id == DocumentVersion.upload_id)
         .outerjoin(User, User.id == Upload.user_id)
@@ -77,6 +80,8 @@ def list_versions(document: DocumentDep, session: SessionDep):
         uploaded_by=uploader,
         served=scan_passed(document) and document.status != "quarantined",
         has_text=document.stages.get("parse", {}).get("status") == "done",
+        by_model=document.by_model,
+        note=document.change_note,
     )
     return [
         current,
@@ -92,6 +97,8 @@ def list_versions(document: DocumentDep, session: SessionDep):
                 uploaded_by=name,
                 served=served,
                 has_text=has_text,
+                by_model=by_model,
+                note=note,
             )
             for (
                 number,
@@ -103,6 +110,8 @@ def list_versions(document: DocumentDep, session: SessionDep):
                 served,
                 has_text,
                 name,
+                by_model,
+                note,
             ) in earlier
         ),
     ]
@@ -115,7 +124,7 @@ def list_versions(document: DocumentDep, session: SessionDep):
     dependencies=[Depends(limited(UPLOADS))],
 )
 def upload_version(
-    document: EditableDocumentDep,
+    document: ChangeableDocumentDep,
     file: UploadFile,
     session: SessionDep,
     services: ServicesDep,
@@ -126,7 +135,12 @@ def upload_version(
     """Give the document a new file, which it reads in the earlier one's place, keeping the
     earlier one as a version to open and download. Refused, with nothing changed, for a file an
     upload would refuse (400, 413), for the bytes of a file the project holds (409), while the
-    document is being indexed (409); the sample project's documents take none (409)."""
+    document is being indexed (409); the sample project's documents take none (409). A member's
+    own, in their My files, takes one whatever their role and wherever it is, an indexing under
+    way giving way to it, as the agent's edits do (app/my_files.py); it makes no upload, whose
+    notice is the project's."""
+    if document.owner_id is not None:
+        return _own_version(document, file, session, services, worker, account, request)
     project = session.get(Project, document.project_id)
     if project.sample:
         raise HTTPException(409, SAMPLE_VERSIONS)
@@ -160,6 +174,46 @@ def upload_version(
     if upload_id := record_upload(session, project.id, account.user.id, [document.id]):
         session.commit()
         settle_upload(session, upload_id, app_url(request))
+    if worker:
+        worker.notify()
+    session.refresh(document)
+    return document
+
+
+def _own_version(
+    document: Document,
+    file: UploadFile,
+    session: Session,
+    services,
+    worker,
+    account,
+    request: Request,
+) -> Document:
+    """A new version of the member's own document, audited by its id as their My files are."""
+
+    def audited(action: str, detail: dict) -> None:
+        audit_own(
+            session,
+            account,
+            request,
+            "my_file_version_added",
+            document,
+            version=detail["version"],
+            size_bytes=detail["size_bytes"],
+        )
+
+    try:
+        add_version(
+            session,
+            services.storage,
+            document,
+            account.user.id,
+            file.file,
+            audited=audited,
+            name=file.filename or document.filename,
+        )
+    except Refused as refused:
+        raise HTTPException(refused.status, refused.reason) from None
     if worker:
         worker.notify()
     session.refresh(document)

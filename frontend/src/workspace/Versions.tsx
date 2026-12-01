@@ -20,8 +20,9 @@ import { useWorkspace } from './state.ts'
 export function VersionsDialog({ document, onClose }: { document: Document; onClose: () => void }) {
   const me = useMe()
   const { project } = useWorkspace()
-  // The sample project's documents are Emudoc's own and take no new file.
-  const changes = mayChange(me.role) && !project.sample
+  // The sample project's documents are Emudoc's own and take no new file; the member's own, in their My files, take one
+  // whatever their role, wherever they are.
+  const changes = document.private || (mayChange(me.role) && !project.sample)
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const picker = useRef<HTMLInputElement>(null)

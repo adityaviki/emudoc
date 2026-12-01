@@ -1,10 +1,9 @@
 import { Download, ExternalLink, FileCode, FileImage, FileSpreadsheet, FileText, FileType, Presentation } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { fileUrl, isImage, isPdf, isSheet, myFileUrl } from '../api.ts'
-import type { Document, MyFile, MyFileKind } from '../api.ts'
+import { fileUrl, isImage, isPdf, isSheet } from '../api.ts'
+import type { Document } from '../api.ts'
 import type { MenuItem } from '../components/Menu.tsx'
 import { scanPassed } from '../indexing.ts'
-import { servable } from '../myFiles.ts'
 
 /** How a kind of file is drawn: its icon, the colour class for it, and a short name. */
 export interface FileKind {
@@ -36,11 +35,6 @@ export function fileKind(document: Document): FileKind {
   return KINDS.text
 }
 
-/** How a file of My files is drawn, as the library draws a document of its kind. */
-export function myFileKind(kind: MyFileKind): FileKind {
-  return kind === 'xlsx' ? KINDS.sheet : KINDS.word
-}
-
 /**
  * How the original file is offered. An image opens in a new tab; any other file downloads, since
  * the API serves it as an attachment rather than let a browser's viewer run what a PDF can carry
@@ -65,21 +59,6 @@ export function originalFileItem(document: Document): MenuItem {
     onSelect: () => {
       const anchor = window.document.createElement('a')
       Object.assign(anchor, link)
-      anchor.click()
-    },
-  }
-}
-
-/** A file of My files' newest version downloaded, once it may be: its tab's menu's last item, and its row's. */
-export function myFileDownloadItem(file: MyFile): MenuItem {
-  return {
-    label: 'Download',
-    icon: Download,
-    disabled: !servable(file.latest),
-    // Followed as a click on the link would be, so the download leaves the page where it is.
-    onSelect: () => {
-      const anchor = window.document.createElement('a')
-      Object.assign(anchor, { href: myFileUrl(file.id, file.latest.number), download: '' })
       anchor.click()
     },
   }

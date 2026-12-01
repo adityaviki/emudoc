@@ -269,7 +269,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await documentTab.focus()
     await page.keyboard.press('Delete')
     await expect(documentTab).toHaveCount(0)
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
   })
 
   await test.step('ask, stop the answer while the model thinks, try it again and get an answer that cites the contract', async () => {
@@ -316,7 +316,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const text = page.getByRole('region', { name: 'Text of service-contract.md' })
     const around = [
       page.getByRole('banner'),
-      page.getByRole('tree', { name: 'Files' }),
+      page.getByRole('tree', { name: 'Files', exact: true }),
       page.getByRole('tablist', { name: 'Open documents' }),
       page.getByPlaceholder('Ask a question about these documents'),
       page.getByRole('button', { name: 'Clear highlight' }),
@@ -344,7 +344,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await tab.focus()
     await page.keyboard.press('Delete')
     await expect(tab).toHaveCount(0)
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
   })
 
   await test.step('rename the contract and move it into a folder, undoing each', async () => {
@@ -354,7 +354,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.keyboard.press('F2')
     await page.getByLabel('New name').fill('contract')
     await page.getByLabel('New name').press('Enter')
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
     // The extension is kept.
     await expect(page.getByText('“service-contract.md” is now called “contract.md”.')).toBeVisible()
     await expect(page.getByRole('treeitem', { name: /(^|\s)contract\.md/ })).toBeVisible()
@@ -386,7 +386,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await where.getByLabel('Folder').selectOption({ label: 'Supplier contracts / Contracts' })
     await where.getByRole('button', { name: 'Move', exact: true }).click()
     await expect(page.getByText('“service-contract.md” is now in “Contracts”.')).toBeVisible()
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
     await undo.click()
     await expect(contract).toBeVisible()
     await expect(undo).toHaveCount(0)
@@ -424,7 +424,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const tab = page.getByRole('tab', { name: /^service-contract\.md/ })
     await tab.focus()
     await page.keyboard.press('Delete')
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
   })
 
   await test.step('delete the contract and the folder, take the contract back from the trash and delete the folder for good', async () => {
@@ -435,7 +435,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(contract).toHaveCount(0)
     await expect(page.getByText('“service-contract.md” is in the trash.')).toBeVisible()
     // The keyboard stays in the listing, on the row that is left, which a screen reader reads out.
-    const files = page.getByRole('tree', { name: 'Files' })
+    const files = page.getByRole('tree', { name: 'Files', exact: true })
     await expect(files).toBeFocused()
     await expect(files).toHaveAttribute('aria-activedescendant', (await folder.getAttribute('id')) ?? '')
     await folder.click()
@@ -504,7 +504,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page.getByRole('tab', { name: /receipt\.pdf/ })).toHaveAttribute('aria-selected', 'true')
     await panel.getByRole('button', { name: 'Dismiss' }).click()
     await expect(panel).toHaveCount(0)
-    await expect(page.getByRole('tree')).toBeFocused()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeFocused()
     await page.unroute(uploads)
     // Its folders are made as they were, the one in it with its file.
     const folder = page.getByRole('treeitem', { name: /deliveries/ })
@@ -651,7 +651,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(grace.getByRole('img', { name: /^Ready/ })).toBeVisible()
     await expect(grace.getByRole('button', { name: 'Upload', exact: true })).toHaveCount(0)
     // Uploading is the project's files' menu's, a right-click on their empty space, which offers a viewer nothing: none opens.
-    const files = grace.getByRole('tree', { name: 'Files' })
+    const files = grace.getByRole('tree', { name: 'Files', exact: true })
     // Measured at each try, and given up on soon: measured while My files loads, the tree's bottom moves as its list is
     // drawn, and a click left waiting below the window would hold the retries below until they time out.
     const rightClickFiles = async () => {
@@ -919,20 +919,24 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expectAccessible(page, 'a step that wrote a file of My files')
     await open.click()
 
-    // In a tab of the middle pane, where the project's documents open, its heading focused: the member's alone, written
-    // by the agent.
+    // In a tab of the middle pane, the document it is, the member's alone, written by the agent.
     const tabs = page.getByRole('tablist', { name: 'Open documents' })
     // Its name says whose it is (its parts, flex items, read with a space between them).
-    const tab = tabs.getByRole('tab', { name: /^Notes on the invoice\.docx ?, in My files$/ })
+    const tab = tabs.getByRole('tab', { name: /^Notes on the invoice\.docx ?, in My files/ })
     await expect(tab).toHaveAttribute('aria-selected', 'true')
-    await expect(page).toHaveURL(/\/my-files\/\d+/)
-    await expect(page.getByRole('heading', { name: 'Notes on the invoice.docx' })).toBeFocused()
+    await expect(page).toHaveURL(/\/documents\/\d+/)
     await expect(page.getByText('In My files: only you see it.')).toBeVisible()
-    await expect(page.getByRole('list', { name: 'Versions' })).toContainText('Written by the agent · From a chat')
+    await expect(page.getByRole('button', { name: 'Share by link' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Versions' }).click()
+    const versions = page.getByRole('dialog', { name: 'Versions of “Notes on the invoice.docx”' })
+    await expect(versions).toContainText(/written by the agent on .* · From a chat/)
+    await versions.getByRole('button', { name: 'Close' }).click()
     await expectAccessible(page, 'a file of My files the agent wrote')
-    // The library's My files, under its search and above the project's files, lists it, and its row shows the same tab.
-    const listed = page.getByRole('list', { name: 'My files' })
-    await expect(listed).toContainText('Notes on the invoice.docx')
+    // The library's My files, under its search and above the project's files, list it in a tree of their own, as the
+    // project's files are, and its row shows the same tab.
+    const listed = page.getByRole('tree', { name: 'My files' })
+    const row = listed.getByRole('treeitem', { name: 'Notes on the invoice.docx' })
+    await expect(row).toBeVisible()
     await expectAccessible(page, 'My files')
     // Each section's heading closes and opens it (the button's name is its title alone: the file's tab holds the words).
     const mine = page.getByRole('button', { name: 'My files', exact: true })
@@ -944,13 +948,13 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const projectFiles = page.getByRole('button', { name: 'Project files', exact: true })
     await projectFiles.click()
     await expect(projectFiles).toHaveAttribute('aria-expanded', 'false')
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeHidden()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeHidden()
     // Both open again, since the browser keeps them as left for the steps after.
     await projectFiles.click()
-    await expect(page.getByRole('tree', { name: 'Files' })).toBeVisible()
+    await expect(page.getByRole('tree', { name: 'Files', exact: true })).toBeVisible()
     await mine.click()
     await expect(listed).toBeVisible()
-    await listed.getByRole('button', { name: /^Notes on the invoice\.docx/ }).click()
+    await row.click()
     await expect(tabs.getByRole('tab', { name: /^Notes on the invoice\.docx/ })).toHaveCount(1)
     await expect(tab).toHaveAttribute('aria-selected', 'true')
     await page.goto('/settings/audit')
@@ -969,20 +973,19 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(open).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Made the workbook "Lines of the invoice" in My files')).toBeVisible()
     await open.click()
-    await expect(page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Lines of the invoice\.xlsx ?, in My files$/ })).toHaveAttribute(
+    await expect(page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Lines of the invoice\.xlsx ?, in My files/ })).toHaveAttribute(
       'aria-selected',
       'true',
     )
-    await expect(page.getByRole('heading', { name: 'Lines of the invoice.xlsx' })).toBeFocused()
-    await expect(page.getByRole('list', { name: 'Versions' })).toContainText('Written by the agent · From a chat')
-    await expect(page.getByRole('list', { name: 'My files' })).toContainText('Lines of the invoice.xlsx')
-    // Its row's right-click menu offers what a row of the project's files does, for a file of one's own.
-    const row = page.getByRole('list', { name: 'My files' }).getByRole('button', { name: /^Lines of the invoice\.xlsx/ })
+    const listed = page.getByRole('tree', { name: 'My files' })
+    const row = listed.getByRole('treeitem', { name: 'Lines of the invoice.xlsx' })
+    await expect(row).toBeVisible()
+    // Its right-click menu offers what a row of the project's files does, and a copy into them.
     await expect(async () => {
       await row.click({ button: 'right' })
       await expect(page.getByRole('menuitem', { name: 'Upload a new version…' })).toBeVisible({ timeout: 2_000 })
     }).toPass({ timeout: 60_000 })
-    for (const item of ['Open', 'Download', 'Rename', 'Copy to project files…', 'Delete']) {
+    for (const item of ['Open', 'Download original file', 'Ask about this document', 'Add to favourites', 'Rename', 'Move to…', 'Copy to project files…', 'Index again', 'Delete']) {
       await expect(page.getByRole('menuitem', { name: item })).toBeVisible()
     }
     await expectAccessible(page, "a file of My files' menu")
@@ -991,21 +994,39 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(name).toBeFocused()
     await name.fill('Invoice lines')
     await name.press('Enter')
-    // Its kind's extension kept, the keyboard back on its row, which Enter did not open again.
-    await expect(page.getByRole('list', { name: 'My files' }).getByRole('button', { name: /^Invoice lines\.xlsx/ })).toBeFocused()
+    // Its extension kept, the keyboard back on the tree.
+    await expect(listed.getByRole('treeitem', { name: 'Invoice lines.xlsx' })).toBeVisible()
+    await expect(listed).toBeFocused()
+  })
+
+  await test.step('copy a document of the project\'s into My files from its menu, and delete the copy for good', async () => {
+    const listed = page.getByRole('tree', { name: 'My files' })
+    await page.getByRole('tree', { name: 'Files', exact: true }).getByRole('treeitem', { name: 'second-invoice.md' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Copy to My files' }).click()
+    await expect(page.getByText('A copy of “second-invoice.md” is in your My files now, for you alone.')).toBeVisible()
+    const copy = listed.getByRole('treeitem', { name: 'second-invoice.md' })
+    await expect(copy).toBeVisible()
+    // Deleted for good once asked, never put in the project's trash, which the members share.
+    await copy.click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    const question = page.getByRole('dialog', { name: 'Delete “second-invoice.md”?' })
+    await expect(question).toContainText('It is in your My files, so it is deleted for good')
+    await expectAccessible(page, "a file of My files' deletion")
+    await question.getByRole('button', { name: 'Delete for good' }).click()
+    await expect(copy).toHaveCount(0)
+    await expect(page.getByRole('tree', { name: 'Files', exact: true }).getByRole('treeitem', { name: 'second-invoice.md' })).toBeVisible()
   })
 
   await test.step('keep My files in a folder made from its heading, a file moved and one uploaded into it, then renamed and deleted with them', async () => {
-    const list = page.getByRole('list', { name: 'My files' })
+    const list = page.getByRole('tree', { name: 'My files' })
     const name = page.getByRole('textbox', { name: 'New name' })
     // The workbook downloads under its own name. My files hold a file's bytes once, as the project's files do, so the
     // workbook uploaded into the folder below is another.
     const downloading = page.waitForEvent('download')
-    await list.getByRole('button', { name: /^Invoice lines\.xlsx/ }).click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Download' }).click()
+    await list.getByRole('treeitem', { name: 'Invoice lines.xlsx' }).click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Download original file' }).click()
     expect((await downloading).suggestedFilename()).toBe('Invoice lines.xlsx')
-    // The heading's "More actions", as the project files' heading, offers a new folder and uploads (a right-click on it too).
-    const mine = page.getByRole('button', { name: 'My files', exact: true })
+    // The heading's "More actions", as the project files' heading, offers a new folder and uploads.
     await page.getByRole('button', { name: 'More actions for My files' }).click()
     for (const item of ['Upload files', 'Upload a folder']) await expect(page.getByRole('menuitem', { name: item })).toBeVisible()
     await expectAccessible(page, "My files' menu")
@@ -1013,47 +1034,48 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(name).toBeFocused()
     await name.fill('Letters')
     await name.press('Enter')
-    const letters = list.getByRole('button', { name: 'Letters', exact: true })
-    await expect(letters).toBeFocused()
-    await expect(letters).toHaveAttribute('aria-expanded', 'false')
-    // "Move to…" from the Word document's row puts it into the folder, which opens to show it.
-    await list.getByRole('button', { name: /^Notes on the invoice\.docx/ }).click({ button: 'right' })
+    const letters = list.getByRole('treeitem', { name: 'Letters', exact: true })
+    await expect(letters).toBeVisible()
+    // "Move to…" from the Word document's row puts it into the folder, as the project's files' does.
+    await list.getByRole('treeitem', { name: 'Notes on the invoice.docx' }).click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Move to…' }).click()
     const moving = page.getByRole('dialog', { name: 'Move “Notes on the invoice.docx”' })
     await expect(moving.getByLabel('Folder')).toBeFocused()
     await expectAccessible(page, 'a file of My files moved')
-    await moving.getByLabel('Folder').selectOption({ label: 'Letters' })
+    await moving.getByLabel('Folder').selectOption({ label: 'My files / Letters' })
     await moving.getByRole('button', { name: 'Move' }).click()
-    const inLetters = list.getByRole('list', { name: 'Letters' })
+    await expect(page.getByText('“Notes on the invoice.docx” is now in “Letters”.')).toBeVisible()
+    // A folder of My files opens in place, by a click on its row.
+    await letters.click()
     await expect(letters).toHaveAttribute('aria-expanded', 'true')
-    await expect(inLetters.getByRole('button', { name: /^Notes on the invoice\.docx/ })).toBeVisible()
-    // The folder's own menu uploads into it; the one file chosen opens in a tab of its own.
-    const workbookTabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^prices\.xlsx/ })
+    await expect(list.getByRole('treeitem', { name: 'Notes on the invoice.docx' })).toHaveAttribute('aria-level', '2')
+    // The folder's own menu uploads into it.
     await letters.click({ button: 'right' })
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('menuitem', { name: 'Upload files' }).click()
     await (await chooser).setFiles(PRICES)
-    await expect(inLetters.getByRole('button', { name: /^prices\.xlsx/ })).toBeVisible()
-    await expect(workbookTabs).toHaveCount(1)
+    await expect(list.getByRole('treeitem', { name: 'prices.xlsx' })).toHaveAttribute('aria-level', '2')
     await expectAccessible(page, 'a folder of My files')
-    // F2 renames the folder; Delete asks before deleting it with what it holds, whose tabs go with it.
-    await letters.press('F2')
+    // F2 renames the folder the cursor is on; Delete asks before deleting it for good with what it holds, whose tabs go.
+    await letters.click()
+    await expect(letters).toHaveAttribute('aria-expanded', 'false')
+    await page.keyboard.press('F2')
     await expect(name).toBeFocused()
     await name.fill('Mail')
     await name.press('Enter')
-    const mail = list.getByRole('button', { name: 'Mail', exact: true })
-    await expect(mail).toBeFocused()
-    await mail.press('Delete')
-    const question = page.getByRole('dialog', { name: 'Delete this folder?' })
-    await expect(question).toContainText('Delete “Mail” and the 2 files in it for good?')
+    const mail = list.getByRole('treeitem', { name: 'Mail', exact: true })
+    await expect(mail).toBeVisible()
+    await expect(list).toBeFocused()
+    await page.keyboard.press('Delete')
+    const question = page.getByRole('dialog', { name: 'Delete “Mail”?' })
+    await expect(question).toContainText('nobody can bring back this folder and what it holds')
     await expectAccessible(page, "a folder of My files' deletion")
     await question.getByRole('button', { name: 'Delete for good' }).click()
     await expect(mail).toHaveCount(0)
-    await expect(mine).toBeFocused()
+    await expect(list).toBeFocused()
     await expect(page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Notes on the invoice\.docx/ })).toHaveCount(0)
-    await expect(workbookTabs).toHaveCount(0)
     // The agent's workbook stays at the top.
-    await expect(list.getByRole('button', { name: /^Invoice lines\.xlsx/ })).toHaveCount(1)
+    await expect(list.getByRole('treeitem', { name: 'Invoice lines.xlsx' })).toHaveCount(1)
   })
 
   await test.step("give the project an address, list a supplier's domain, whose mail becomes documents, and read what became of a stranger's", async () => {
@@ -1355,7 +1377,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(chats).toBeFocused()
 
     // The shortcuts, listed by Ctrl+/ (⌘ on a Mac) from anywhere, the focus going back where it was.
-    const tree = page.getByRole('tree')
+    const tree = page.getByRole('tree', { name: 'Files', exact: true })
     await page.getByRole('treeitem', { name: 'invoice.md', exact: true }).click()
     await expect(tree).toBeFocused()
     await page.keyboard.press('ControlOrMeta+/')
@@ -1407,12 +1429,14 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // The path follows the heading "Project files", below the places, so that choosing one moves nothing under it.
     const path = page.getByRole('navigation', { name: 'Folder path' })
     await expect(path).toHaveText('Favourites')
-    await expect(page.getByRole('treeitem')).toHaveCount(1)
+    // The project's files' tree: My files, above it, list the member's own as ever.
+    const projectRows = page.getByRole('tree', { name: 'Files', exact: true }).getByRole('treeitem')
+    await expect(projectRows).toHaveCount(1)
     await expect(invoice).toHaveAccessibleDescription(/Favourite/)
     await expectAccessible(page, 'the favourites')
     await invoice.click()
     await places.getByRole('button', { name: 'Recent' }).click()
-    await expect(page.getByRole('treeitem').first()).toHaveAccessibleName('invoice.md')
+    await expect(projectRows.first()).toHaveAccessibleName('invoice.md')
     await expect(page.getByRole('button', { name: 'Order: the latest opened first' })).toBeDisabled()
     // Measured with the invoice open, whose tab narrows the library: its buttons may take two lines.
     const top = (await places.boundingBox())?.y
@@ -1547,19 +1571,19 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page.getByRole('treeitem', { name: 'invoice.md', exact: true })).toBeVisible()
     await expect(page.getByRole('treeitem', { name: 'Invoices', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Passages' })).toBeVisible()
-    // The member's own files whose names hold them come apart, above the project's, each saying where in My files it is,
-    // and keep their menu.
+    // The member's own files whose names hold them come apart, above the project's, in a tree of their own, each saying
+    // where in My files it is, and keep their menu.
     await expect(page.getByRole('heading', { name: 'My files', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Project files', exact: true })).toBeVisible()
-    const found = page.getByRole('list', { name: 'My files' }).getByRole('button', { name: /^Invoice lines\.xlsx in My files/ })
-    await expect(found).toBeVisible()
+    const found = page.getByRole('tree', { name: 'My files' }).getByRole('treeitem', { name: 'Invoice lines.xlsx' })
+    await expect(found).toHaveAccessibleDescription(/in My files$/)
     // Opened again until it shows, as above: the passages coming in may scroll the pane, which closes a menu.
     await expect(async () => {
       await found.click({ button: 'right' })
       await expect(page.getByRole('menuitem', { name: 'Upload a new version…' })).toBeVisible({ timeout: 2_000 })
     }).toPass({ timeout: 60_000 })
     await page.keyboard.press('Escape')
-    await expect(found).toBeFocused()
+    await expect(page.getByRole('menuitem', { name: 'Upload a new version…' })).toHaveCount(0)
     await expectAccessible(page, 'the library searched, its files above its passages')
     await box.press('Escape')
     await expect(page).not.toHaveURL(/[?&]q=/)

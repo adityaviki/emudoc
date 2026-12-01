@@ -571,10 +571,23 @@ function describeDraft(detail: AuditEvent['detail']): string {
   return parts.join(', ')
 }
 
+/**
+ * What a file of My files is, by its kind: a Word document or an Excel workbook, as every one was until 2026-12-01, and
+ * since then any file the library takes, by its extension ("a PDF file").
+ */
+function myFileKind(kind: unknown): string {
+  if (kind === 'xlsx') return 'an Excel workbook'
+  if (kind === 'docx' || typeof kind !== 'string' || kind === '') return 'a Word document'
+  const name = kind.toUpperCase()
+  return `${/^[AEFHILMNORSX]/.test(name) ? 'an' : 'a'} ${name} file`
+}
+
 /** A file of a member's My files added, changed, downloaded or copied into the library: its kind and the version, never its name, which is its member's own. */
 function describeMyFile(action: AuditAction, detail: AuditEvent['detail']): string {
-  const parts = [detail.kind === 'xlsx' ? 'an Excel workbook' : 'a Word document']
+  const parts = [myFileKind(detail.kind)]
   if (typeof detail.version === 'number') parts.push(`version ${detail.version}`)
+  // A document of the project's copied in to work on (backend/app/api/my_files.py), named by its id.
+  if (action === 'my_file_added' && typeof detail.document === 'number') parts.push(`copied from document ${detail.document}`)
   if (action === 'my_file_copied') parts.push(detail.as_version === true ? 'as a new version of its document' : 'as a new document')
   // Written by the agent, as the member's: in a chat (backend/app/agent/writing.py), or, until reviews went on
   // 2026-11-16, a document of a kind they asked for outside one, a disputed document's dispute letter.

@@ -1,8 +1,9 @@
-"""A document's note, which its project's members share (app/notes.py)."""
+"""A document's note, which its project's members share (app/notes.py); a member's own document's,
+in their My files, is theirs alone, as the document is."""
 
 from fastapi import APIRouter
 
-from app.api.deps import AccountDep, DocumentDep, EditableDocumentDep, SessionDep
+from app.api.deps import AccountDep, ChangeableDocumentDep, DocumentDep, SessionDep
 from app.models import DocumentNote
 from app.notes import write_note
 from app.schemas import DocumentNoteIn, DocumentNoteOut
@@ -17,7 +18,10 @@ def get_note(document: DocumentDep, session: SessionDep):
 
 @router.put("/documents/{document_id}/note", response_model=DocumentNoteOut)
 def put_note(
-    document: EditableDocumentDep, body: DocumentNoteIn, session: SessionDep, account: AccountDep
+    document: ChangeableDocumentDep,
+    body: DocumentNoteIn,
+    session: SessionDep,
+    account: AccountDep,
 ):
     """Save the document's note whole, a blank one deleting it."""
     out = _out(write_note(session, document, body.text, account.user.id))

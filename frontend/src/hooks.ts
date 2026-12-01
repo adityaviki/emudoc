@@ -79,8 +79,11 @@ export function usePageTitle(title: string | undefined) {
   }, [title])
 }
 
-export function useFolders(projectId: number) {
-  return useQuery({ queryKey: ['folders', projectId], queryFn: () => api.folders(projectId) })
+/** The project's folders, or with `mine` the member's own in their My files, each under its own key below `['folders', projectId]`. */
+export const foldersKey = (projectId: number, mine = false) => (mine ? ['folders', projectId, 'mine'] : ['folders', projectId])
+
+export function useFolders(projectId: number, mine = false) {
+  return useQuery({ queryKey: foldersKey(projectId, mine), queryFn: () => api.folders(projectId, mine) })
 }
 
 /** Where members write for help, and the status page; they change only with a deployment. */

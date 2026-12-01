@@ -1,11 +1,15 @@
 // What the panes share: the project's data, the open tabs, and the ways to move around.
 
 import { createContext, useContext } from 'react'
-import type { Document, Folder, ListingPlace, MyFileDetail, Project, ScopeIn } from '../api.ts'
+import type { Document, Folder, ListingPlace, Project, ScopeIn } from '../api.ts'
 import type { FolderTree } from '../hooks.ts'
 import type { Focus, WorkspaceSearch, WorkspaceUrl } from './url.ts'
 
-/** An open tab of the middle pane: a project's document, or with `myFile` one of the member's own files, their My files. */
+/**
+ * An open tab of the middle pane: a document, the project's or one of the member's own in their My files. A store written
+ * before 2026-12-01 may mark one `myFile`, a file of My files then apart, its id now the document's (`openTabs` in
+ * pages/Workspace.tsx reads it as one).
+ */
 export interface OpenTab {
   id: number
   myFile?: true
@@ -14,11 +18,20 @@ export interface OpenTab {
   pinned?: true
 }
 
-/** A tab's key among the open ones, so that a document and a file of My files with the same id are told apart. */
+/** A tab's key among the open ones, its document's. */
 export type TabKey = string
 export const documentTab = (id: number): TabKey => `d${id}`
-export const myFileTab = (id: number): TabKey => `f${id}`
-export const tabKey = (tab: OpenTab): TabKey => (tab.myFile ? myFileTab(tab.id) : documentTab(tab.id))
+export const tabKey = (tab: OpenTab): TabKey => documentTab(tab.id)
+
+/** The open tabs with a file of My files stored apart before 2026-12-01 read as the document it is, each document once. */
+export function asDocuments(open: OpenTab[]): OpenTab[] {
+  const seen = new Set<number>()
+  return open.flatMap(({ myFile: _file, ...tab }) => {
+    if (seen.has(tab.id)) return []
+    seen.add(tab.id)
+    return [tab]
+  })
+}
 
 export interface TabsStore {
   v: 1
@@ -98,17 +111,13 @@ export interface Workspace {
   project: Project
   /** The documents of the open tabs that have come, by id. */
   openDocuments: Map<number, Document>
-  /** The files of My files of the open tabs that have come, by id. */
-  openMyFiles: Map<number, MyFileDetail>
   folders: Folder[]
   tree: FolderTree
   url: WorkspaceUrl
   openTabs: OpenTab[]
-  /** The tab shown in the middle pane, a document's or a file of My files', or null when there is none. */
+  /** The tab shown in the middle pane, or null when there is none. */
   activeTab: TabKey | null
   openDocument(id: number, focus?: Focus | null, options?: { replace?: boolean }): void
-  /** Opens one of the member's files, with its pages and versions, in a tab of the middle pane, as a document opens. */
-  openMyFile(id: number, options?: { replace?: boolean }): void
   closeTabs(keys: TabKey[]): void
   /** Moves an open tab to `index` among the tabs, by a drag, its menu or its keys. */
   moveTab(key: TabKey, index: number): void

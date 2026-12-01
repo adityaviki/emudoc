@@ -3,14 +3,15 @@ lately (app/recents.py), which the library lists (`list_documents` in app/api/do
 `favorites=` and `recent=`).
 
 Both are the reader's alone, as a chat's pin is: a viewer stars and is remembered too, nobody
-else sees them, and nothing here is audited. The account export lists them.
+else sees them, and nothing here is audited. The reader's own documents, in their My files, are
+starred and remembered as the project's are (`SeenDocumentDep`). The account export lists them.
 """
 
 from fastapi import APIRouter
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.api.deps import AccountDep, DocumentDep, ProjectDep, SessionDep
+from app.api.deps import AccountDep, ProjectDep, SeenDocumentDep, SessionDep
 from app.models import Document, DocumentFavorite
 from app.recents import record_visit
 from app.schemas import FavoritesOut
@@ -36,7 +37,7 @@ def list_favorites(project: ProjectDep, session: SessionDep, account: AccountDep
 
 
 @router.put("/documents/{document_id}/favorite", status_code=204)
-def star_document(document: DocumentDep, session: SessionDep, account: AccountDep):
+def star_document(document: SeenDocumentDep, session: SessionDep, account: AccountDep):
     """Star the document for the reader; starring it again keeps its place."""
     session.execute(
         insert(DocumentFavorite)
@@ -47,7 +48,7 @@ def star_document(document: DocumentDep, session: SessionDep, account: AccountDe
 
 
 @router.delete("/documents/{document_id}/favorite", status_code=204)
-def unstar_document(document: DocumentDep, session: SessionDep, account: AccountDep):
+def unstar_document(document: SeenDocumentDep, session: SessionDep, account: AccountDep):
     """Take the reader's star off the document."""
     session.execute(
         delete(DocumentFavorite).where(
@@ -59,7 +60,7 @@ def unstar_document(document: DocumentDep, session: SessionDep, account: Account
 
 
 @router.put("/documents/{document_id}/visit", status_code=204)
-def visit_document(document: DocumentDep, session: SessionDep, account: AccountDep):
+def visit_document(document: SeenDocumentDep, session: SessionDep, account: AccountDep):
     """Note that the reader opened the document now, for their recent documents."""
     record_visit(session, document, account.user.id)
     session.commit()

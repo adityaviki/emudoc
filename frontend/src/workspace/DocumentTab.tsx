@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Link2, ListChecks, ListTree, PenLine, Printer, StickyNote, X } from 'lucide-react'
+import { Copy, History, Link2, ListChecks, ListTree, Lock, PenLine, Printer, StickyNote, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, fileUrl, hasPages, hasView, isImage, isSheet, mayChange, pageImageUrl, pageLabel, sectionPath } from '../api.ts'
 import type { Document, Section } from '../api.ts'
@@ -12,10 +12,13 @@ import { Button, Chip, IconButton, Loading, Notice, Segmented, Spinner } from '.
 import { formatDate } from '../format.ts'
 import { usePrintTitle, useStatus } from '../hooks.ts'
 import { notIndexedWords, restHeld, scanPassed, unfinishedStages } from '../indexing.ts'
+import { MY_FILE_NOTE, copiedWords } from '../myFiles.ts'
 import { offersLinks } from '../shareLinks.ts'
 import { Copies, DetailsDialog, NotePanel } from './Details.tsx'
 import { originalFile } from './files.ts'
 import { documentKey, listingsKey } from './listing.ts'
+import { CopyDialog } from './MyFiles.tsx'
+import type { CopyChoice } from './MyFiles.tsx'
 import { ShareDialog } from './ShareLinks.tsx'
 import { VersionsDialog } from './Versions.tsx'
 import { SHOWN_CHOICES, viewContent } from '../views.ts'
@@ -40,7 +43,10 @@ interface DocumentTabProps {
 export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps) {
   const workspace = useWorkspace()
   const me = useMe()
-  const changes = mayChange(me.role)
+  // The member's own, in their My files, is theirs to change whatever their role, and shared by no link.
+  const own = document.private
+  const editor = mayChange(me.role)
+  const changes = own || editor
   // Where the keyboard goes on from once a button of the header it held is gone.
   const heading = useRef<HTMLHeadingElement>(null)
   const [outlineOpen, setOutlineOpen] = useState(true)
@@ -48,6 +54,7 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
   const [versioning, setVersioning] = useState(false)
   const [detailing, setDetailing] = useState(false)
   const [writing, setWriting] = useState(false)
+  const [copying, setCopying] = useState(false)
   // Its note, which everyone who reads the project reads.
   const note = useQuery({ queryKey: noteKey(document.id), queryFn: () => api.note(document.id) })
   const status = document.status
@@ -77,6 +84,20 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
   const makeView = useMutation({
     mutationFn: () => api.makeView(document.id),
     onSuccess: (made) => queryClient.setQueryData(documentKey(document.id), made),
+  })
+  // "Copy to project files" of the member's own: a new document of the project's, or the next version of the one it came
+  // from; what came of it is said under the header, with the way to open it.
+  const copy = useMutation({
+    mutationFn: async (choice: CopyChoice) => ({
+      document: await api.copyMyFile(document.id, choice.asVersion ? { as_version: true } : { folder_id: choice.folderId }),
+      asVersion: choice.asVersion,
+    }),
+    onSuccess: () => {
+      const projectId = workspace.project.id
+      for (const queryKey of [listingsKey(projectId), ['folders', projectId], ['project', projectId]]) {
+        void queryClient.invalidateQueries({ queryKey })
+      }
+    },
   })
   // A document from before views were made, or from while no converter answered, has its view made as it is
   // opened; a new upload's was queued by its parse.
@@ -165,6 +186,12 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
                 </span>
               )}
               {document.version > 1 && <span>version {document.version}</span>}
+              {own && (
+                <span className="inline-flex items-center gap-1">
+                  <Lock aria-hidden className="size-3.5" />
+                  {MY_FILE_NOTE}
+                </span>
+              )}
               {/* Where its indexing stands is the app's, not the document's. */}
               <span className="contents print:hidden">
                 <IndexingStatus document={document} />
@@ -199,7 +226,12 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
             <IconButton label="Versions" onClick={() => setVersioning(true)}>
               <History className="size-4" />
             </IconButton>
-            {offersLinks(me) && indexed && openable && (
+            {own && editor && !workspace.project.sample && (
+              <IconButton label="Copy to project files" onClick={() => setCopying(true)} disabled={!openable}>
+                <Copy className="size-4" />
+              </IconButton>
+            )}
+            {!own && offersLinks(me) && indexed && openable && (
               <IconButton label="Share by link" onClick={() => setSharing(true)}>
                 <Link2 className="size-4" />
               </IconButton>
@@ -230,6 +262,16 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
         {detailing && <DetailsDialog document={document} onClose={() => setDetailing(false)} />}
         {sharing && <ShareDialog target={{ kind: 'document', id: document.id, name: document.filename }} onClose={() => setSharing(false)} />}
         {versioning && <VersionsDialog document={document} onClose={() => setVersioning(false)} />}
+        {copying && <CopyDialog file={document} onCopy={copy.mutate} onClose={() => setCopying(false)} />}
+        {copy.isError && <Notice tone="bad">{copy.error.message}</Notice>}
+        {copy.data && (
+          <div role="status" className="mt-1.5 flex items-center justify-between gap-2 text-[13px] text-good">
+            <span>{copiedWords(copy.data.document, copy.data.asVersion)}</span>
+            <Button className="h-7 px-2" onClick={() => workspace.openDocument(copy.data.document.id)}>
+              Open it
+            </Button>
+          </div>
+        )}
         {focusLabel && (
           <p className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-md bg-mark/40 py-0.5 pr-0.5 pl-2 text-xs">
             <span className="truncate">Showing: {focusLabel}</span>

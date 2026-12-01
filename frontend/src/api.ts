@@ -185,6 +185,8 @@ export interface Document {
   view_error: string | null
   /** Whether it is the reader's own, in their My files (backend/app/private_documents.py): nobody else is ever shown one. */
   private: boolean
+  /** The document of the project's library a file of My files was copied from, which "Copy to project files" may give its next version. */
+  origin_document_id: number | null
 }
 
 export type ViewState = 'queued' | 'ready' | 'failed'
@@ -249,11 +251,15 @@ export type SortOrder = 'asc' | 'desc'
  * first whatever the order; each of those narrowed to the files whose names hold `name`, which alone is every such file of
  * the project's.
  */
-export type ListingPlace =
+export type ListingPlace = (
   | { folder: number | null }
   | { favorites: true; name?: string }
   | { recent: true; name?: string }
   | { name: string }
+) & {
+  /** The reader's own, in their My files (backend/app/private_documents.py): a folder of theirs or their top, or their files whose names hold `name`. */
+  mine?: true
+}
 
 /**
  * What a search searches within (DocumentFilter in backend/app/schemas.py), each part narrowing the others; a part left
@@ -291,6 +297,9 @@ export interface DocumentVersion {
   served: boolean
   /** Whether its text was read, which an earlier version shows. */
   has_text: boolean
+  /** For a file of My files: whether the agent wrote it, and what changed ("Uploaded", the agent's words). */
+  by_model: boolean
+  note: string
 }
 
 /** A page of the documents directly in one folder, in the library's order (by name). */
@@ -494,67 +503,8 @@ export interface RemoteFolder {
   choosable: boolean
 }
 
-/** What a file of a member's My files is (MY_FILE_KINDS in backend/app/models.py). */
-export type MyFileKind = 'docx' | 'xlsx'
-/** Where a version stands with the malware scan: only `passed` and `skipped` are served, drawn or copied. */
-export type MyFileScan = 'pending' | 'passed' | 'skipped' | 'flagged'
-
-/** A version of a file in My files (MyFileVersionOut): the agent's writing or the member's upload, what changed, its scan and its view. */
-export interface MyFileVersion {
-  number: number
-  size_bytes: number
-  by_model: boolean
-  note: string
-  scan: MyFileScan
-  view_state: 'queued' | 'ready' | 'failed' | null
-  view_page_sizes: [number, number][]
-  view_error: string | null
-  created_at: string
-}
-
-/** A file of the member's own in a project (MyFileOut, backend/app/my_files.py), seen by them alone: its newest version, how many it has, and the library's document it was copied from while that is there. */
-export interface MyFile {
-  id: number
-  project_id: number
-  name: string
-  kind: MyFileKind
-  /** The member's folder it is in, null for the top of their My files. */
-  folder_id: number | null
-  origin_document_id: number | null
-  origin_name: string | null
-  latest: MyFileVersion
-  versions: number
-  created_at: string
-  updated_at: string
-}
-
-/** A file with every version, the newest first (MyFileDetailOut). */
-export interface MyFileDetail extends MyFile {
-  history: MyFileVersion[]
-}
-
 /** The files a text citing passages downloads as: an answer, a chat (backend/app/draft_export.py, backend/app/chat_export.py). */
 export type TextFormat = 'docx' | 'pdf' | 'md'
-
-/** What an upload into My files kept, in the order sent, and what it refused, each by its path below the folder chosen (MyFilesAddedOut). */
-export interface MyFilesAdded {
-  files: MyFileDetail[]
-  rejected: UploadResult['rejected']
-}
-
-/** A folder of the member's own My files (MyFolderOut): its name and the folder it is in, null for the top. */
-export interface MyFolder {
-  id: number
-  parent_id: number | null
-  name: string
-}
-
-/** The member's files in a project, the one changed last first, and their folders by name (MyFilesOut); `limit` is null, since they are documents held to nothing but the uploads' own limits. */
-export interface MyFiles {
-  files: MyFile[]
-  folders: MyFolder[]
-  limit: number | null
-}
 
 export interface SearchHit {
   passage_id: number
@@ -2045,41 +1995,16 @@ export const api = {
     request<Connector>(`/projects/${projectId}/connectors/${connectorId}/sync`, { method: 'POST' }),
   disconnect: (projectId: number, connectorId: number) =>
     request<void>(`/projects/${projectId}/connectors/${connectorId}`, { method: 'DELETE' }),
-  /** The member's own files in the project, the one changed last first, and how many it keeps. */
-  myFiles: (projectId: number) => request<MyFiles>(`/projects/${projectId}/my-files`),
-  /** Keep Word and Excel files in the member's My files: in their folder `folderId` or at the top, each below it in the folders its item names, made as needed ("Letters/2026", a folder uploaded whole). */
-  addMyFiles: (projectId: number, items: UploadItem[], folderId: number | null) => {
-    const form = new FormData()
-    for (const { file } of items) form.append('files', file)
-    if (items.some(({ folder }) => folder)) for (const { folder } of items) form.append('paths', folder)
-    if (folderId != null) form.append('folder_id', String(folderId))
-    return request<MyFilesAdded>(`/projects/${projectId}/my-files`, { method: 'POST', body: form })
-  },
-  myFile: (id: number) => request<MyFileDetail>(`/my-files/${id}`),
-  /** Keep a file edited elsewhere as the next version, made from version `base`, which must still be the newest. */
-  addMyFileVersion: (id: number, file: File, base: number) => {
-    const form = new FormData()
-    form.append('file', file)
-    form.append('base', String(base))
-    return request<MyFileDetail>(`/my-files/${id}/versions`, { method: 'POST', body: form })
-  },
-  renameMyFile: (id: number, name: string) => request<MyFileDetail>(`/my-files/${id}`, json('PATCH', { name })),
-  /** Put a file into another of the member's folders, null for the top. */
-  moveMyFile: (id: number, folderId: number | null) => request<MyFileDetail>(`/my-files/${id}`, json('PATCH', { folder_id: folderId })),
-  createMyFolder: (projectId: number, name: string, parentId: number | null) =>
-    request<MyFolder>(`/projects/${projectId}/my-folders`, json('POST', { name, parent_id: parentId })),
-  renameMyFolder: (id: number, name: string) => request<MyFolder>(`/my-folders/${id}`, json('PATCH', { name })),
-  /** Delete a folder for good with the folders and files in it. */
-  deleteMyFolder: (id: number) => request<void>(`/my-folders/${id}`, { method: 'DELETE' }),
-  deleteMyFile: (id: number) => request<void>(`/my-files/${id}`, { method: 'DELETE' }),
-  /** Have a version scanned and shown again, once either failed. */
-  showMyFile: (id: number, number: number) => request<MyFileDetail>(`/my-files/${id}/versions/${number}/view`, { method: 'POST' }),
   /** Copy the newest version into the library: a new document in a folder, or the next version of the document it came from. */
   copyMyFile: (id: number, body: { folder_id?: number | null; as_version?: boolean }) =>
     request<Document>(`/my-files/${id}/copy`, json('POST', body)),
+  /** Copy a document of the project's library into the member's My files, into their folder or at the top. */
+  copyToMyFiles: (documentId: number, folderId: number | null) =>
+    request<Document>(`/documents/${documentId}/copy-to-my-files`, json('POST', { folder_id: folderId })),
 
-  folders: (projectId: number) => request<Folder[]>(`/projects/${projectId}/folders`),
-  createFolder: (projectId: number, body: { name: string; parent_id: number | null }) =>
+  /** The project's folders, or with `mine` the member's own, in their My files. */
+  folders: (projectId: number, mine = false) => request<Folder[]>(`/projects/${projectId}/folders${mine ? '?mine=true' : ''}`),
+  createFolder: (projectId: number, body: { name: string; parent_id: number | null; mine?: boolean }) =>
     request<Folder>(`/projects/${projectId}/folders`, json('POST', body)),
   updateFolder: (id: number, body: { name?: string; parent_id?: number | null }) =>
     request<Folder>(`/folders/${id}`, json('PATCH', body)),
@@ -2102,6 +2027,7 @@ export const api = {
     if ('favorites' in place) params.set('favorites', 'true')
     if ('recent' in place) params.set('recent', 'true')
     if ('name' in place && place.name) params.set('name', place.name)
+    if (place.mine) params.set('mine', 'true')
     // The library's first order is the server's when none is named.
     if (order.sort !== 'name') params.set('sort', order.sort)
     if (order.order !== 'asc') params.set('order', order.order)
@@ -2117,13 +2043,14 @@ export const api = {
   /**
    * One request of an upload into a folder (`sendInBatches` in workspace/uploads.ts makes several
    * of one that is more than a request may carry), each file into the folder its `folder` names
-   * below it, which the server makes where none of its name is.
+   * below it, which the server makes where none of its name is; with `mine`, into the member's
+   * own My files, which makes no upload to follow (`upload_id` null).
    */
   upload: (
     projectId: number,
     items: UploadItem[],
     folderId: number | null,
-    sending: { onProgress?: Progress; signal?: AbortSignal } = {},
+    sending: { onProgress?: Progress; signal?: AbortSignal; mine?: boolean } = {},
   ) => {
     const form = new FormData()
     for (const { file } of items) form.append('files', file)
@@ -2131,7 +2058,8 @@ export const api = {
     if (items.some(({ folder }) => folder)) for (const { folder } of items) form.append('paths', folder)
     const query = folderId == null ? '' : `?folder_id=${folderId}`
     const init = { method: 'POST', body: form, signal: sending.signal }
-    return request<UploadResult>(`/projects/${projectId}/documents${query}`, init, sending.onProgress)
+    const into = sending.mine ? 'my-files' : 'documents'
+    return request<UploadResult>(`/projects/${projectId}/${into}${query}`, init, sending.onProgress)
   },
   /** How far the documents of the project's uploads named are indexed (`MAX_FOLLOWED` of them a request). */
   uploadStatus: (projectId: number, ids: number[], signal?: AbortSignal) =>
@@ -2242,9 +2170,6 @@ export const api = {
 }
 
 export const fileUrl = (documentId: number) => `/api/documents/${documentId}/file`
-export const myFileUrl = (fileId: number, number: number) => `/api/my-files/${fileId}/versions/${number}/file`
-export const myFilePageUrl = (fileId: number, number: number, page: number) =>
-  `/api/my-files/${fileId}/versions/${number}/pages/${page}.png`
 export const versionFileUrl = (documentId: number, number: number) =>
   `/api/documents/${documentId}/versions/${number}/file`
 export const pageImageUrl = (documentId: number, page: number) =>

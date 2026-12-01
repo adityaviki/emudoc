@@ -35,10 +35,8 @@ export interface OpenDocument {
 export interface WorkspaceUrl {
   projectId: number
   library: LibraryView
-  /** The document in the middle pane; null leaves the library and the agent side by side, or the file below there. */
+  /** The document in the middle pane, the project's or one of the member's own in their My files; null leaves the library and the agent side by side. */
   document: OpenDocument | null
-  /** The file of the member's My files in the middle pane, where `document` is null; null for none. */
-  myFile: number | null
   chatId: number | 'new' | null
   /** What a new chat will be about, until its first question makes it; null for the whole project. */
   about: ScopeIn | null
@@ -67,9 +65,9 @@ export function parseWorkspaceUrl(pathname: string, query: string): WorkspaceUrl
   else if (params.has('recent')) library.recent = true
 
   let document: OpenDocument | null = null
-  let myFile: number | null = null
   // The search tab's path, the filter by name's parameter, the library's file of My files (opened in its place until
-  // 2026-11-21) and its list of them (a place of its own until 2026-11-27, shown atop the library since) are rewritten.
+  // 2026-11-21, then at a path of its own until 2026-12-01, a document since) and its list of them (a place of its own
+  // until 2026-11-27, shown atop the library since) are rewritten.
   let canonical = !params.has('name') && !params.has('my-file') && !params.has('my-files')
   const opened = /^documents\/(\d+)$/.exec(rest)
   const kept = /^my-files\/(\d+)$/.exec(rest)
@@ -77,7 +75,8 @@ export function parseWorkspaceUrl(pathname: string, query: string): WorkspaceUrl
   if (opened) {
     document = { id: Number(opened[1]), focus: parseFocus(params) }
   } else if (kept) {
-    myFile = Number(kept[1])
+    canonical = false
+    document = { id: Number(kept[1]), focus: null }
   } else if (legacyChat) {
     canonical = false
     chatId = legacyChat[1] === 'new' ? 'new' : (id(legacyChat[1] ?? null) ?? chatId)
@@ -86,10 +85,11 @@ export function parseWorkspaceUrl(pathname: string, query: string): WorkspaceUrl
   } else if (rest !== '') {
     return null
   }
-  // The library's file of My files, beside no document, is opened in the middle.
-  if (document == null && myFile == null) myFile = id(params.get('my-file'))
+  // The library's file of My files, beside no document, is opened in the middle as the document it is.
+  const myFile = document == null ? id(params.get('my-file')) : null
+  if (myFile != null) document = { id: myFile, focus: null }
   const about = chatId === 'new' ? parseAbout(params.get('about')) : null
-  return { projectId, library, document, myFile, chatId, about, canonical }
+  return { projectId, library, document, chatId, about, canonical }
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -165,8 +165,6 @@ export function buildWorkspaceUrl(url: Omit<WorkspaceUrl, 'canonical'>): string 
       else if ('block' in focus) params.set('block', String(focus.block))
       else params.set('page', String(focus.page))
     }
-  } else if (url.myFile != null) {
-    path += `/my-files/${url.myFile}`
   }
   if (url.chatId != null) params.set('chat', String(url.chatId))
   const about = url.chatId === 'new' && url.about ? writeAbout(url.about) : null

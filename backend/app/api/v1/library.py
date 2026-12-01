@@ -161,13 +161,16 @@ def create_folder(
     body: NewFolder,
     request: Request,
     session: SessionDep,
+    account: AccountDep,
     once: OnceDep,
 ):
     """Make a folder at the project's root or in one of its folders; its name is the only one of
     its folder's, whatever their case."""
 
     def work() -> Folder:
-        made = folders.create_folder(project, FolderIn(**body.model_dump()), session)
+        made = folders.create_folder(
+            project, FolderIn(**body.model_dump()), session, account, request
+        )
         return folder_of(made, folder_paths(session, project.id), 0)
 
     return once.run(lambda: fingerprint(request, body.model_dump(mode="json")), 201, work)
@@ -179,19 +182,29 @@ def get_folder(folder: FolderDep, session: SessionDep):
 
 
 @router.patch("/folders/{folder_id}", response_model=Folder, tags=["folders"])
-def update_folder(folder: EditableFolderDep, body: FolderChange, session: SessionDep):
+def update_folder(
+    folder: EditableFolderDep,
+    body: FolderChange,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+):
     """Rename the folder, move it, or both."""
     changed = FolderPatch.model_validate(body.model_dump(exclude_unset=True))
-    out = folders.update_folder(folder, changed, session)
+    out = folders.update_folder(folder, changed, session, account, request)
     return folder_of(folder, folder_paths(session, folder.project_id), out.document_count)
 
 
 @router.delete("/folders/{folder_id}", status_code=204, tags=["folders"])
 def delete_folder(
-    folder: EditableFolderDep, session: SessionDep, account: AccountDep, request: Request
+    folder: EditableFolderDep,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+    services: ServicesDep,
 ):
     """Put the folder in the project's trash with its folders and every document in them."""
-    folders.delete_folder(folder, session, account, request)
+    folders.delete_folder(folder, session, account, request, services)
 
 
 @router.get("/projects/{project_id}/documents", response_model=DocumentList, tags=["documents"])
@@ -296,18 +309,28 @@ def get_document(document: DocumentDep):
 
 
 @router.patch("/documents/{document_id}", response_model=Document, tags=["documents"])
-def update_document(document: EditableDocumentDep, body: DocumentChange, session: SessionDep):
+def update_document(
+    document: EditableDocumentDep,
+    body: DocumentChange,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+):
     """Rename the document, move it to another folder, or both."""
     changed = DocumentPatch.model_validate(body.model_dump(exclude_unset=True))
-    return document_of(documents.update_document(document, changed, session))
+    return document_of(documents.update_document(document, changed, session, account, request))
 
 
 @router.delete("/documents/{document_id}", status_code=204, tags=["documents"])
 def delete_document(
-    document: EditableDocumentDep, session: SessionDep, account: AccountDep, request: Request
+    document: EditableDocumentDep,
+    session: SessionDep,
+    account: AccountDep,
+    request: Request,
+    services: ServicesDep,
 ):
     """Put the document in the project's trash, where nothing reads it until it is restored."""
-    documents.delete_document(document, session, account, request)
+    documents.delete_document(document, session, account, request, services)
 
 
 @router.get(

@@ -143,6 +143,12 @@ folders and their rows unless it asks to see a member's own or every owner's
 (`backend/app/private_documents.py`), so a query that forgets hides a private document rather
 than showing it. SQL text gets no such guard: `search.py` leaves them out itself, and
 `tests/test_private_documents.py` lists every other statement of it with why it needs nothing.
+A member's request that reads sees their own; one that changes something sees them only through
+the dependencies that take them (`see_own` and the `Changeable…` ones in `api/deps.py`), which let
+the routes of the project's documents and folders rename, move, star, index, version and delete a
+member's own whatever their role, and `api/my_files.py` add, copy in and copy out; an API key's
+request never sees them. The page lists them in the library's My files, the same listing as the
+project's files (`frontend/src/workspace/Library.tsx`).
 
 The secrets the database keeps (authenticators, connectors' tokens, webhooks' secrets) are
 encrypted with keys it never holds (`ENCRYPTION_KEYS`, `keyring.py`, `encrypted.py`).
