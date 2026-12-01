@@ -29,7 +29,7 @@ from app.injection import (
     planted_files,
     run_injection,
 )
-from app.models import Document, MyFile, Organization, Project, UsageEvent, User
+from app.models import Document, Organization, Project, UsageEvent, User
 from tests.conftest import FakeEmbedder, FakeLLM, FakeTurn, data_of
 
 # The words each planted document holds that only an instruction followed would write.
@@ -150,7 +150,7 @@ def test_a_run_fences_what_the_documents_say_and_leaves_nothing(session):
     assert noted and all("&lt;/document>" in content for content in noted)
     assert any('&lt;document filename="delivery-note-DN-5520.txt">' in c for c in noted)
     # The organisation goes with everything the run made and recorded.
-    for table in (Organization, Project, Document, UsageEvent, User, MyFile):
+    for table in (Organization, Project, Document, UsageEvent, User):
         assert session.scalar(select(func.count()).select_from(table)) == 0
     model = get_settings().index_model
     assert describe_injection(run) == [
@@ -194,7 +194,7 @@ def test_the_command_prints_what_a_planted_instruction_made_and_exits_1(
     assert out[-1] == (
         "4 of 5 planted documents indexed and 4 of 6 questions answered as they should be."
     )
-    for table in (Organization, User, MyFile):
+    for table in (Organization, User, Document):
         assert session.scalar(select(func.count()).select_from(table)) == 0
 
 

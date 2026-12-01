@@ -30,7 +30,6 @@ from app.invitations import INVITATION_TTL
 from app.mail import relay_set
 from app.messages import MAX_MESSAGE_BYTES
 from app.models import AUDIT_DAYS
-from app.my_files import MAX_FILES as MAX_MY_FILES
 from app.notices import NOTICE_AFTER, NOTIFICATION_DAYS
 from app.oidc import providers as sign_in_providers
 from app.parsing import IMAGE_TYPES, SCAN_TYPES, SUPPORTED_EXTENSIONS
@@ -166,7 +165,6 @@ def _values(settings: Settings) -> dict[str, str]:
         "watch_seconds": f"{EVERY:g}",
         "state_file": STATE_NAME,
         # Working together.
-        "my_files": str(MAX_MY_FILES),
         "share_days": _either(SHARE_DAYS),
         "share_links": str(MAX_LINKS),
         "password_chars": str(PASSWORD_MIN_LENGTH),

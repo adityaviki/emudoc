@@ -24,10 +24,12 @@ appends `restart` as a lost run's does. The tries are numbered (`chat_messages.a
 job carries its try's: the run of an earlier try, still waiting on the model when the member tried
 again, or its job still queued, writes no event into the later try and settles nothing.
 
-An answer to a member who may keep files in My files can write them (`offers_my_files`; the agent's
-file tools, app/agent/writing.py): the run writes into the asker's own files as it goes, each
-write a version they can go back on, and a run that starts over or is tried again writes the
-files the answer made before again rather than more of them.
+An answer reads the asker's own documents, their My files (app/private_documents.py), beside the
+project's: the chat's starter, who asks in it (`run_agent`'s `member`). To a member who may keep
+files in My files it can write them (`offers_my_files`; the agent's file tools,
+app/agent/writing.py): the run writes into the asker's own files as it goes, each write a version
+they can go back on, and a run that starts over or is tried again writes the files the answer
+made before again rather than more of them.
 
 Whatever ends a run, the model calls it made are recorded as the organisation's usage
 (app/usage.py) before it returns: the loop counts them as they are answered, and the run
@@ -65,6 +67,7 @@ from app.models import (
     Organization,
     Project,
 )
+from app.private_documents import MEMBER
 from app.prompts import prompt_version
 from app.scopes import scope_of
 from app.spending import check_spend
@@ -360,6 +363,11 @@ def answer(
             # Removed with its chat, stopped before any worker got to it, or tried again since
             # this job was queued: the later try's job writes it.
             return
+        # The run reads as its asker, the chat's starter, whose own documents its scope may
+        # name: the session sees them before the chat is read, which its scope loads with.
+        session.info[MEMBER] = session.scalar(
+            select(Chat.user_id).where(Chat.id == message.chat_id)
+        )
         chat = session.get(Chat, message.chat_id)
         project = session.get(Project, chat.project_id)
         project_id = project.id
@@ -397,6 +405,7 @@ def answer(
                 usage,
                 writing=writing,
                 scope=scope,
+                member=payer["user_id"],
             )
         else:
             log.info("Answer %s was not run: %s", message_id, over)

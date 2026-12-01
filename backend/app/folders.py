@@ -1,12 +1,17 @@
 """The folder tree of a project's library, as paths and subtrees, and the names its folders and
 files take. Each reads the live tree alone unless it says otherwise: what is in the trash
-(app/trash.py) holds no place and no name."""
+(app/trash.py) holds no place and no name.
+
+Each also reads one owner's tree: the project's (`owner_id` None), or a member's own, their My
+files (app/private_documents.py), whose folders and files sit beside the project's at the top
+yet are named apart from them. Every statement here says whose, rather than leaving it to what
+the session sees, since a member's request sees their own beside the project's."""
 
 from collections import defaultdict
 from pathlib import Path
 
-from sqlalchemy import func, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, func, select, text
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.db import MIGRATION_LOCK
 from app.models import Document, Folder
@@ -21,10 +26,20 @@ MAX_DEPTH = 32
 FOLDERS_LOCK = MIGRATION_LOCK + 4
 
 
-def folder_paths(session: Session, project_id: int, trashed: bool = False) -> dict[int, str]:
-    """Each folder's path from the root, like "Invoices/2024"; with `trashed`, the folders in
-    the trash too, for saying where something in it was."""
-    query = select(Folder).where(Folder.project_id == project_id)
+def owned_by(column: InstrumentedAttribute, owner_id: int | None) -> ColumnElement[bool]:
+    """The condition that a row's `owner_id` column names this owner: the project for None."""
+    return column.is_(None) if owner_id is None else column == owner_id
+
+
+def folder_paths(
+    session: Session, project_id: int, trashed: bool = False, owner_id: int | None = None
+) -> dict[int, str]:
+    """Each folder's path from the root, like "Invoices/2024", of the project's folders or of
+    the member's `owner_id`; with `trashed`, the folders in the trash too, for saying where
+    something in it was."""
+    query = select(Folder).where(
+        Folder.project_id == project_id, owned_by(Folder.owner_id, owner_id)
+    )
     if not trashed:
         query = query.where(Folder.deleted_at.is_(None))
     folders = {folder.id: folder for folder in session.scalars(query)}
@@ -44,11 +59,13 @@ def folder_paths(session: Session, project_id: int, trashed: bool = False) -> di
 
 
 def subtree_ids(session: Session, folder: Folder) -> set[int]:
-    """The folder's id and the ids of every live folder below it."""
+    """The folder's id and the ids of every live folder below it, all its owner's."""
     children: dict[int | None, list[int]] = defaultdict(list)
     for folder_id, parent_id in session.execute(
         select(Folder.id, Folder.parent_id).where(
-            Folder.project_id == folder.project_id, Folder.deleted_at.is_(None)
+            Folder.project_id == folder.project_id,
+            owned_by(Folder.owner_id, folder.owner_id),
+            Folder.deleted_at.is_(None),
         )
     ):
         children[parent_id].append(folder_id)
@@ -61,13 +78,21 @@ def subtree_ids(session: Session, folder: Folder) -> set[int]:
     return ids
 
 
-def unique_filename(session: Session, project_id: int, folder_id: int | None, name: str) -> str:
-    """The name, or "name (2).ext" and so on when a live sibling already carries it."""
+def unique_filename(
+    session: Session,
+    project_id: int,
+    folder_id: int | None,
+    name: str,
+    owner_id: int | None = None,
+) -> str:
+    """The name, or "name (2).ext" and so on when a live sibling of the same owner already
+    carries it."""
     taken = {
         existing.lower()
         for existing in session.scalars(
             select(Document.filename).where(
                 Document.project_id == project_id,
+                owned_by(Document.owner_id, owner_id),
                 Document.folder_id == folder_id,
                 Document.deleted_at.is_(None),
             )
@@ -76,13 +101,21 @@ def unique_filename(session: Session, project_id: int, folder_id: int | None, na
     return _untaken(name, taken, Path(name).stem, Path(name).suffix)
 
 
-def unique_folder_name(session: Session, project_id: int, parent_id: int | None, name: str) -> str:
-    """The name, or "name (2)" and so on when a live sibling folder already carries it."""
+def unique_folder_name(
+    session: Session,
+    project_id: int,
+    parent_id: int | None,
+    name: str,
+    owner_id: int | None = None,
+) -> str:
+    """The name, or "name (2)" and so on when a live sibling folder of the same owner already
+    carries it."""
     taken = {
         existing.lower()
         for existing in session.scalars(
             select(Folder.name).where(
                 Folder.project_id == project_id,
+                owned_by(Folder.owner_id, owner_id),
                 Folder.parent_id == parent_id,
                 Folder.deleted_at.is_(None),
             )
@@ -107,10 +140,12 @@ def folder_name_taken(
     parent_id: int | None,
     name: str,
     exclude_id: int | None = None,
+    owner_id: int | None = None,
 ) -> bool:
-    """Whether a live sibling folder carries the name, whatever its case."""
+    """Whether a live sibling folder of the same owner carries the name, whatever its case."""
     query = select(Folder.id).where(
         Folder.project_id == project_id,
+        owned_by(Folder.owner_id, owner_id),
         Folder.parent_id == parent_id,
         Folder.deleted_at.is_(None),
         func.lower(Folder.name) == name.lower(),
@@ -135,25 +170,31 @@ def folder_names(path: str) -> list[str] | None:
 
 
 def folder_at(
-    session: Session, project_id: int, parent_id: int | None, names: list[str]
+    session: Session,
+    project_id: int,
+    parent_id: int | None,
+    names: list[str],
+    owner_id: int | None = None,
 ) -> int | None:
     """The live folder that `names` lead to below `parent_id`, each made where no live sibling
-    carries its name, whatever its case, so that a folder uploaded again goes into the one it
-    made before. A folder is looked for first, then again and made under the project's
-    FOLDERS_LOCK, held until the caller's commit, so that two uploads of one folder at once make
-    it once."""
+    of the same owner carries its name, whatever its case, so that a folder uploaded again goes
+    into the one it made before; a folder made is the owner's. A folder is looked for first, then
+    again and made under the project's FOLDERS_LOCK, held until the caller's commit, so that two
+    uploads of one folder at once make it once."""
     held = False
     for name in names:
-        found = _child(session, project_id, parent_id, name)
+        found = _child(session, project_id, parent_id, name, owner_id)
         if found is None and not held:
             session.execute(
                 text("SELECT pg_advisory_xact_lock(:key, :project)"),
                 {"key": FOLDERS_LOCK, "project": project_id},
             )
             held = True
-            found = _child(session, project_id, parent_id, name)
+            found = _child(session, project_id, parent_id, name, owner_id)
         if found is None:
-            folder = Folder(project_id=project_id, parent_id=parent_id, name=name)
+            folder = Folder(
+                project_id=project_id, parent_id=parent_id, owner_id=owner_id, name=name
+            )
             session.add(folder)
             session.flush()
             found = folder.id
@@ -161,11 +202,14 @@ def folder_at(
     return parent_id
 
 
-def _child(session: Session, project_id: int, parent_id: int | None, name: str) -> int | None:
+def _child(
+    session: Session, project_id: int, parent_id: int | None, name: str, owner_id: int | None
+) -> int | None:
     return session.scalar(
         select(Folder.id)
         .where(
             Folder.project_id == project_id,
+            owned_by(Folder.owner_id, owner_id),
             Folder.parent_id == parent_id,
             Folder.deleted_at.is_(None),
             func.lower(Folder.name) == name.lower(),

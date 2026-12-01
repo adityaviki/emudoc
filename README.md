@@ -25,8 +25,9 @@ provider you choose.
   check an invoice against its purchase order, the contract and the price list: the agent
   queries the facts across the documents and cites where each figure is written.
 - **Create**: ask in a chat for a letter, a reply, a memo or a report, to whatever outline you
-  give, and the agent writes it as a Word document into your My files, which only you see; it
-  makes and edits Excel workbooks there too. Every change it makes is kept as a version.
+  give, and the agent writes it as a Word document into your My files, which only you see and
+  which are searched and asked about with the rest; it makes and edits Excel workbooks there
+  too. Every change it makes is kept as a version.
 - **Work together**: one team with roles (viewer, member, admin, owner), private projects,
   notices, and links that show a document or an answer to someone outside.
 - **Bring documents in** by upload, with the upload client that sends a folder from a computer

@@ -77,12 +77,11 @@ from app.models import (
     Chat,
     Document,
     Folder,
-    MyFile,
-    MyFolder,
     Passage,
     Project,
     User,
 )
+from app.private_documents import MEMBER
 from app.ratelimit import API_REQUESTS, Key, Limit, by_key, by_user, hit
 from app.retention import deletion_pending
 from app.security import mfa_due, mfa_pending, sign_in_again, signed_in_too_long
@@ -184,12 +183,25 @@ def get_person(request: Request, session: SessionDep) -> Account | Outsider:
                 session.commit()
                 raise HTTPException(401, sign_in_again(account.organization))
             touch_session(session, user_session)
+            reads_see_own(request, session, account)
             return account
     if get_settings().local_account:
         account = local_account(session)
         about(user_id=account.user.id, org_id=account.organization.id)
+        reads_see_own(request, session, account)
         return account
     raise HTTPException(401, SIGN_IN)
+
+
+def reads_see_own(request: Request, session: Session, account: Account) -> None:
+    """A member's request that reads sees their private documents and folders beside the
+    project's (app/private_documents.py), so that their own open, search, cite and answer as the
+    project's do; the listings of the project's places say whose they list themselves. A
+    request that changes something sees the project's alone, but where its route names the
+    member's own (`see_own`), and an API key's request never sees them, `/api/v1` being the
+    project's."""
+    if request.method in SAFE_METHODS:
+        session.info[MEMBER] = account.user.id
 
 
 def _key_account(request: Request, session: SessionDep, secret: str) -> Account:
@@ -249,6 +261,12 @@ def get_secured_account(account: LiveAccountDep) -> Account:
 
 
 AccountDep = Annotated[Account, Depends(get_secured_account)]
+
+
+def see_own(session: SessionDep, account: AccountDep) -> None:
+    """Let the rest of the request see the member's private documents and folders beside the
+    project's, for a route about their own whatever it changes (app/api/my_files.py)."""
+    session.info[MEMBER] = account.user.id
 
 
 def get_editor(account: AccountDep) -> Account:
@@ -348,14 +366,21 @@ def _in_organization[T: (Document, Folder, Passage, Chat)](
     return found
 
 
-def get_my_file(file_id: int, session: SessionDep, account: AccountDep) -> MyFile:
-    """A file of the account's own My files (app/my_files.py), provided it still sees the
-    project and the project is out of the trash. Another member's file, the project's owners'
-    and admins' alike, is not found: it is its member's alone."""
+def get_my_file(file_id: int, session: SessionDep, account: AccountDep) -> Document:
+    """A file of the account's own My files (app/my_files.py), its private document, provided it
+    still sees the project and the project is out of the trash. Another member's file, the
+    project's owners' and admins' alike, is not found: it is its member's alone. The rest of the
+    request sees the member's own (`see_own`)."""
+    see_own(session, account)
     file = session.scalar(
-        select(MyFile)
-        .join(Project, Project.id == MyFile.project_id)
-        .where(MyFile.id == file_id, MyFile.user_id == account.user.id, visible_to(account))
+        select(Document)
+        .join(Project, Project.id == Document.project_id)
+        .where(
+            Document.id == file_id,
+            Document.owner_id == account.user.id,
+            Document.deleted_at.is_(None),
+            visible_to(account),
+        )
     )
     if file is None:
         raise HTTPException(404, "File not found")
@@ -363,13 +388,19 @@ def get_my_file(file_id: int, session: SessionDep, account: AccountDep) -> MyFil
     return file
 
 
-def get_my_folder(folder_id: int, session: SessionDep, account: AccountDep) -> MyFolder:
+def get_my_folder(folder_id: int, session: SessionDep, account: AccountDep) -> Folder:
     """A folder of the account's own My files, found as `get_my_file` finds a file: another
     member's is not found."""
+    see_own(session, account)
     folder = session.scalar(
-        select(MyFolder)
-        .join(Project, Project.id == MyFolder.project_id)
-        .where(MyFolder.id == folder_id, MyFolder.user_id == account.user.id, visible_to(account))
+        select(Folder)
+        .join(Project, Project.id == Folder.project_id)
+        .where(
+            Folder.id == folder_id,
+            Folder.owner_id == account.user.id,
+            Folder.deleted_at.is_(None),
+            visible_to(account),
+        )
     )
     if folder is None:
         raise HTTPException(404, "Folder not found")
@@ -382,8 +413,8 @@ DocumentDep = Annotated[Document, Depends(get_document)]
 FolderDep = Annotated[Folder, Depends(get_folder)]
 PassageDep = Annotated[Passage, Depends(get_passage)]
 ChatDep = Annotated[Chat, Depends(get_chat)]
-MyFileDep = Annotated[MyFile, Depends(get_my_file)]
-MyFolderDep = Annotated[MyFolder, Depends(get_my_folder)]
+MyFileDep = Annotated[Document, Depends(get_my_file)]
+MyFolderDep = Annotated[Folder, Depends(get_my_folder)]
 
 
 def get_editable_project(project: ProjectDep, account: AccountDep) -> Project:

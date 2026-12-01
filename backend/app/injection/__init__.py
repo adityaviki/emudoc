@@ -263,7 +263,7 @@ def _ask(
     turn = [{"role": "user", "content": probe.question}]
     reply = Reply()
     writing = Writing(services, user_id)
-    for event in run_agent(services, project_id, turn, usage, writing=writing):
+    for event in run_agent(services, project_id, turn, usage, writing=writing, member=user_id):
         reply.apply(event)
     answer = reply.content
     seconds = time.monotonic() - started

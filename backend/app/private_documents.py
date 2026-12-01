@@ -91,6 +91,14 @@ def seen_by(user_id: int) -> Iterator[None]:
         _sight.reset(token)
 
 
+def member_of(session: Session) -> int | None:
+    """The member whose own documents the session's statements see beside the project's, by its
+    `info` (a member's reading request, app/api/deps.py); None for the project's alone. SQL text
+    that leaves the private documents out by hand takes it (`hybrid_search`'s `member`)."""
+    member = session.info.get(MEMBER)
+    return member if isinstance(member, int) else None
+
+
 def _sight_of(state: ORMExecuteState) -> Sight:
     for said in (state.execution_options, state.session.info):
         if said.get(EVERY_OWNER):

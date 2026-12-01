@@ -161,7 +161,6 @@ from app.storage import (
     files_prefix,
     is_export,
     is_rendered,
-    my_file_prefix,
     project_prefix,
     storage_from_settings,
 )
@@ -196,9 +195,10 @@ UPLOAD_GRACE = timedelta(hours=1)
 CHECK_BATCH = 500
 # How many of a document's index jobs `jobs --document` shows, newest first.
 DOCUMENT_JOBS = 5
-# What a key belongs to: the document's or the file of My files' prefix when it has one, else the
-# project's. The match is the owner's prefix, as `document_prefix`, `my_file_prefix` and
-# `project_prefix` in app/storage.py build it.
+# What a key belongs to: the document's prefix when it has one, else the project's. The match is
+# the owner's prefix, as `document_prefix` and `project_prefix` in app/storage.py build it, or
+# the folder a file of My files kept its versions in before My files were documents
+# (`my-files/<file>/`), which the documents it became hold their keys under still.
 _OWNER = re.compile(r"orgs/\d+/projects/\d+/(?:(?:documents|my-files)/\d+/)?")
 
 # pgvector keeps a column's size as the type's modifier, so the catalog has it without a scan.
@@ -209,7 +209,13 @@ _STORED_DIM = text(
 _PENDING = '{"status": "pending", "detail": ""}'
 _DOCUMENT_KEYS = text("SELECT storage_key FROM documents WHERE id = ANY(:ids)")
 _PROJECT_IDS = text("SELECT org_id, id FROM projects WHERE id = ANY(:ids)")
-_MY_FILE_IDS = text("SELECT org_id, project_id, id FROM my_files WHERE id = ANY(:ids)")
+# The keys under a folder of the old My files that a document or one of its versions holds: such
+# a folder is no document's by its id, so its documents are found by their keys. The members'
+# private documents among them, which the storage walk keeps as it keeps the project's.
+_MY_FILE_KEYS = text(
+    "SELECT storage_key FROM documents WHERE storage_key LIKE ANY(:patterns) "
+    "UNION ALL SELECT storage_key FROM document_versions WHERE storage_key LIKE ANY(:patterns)"
+)
 _ANY_DOCUMENTS = text("SELECT EXISTS (SELECT 1 FROM documents)")
 
 
@@ -470,11 +476,13 @@ def _find_orphans(connection: Connection, pending: dict[str, _Owned], found: lis
 
 
 def _live_prefixes(connection: Connection, prefixes: set[str]) -> set[str]:
-    """Which of these prefixes of documents, files of My files (app/my_files.py) and projects
-    still have their row.
+    """Which of these prefixes of documents, folders of the old My files and projects still have
+    their row.
 
     A document's prefix is checked against the key its row holds, not only its id, so a row
-    with the same id in another organisation or project does not vouch for it.
+    with the same id in another organisation or project does not vouch for it; an old My files'
+    folder (`my-files/<file>/`, migration 3d4c826f2f14) against the keys of the documents and
+    versions under it, whatever their ids.
     """
     documents = {prefix for prefix in prefixes if "/documents/" in prefix}
     my_files = {prefix for prefix in prefixes if "/my-files/" in prefix}
@@ -484,14 +492,18 @@ def _live_prefixes(connection: Connection, prefixes: set[str]) -> set[str]:
         keys = connection.scalars(_DOCUMENT_KEYS, {"ids": [_last_id(p) for p in documents]})
         live.update(files_prefix(key) for key in keys)
     if my_files:
-        rows = connection.execute(_MY_FILE_IDS, {"ids": [_last_id(p) for p in my_files]})
-        live.update(
-            my_file_prefix(org_id, project_id, file_id) for org_id, project_id, file_id in rows
-        )
+        patterns = [f"{_escaped(prefix)}%" for prefix in my_files]
+        keys = connection.scalars(_MY_FILE_KEYS, {"patterns": patterns})
+        live.update(files_prefix(key) for key in keys)
     if projects:
         rows = connection.execute(_PROJECT_IDS, {"ids": [_last_id(p) for p in projects]})
         live.update(project_prefix(org_id, project_id) for org_id, project_id in rows)
     return live & prefixes
+
+
+def _escaped(prefix: str) -> str:
+    """A prefix as a LIKE pattern takes it, its wildcards matched as themselves."""
+    return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _last_id(prefix: str) -> int:

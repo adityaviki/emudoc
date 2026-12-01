@@ -51,6 +51,7 @@ from app.costs import costs_shown
 from app.details import edit_details
 from app.folders import (
     folder_names,
+    owned_by,
 )
 from app.indexing.pipeline import OPTIONAL_STAGES, reset_stages, unfinished_stages, went_without
 from app.jobs import BULK, LIVE, queue_index
@@ -68,6 +69,7 @@ from app.models import (
     Project,
     Section,
 )
+from app.my_files import KINDS
 from app.notices import NOT_INDEXED, record_upload, settle_upload
 from app.parsing import IMAGE_TYPES, PAGE_TYPES, FileTooLarge
 from app.parsing.images import open_image
@@ -202,19 +204,24 @@ def list_documents(
     after: str | None = None,
     limit: int = Query(PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     name: str | None = Query(None, max_length=MAX_NAME_FILTER),
+    mine: bool = False,
 ):
     """A page of the documents in one place of the library, in the order asked for, past the one
     `after` names when it is given: directly in a folder (the root when no folder is given); or
     wherever they are in the project, the reader's favourites, or the documents they opened
     lately, the newest first (`RECENT` of them, on one page, whatever the order asked for). With
     `name`, only the files whose names hold those letters in any case, from every folder of the
-    project, or from the favourites or the recent documents asked for.
+    project, or from the favourites or the recent documents asked for. With `mine`, the place is
+    the reader's own My files (app/private_documents.py): their folder or the top of theirs,
+    every one of theirs by its name, or the favourites and recent ones among theirs; without
+    it a folder and the files by name are the project's, and the favourites and the recent ones
+    the reader's own among the project's.
 
     The page carries an ETag of exactly what it shows, and a request whose If-None-Match names
     it is answered 304 without a body: the library asks again every moment while a document in
     the place is being indexed, and most of those moments change nothing on its page.
     """
-    place = _place(session, project, account, folder_id, favorites, recent, name)
+    place = _place(session, project, account, folder_id, favorites, recent, name, mine)
     if place.recent:
         limit = RECENT
     cursor = None if after is None or place.recent else _cursor(after, sort, order)
@@ -254,28 +261,32 @@ def _place(
     favorites: bool,
     recent: bool,
     name: str | None = None,
+    mine: bool = False,
 ) -> _Place:
-    """The place a listing asks for, the project's own; a folder that is not found, and more
-    than one place, are refused. A name narrows the favourites or the recent ones, and on its
-    own spans the project's folders, so it is refused with a folder."""
+    """The place a listing asks for, the project's own or with `mine` the reader's own; a folder
+    that is not found, and more than one place, are refused. A name narrows the favourites or the
+    recent ones, and on its own spans the owner's folders, so it is refused with a folder."""
     named = [favorites, recent]
     if sum(named) > 1 or (any(named) and folder_id is not None):
         raise HTTPException(422, ONE_PLACE)
     words = (name or "").strip()
     if words and folder_id is not None:
         raise HTTPException(422, NAME_IN_FOLDER)
+    owner_id = account.user.id if mine else None
     live = (Document.project_id == project.id, Document.deleted_at.is_(None))
     if words:
         live = (*live, Document.filename.icontains(words, autoescape=True))
         if not any(named):
-            return _Place(live, flat=True)
+            return _Place((*live, owned_by(Document.owner_id, owner_id)), flat=True)
     if favorites or recent:
+        if mine:
+            live = (*live, Document.owner_id == account.user.id)
         held = DocumentFavorite if favorites else DocumentVisit
         joined = and_(held.document_id == Document.id, held.user_id == account.user.id)
         return _Place(live, joined=(held, joined), flat=True, recent=recent)
-    folder = resolve_folder(session, project, folder_id)
+    folder = resolve_folder(session, project, folder_id, owner_id)
     where = Document.folder_id == folder.id if folder else Document.folder_id.is_(None)
-    return _Place((*live, where))
+    return _Place((*live, owned_by(Document.owner_id, owner_id), where))
 
 
 def _listed(
@@ -705,17 +716,35 @@ def download_file(
     image preview's included: the bytes leave either way.
     """
     response = original_response(services.storage, document)
+    action, target, detail = downloaded(document)
     audit(
         session,
         account,
         request,
-        "document_downloaded",
+        action,
         project_id=document.project_id,
-        target=("document", document.id),
-        detail={"filename": document.filename},
+        target=target,
+        detail=detail,
     )
     session.commit()
     return response
+
+
+def downloaded(
+    document: Document, version: int | None = None, filename: str | None = None
+) -> tuple[str, tuple[str, int], dict]:
+    """The audit row of a file that leaves, its action, target and detail: the document's by its
+    name, or a member's own by its id alone, as their My files' are (app/api/my_files.py), its
+    name being theirs."""
+    if document.owner_id is not None:
+        detail = {"kind": KINDS.get(document.mime_type)}
+        if version is not None:
+            detail["version"] = version
+        return "my_file_downloaded", ("my_file", document.id), detail
+    detail = {"filename": filename or document.filename}
+    if version is not None:
+        detail["version"] = version
+    return "document_downloaded", ("document", document.id), detail
 
 
 def original_response(storage: Storage, document: Document) -> Response:

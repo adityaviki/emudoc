@@ -130,6 +130,8 @@ describe('the list', () => {
   it('counts the files, and the most a member keeps once they come near it', () => {
     expect([myFilesCount(1, 200), myFilesCount(2, 200), myFilesCount(179, 200)]).toEqual(['1 file', '2 files', '179 files'])
     expect([myFilesCount(180, 200), myFilesCount(200, 200)]).toEqual(['180 of 200 files', '200 of 200 files'])
+    // My files are documents, held to no count of their own.
+    expect(myFilesCount(500, null)).toBe('500 files')
   })
 })
 

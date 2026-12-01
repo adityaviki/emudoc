@@ -35,9 +35,9 @@ export function myFileQuery(fileId: number) {
   })
 }
 
-/** How many files the member keeps here, and the most a member may once they come near it. */
-export function myFilesCount(count: number, limit: number): string {
-  if (count >= limit * 0.9) return `${count} of ${limit} files`
+/** How many files the member keeps here, and the most a member may once they come near it, where there is one. */
+export function myFilesCount(count: number, limit: number | null): string {
+  if (limit !== null && count >= limit * 0.9) return `${count} of ${limit} files`
   return `${count} file${count === 1 ? '' : 's'}`
 }
 

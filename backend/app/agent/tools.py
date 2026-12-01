@@ -4,6 +4,11 @@ project by the server, not the model, to what is out of the project's trash (app
 in it is listed, searched, counted or read, and in a chat about a folder or chosen documents to
 those (app/scopes.py).
 
+The asking member's own documents, their My files (app/private_documents.py), are read beside the
+project's: the answer runs as them (`seen_by`), and every list or line names one "in My files", its
+folders' paths starting "My files/", so that the model tells the member's own from what the project
+shares. No other member's is ever reached.
+
 None of these changes anything the project's members share: a file of My files is the asker's
 alone, every write of it a version they can go back on (indexing-approach.md, "What the documents
 say is data")."""
@@ -29,6 +34,8 @@ from app.search import hybrid_search
 
 # The documents the tools see: those out of the trash. A folder in the trash holds none of them.
 LIVE = Document.deleted_at.is_(None)
+# What the tools call the asking member's own documents, and the top of their folders' paths.
+MY_FILES = "My files"
 # Characters of source text one `read` returns before it asks the model to continue.
 READ_BUDGET = 12_000
 MAX_OUTLINE_SECTIONS = 400
@@ -68,6 +75,10 @@ class ToolContext:
     # The folder or documents the chat is about (app/scopes.py), which every tool reads alone;
     # None for the whole project.
     scope: Scope | None = None
+    # The member whose own documents the answer reads beside the project's, as the session sees
+    # them (`seen_by` in app/answers.py) and the search's SQL leaves them in; None for the
+    # project's alone.
+    member: int | None = None
     # Passages shown to the model, keyed by id: the only references an answer may cite.
     sources: dict[int, dict[str, Any]] = field(default_factory=dict)
     # The member's My files, where the answer may write them; None where it may not.
@@ -80,9 +91,17 @@ class ToolContext:
     _language: str | None = field(default=None, repr=False)
 
     def folder_paths(self) -> dict[int, str]:
-        """Folder id → path, read once per tool call."""
+        """Folder id → path, read once per tool call: the project's folders, and the member's own
+        under "My files/"."""
         if self._folder_paths is None:
-            self._folder_paths = folder_paths(self.session, self.project_id)
+            paths = folder_paths(self.session, self.project_id)
+            if self.member is not None:
+                own = folder_paths(self.session, self.project_id, owner_id=self.member)
+                paths.update(
+                    (folder_id, f"{MY_FILES}{PATH_SEPARATOR}{path}")
+                    for folder_id, path in own.items()
+                )
+            self._folder_paths = paths
         return self._folder_paths
 
     def language(self) -> str:
@@ -145,11 +164,10 @@ def _written_as(*names: str) -> BeforeValidator:
 
 
 # Each kind of id by the reference the tools' results give it: [P12] (`cite`), [S4]
-# (`get_outline`), doc 6 (`list_documents`, `search`, `query_facts`) and file 3 (`list_my_files`).
+# (`get_outline`), doc 6 (`list_documents`, `search`, `query_facts`, `list_my_files`).
 PassageId = Annotated[int, _written_as("P")]
 SectionId = Annotated[int, _written_as("S")]
 DocumentId = Annotated[int, _written_as("doc", "document")]
-FileId = Annotated[int, _written_as("file")]
 
 
 class ListDocumentsInput(_Input):
@@ -269,31 +287,46 @@ def _folder_summary(ctx: ToolContext) -> str:
     """The project's folders with their document counts, so the model learns the tree; in a
     chat about part of the project, the folders that hold what it is about."""
     paths = ctx.folder_paths()
-    if not paths:
+    rows = ctx.session.execute(
+        select(Document.folder_id, Document.owner_id.is_not(None), func.count())
+        .where(Document.project_id == ctx.project_id, LIVE, *ctx.scoped(Document.id))
+        .group_by(Document.folder_id, Document.owner_id.is_not(None))
+    ).all()
+    counts = {folder_id: n for folder_id, private, n in rows if folder_id is not None}
+    at_root = sum(n for folder_id, private, n in rows if folder_id is None and not private)
+    own_at_top = sum(n for folder_id, private, n in rows if folder_id is None and private)
+    if not paths and not own_at_top:
         return ""
-    counts = dict(
-        ctx.session.execute(
-            select(Document.folder_id, func.count())
-            .where(Document.project_id == ctx.project_id, LIVE, *ctx.scoped(Document.id))
-            .group_by(Document.folder_id)
-        ).all()
-    )
     if ctx.scope is not None:
         paths = {folder_id: path for folder_id, path in paths.items() if folder_id in counts}
     listed = ", ".join(
         f"{path} ({counts.get(folder_id, 0)})"
         for folder_id, path in sorted(paths.items(), key=lambda item: item[1].lower())
     )
-    at_root = counts.get(None, 0)
+    tops = f"At the root: {at_root}."
+    if own_at_top:
+        tops += f" At the top of {MY_FILES}, the member's own: {own_at_top}."
     if not listed:
-        return f"At the root: {at_root}."
-    return f"Folders (documents in each): {listed}. At the root: {at_root}."
+        return tops
+    return f"Folders (documents in each): {listed}. {tops}"
 
 
 def _folder_scope(ctx: ToolContext, folder: str) -> list[int] | str:
-    """The ids of the documents in a folder and its subfolders, or a message when it is unclear."""
+    """The ids of the documents in a folder and its subfolders, or a message when it is unclear;
+    "My files" names all of the member's own."""
     paths = ctx.folder_paths()
     wanted = folder.strip().strip(PATH_SEPARATOR).lower()
+    if ctx.member is not None and wanted == MY_FILES.lower():
+        return list(
+            ctx.session.scalars(
+                select(Document.id).where(
+                    Document.project_id == ctx.project_id,
+                    Document.owner_id == ctx.member,
+                    LIVE,
+                    *ctx.scoped(Document.id),
+                )
+            ).all()
+        )
     matches = [folder_id for folder_id, path in paths.items() if path.lower() == wanted]
     if not matches:
         # The last part of a path is enough when it names one folder.
@@ -369,6 +402,7 @@ def search(ctx: ToolContext, args: SearchInput) -> str:
         args.query,
         args.limit,
         document_ids,
+        member=ctx.member,
     )
     if not result.hits:
         return f"No passages match {args.query!r}. Try other words, or browse with list_documents."
@@ -590,6 +624,10 @@ def _document_line(ctx: ToolContext, document: Document) -> str:
     folder_paths = ctx.folder_paths()
     if document.folder_id is not None and document.folder_id in folder_paths:
         parts.append(f"folder {folder_paths[document.folder_id]}")
+    elif document.owner_id is not None:
+        parts.append(f"at the top of {MY_FILES}")
+    if document.owner_id is not None:
+        parts.append(f"the member's own in {MY_FILES}, which no one else sees")
     if document.doc_type:
         parts.append(document.doc_type)
     if document.doc_date:
@@ -671,7 +709,8 @@ TOOLS: dict[str, Tool] = {
         Tool(
             "list_documents",
             "List the project's documents with their folder, type, date, length and summary, "
-            "and the project's folders. Call this to see what the project contains, to find a "
+            "and the project's folders; the member's own files in My files are among them, "
+            "each said to be theirs. Call this to see what the project contains, to find a "
             "document by name or kind, or to enumerate every document of a type or in a folder "
             "before checking each one.",
             ListDocumentsInput,

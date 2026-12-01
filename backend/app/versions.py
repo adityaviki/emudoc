@@ -21,6 +21,12 @@ version until it is done, since the run would go on with the earlier file.
 
 The connected folders give a document a new version as its file changes at the service
 (app/connectors/sync.py).
+
+A member's private document takes its versions the same way (app/private_documents.py), its bytes
+held once among their own: the member's uploads, and the agent's writings for them, which need no
+scan and say in its words what changed (`by_model`, `change_note`, which an earlier version keeps
+on its row). One being indexed is read again at once from its new file, the run under way taken
+over (`take_over_index`), since the agent writes one version after another.
 """
 
 import logging
@@ -37,7 +43,7 @@ from app.config import get_settings
 from app.details import settle_details
 from app.folders import unique_filename
 from app.indexing.pipeline import reset_stages
-from app.jobs import Lease, LeaseLost, queue_index, renew
+from app.jobs import Lease, LeaseLost, queue_index, renew, take_over_index
 from app.metrics import UPLOAD_BYTES, UPLOAD_REJECTIONS
 from app.models import (
     Block,
@@ -49,7 +55,7 @@ from app.models import (
     Section,
 )
 from app.parsing import MIME_TYPES, SUPPORTED_EXTENSIONS
-from app.scanning import scan_passed
+from app.scanning import WRITTEN_HERE, scan_passed
 from app.storage import Storage, StorageError, version_key
 from app.unpacking import Damaged
 from app.uploads import (
@@ -94,13 +100,18 @@ def take_version(
     user_id: int | None,
     audited: Callable[[str, dict], None],
     lease: Lease | None = None,
+    by_model: bool = False,
+    note: str = "",
+    interrupt: bool = False,
 ) -> DocumentVersion:
     """Make the file `name` the document's new version and commit; returns the earlier version
     it keeps. `user_id` is whose upload it is, for the usage of its bytes (None for nobody's), and
     `audited(action, detail)` writes an audit row about the document in the commit:
     `document_version_uploaded`. Under a job's `lease` the commit renews it, and one lost raises
     LeaseLost with nothing written. A file it does not take raises VersionRefused, with nothing
-    written either."""
+    written either. `by_model` is a file the agent wrote, which needs no scan, and `note` what
+    changed in it; with `interrupt` a document being indexed is read again from the new file
+    rather than refused."""
     suffix = Path(name).suffix.lower()
     if suffix not in SUPPORTED_EXTENSIONS:
         raise _refused(unsupported_type(SUPPORTED_EXTENSIONS), "unsupported")
@@ -115,10 +126,13 @@ def take_version(
         # starts (app/indexing/pipeline.py), so the two never pass each other.
         session.refresh(document, with_for_update=True)
         if document.status == "processing":
-            raise _refused(BEING_INDEXED, "indexing")
+            if not interrupt:
+                raise _refused(BEING_INDEXED, "indexing")
+            take_over_index(session, document.id)
         if sha256 == document.sha256:
             raise _refused(SAME_FILE, "duplicate", duplicate_of=document.id)
-        if duplicate := already_present(session, project.id, sha256, name):
+        owner_id = document.owner_id
+        if duplicate := already_present(session, project.id, sha256, name, owner_id=owner_id):
             raise _refused(duplicate.reason, "duplicate", duplicate_of=duplicate.duplicate_of)
 
         earlier = _earlier(session, document)
@@ -132,11 +146,18 @@ def take_version(
             with session.begin_nested():
                 session.add(earlier)
                 _give(session, document, number, name, suffix, size, sha256, key)
+                document.by_model = by_model
+                document.change_note = note[:500]
+                if by_model:
+                    document.stages = {
+                        **document.stages,
+                        "scan": {"status": "done", "detail": WRITTEN_HERE},
+                    }
                 session.flush()
         except IntegrityError as error:
             if constraint_of(error) != DUPLICATE_CONSTRAINT:
                 raise
-            duplicate = already_present(session, project.id, sha256, name)
+            duplicate = already_present(session, project.id, sha256, name, owner_id=owner_id)
             raise _refused(
                 duplicate.reason if duplicate else LOST_RACE,
                 "duplicate",
@@ -208,6 +229,8 @@ def _earlier(session: Session, document: Document) -> DocumentVersion:
         upload_id=document.upload_id,
         uploaded_at=current_since(session, document),
         replaced_at=datetime.now(UTC),
+        by_model=document.by_model,
+        change_note=document.change_note,
     )
 
 
@@ -238,7 +261,11 @@ def _give(
         # The extension picks the parser, so the name keeps its stem and takes the new one's,
         # unless another file of the folder has that name.
         document.filename = unique_filename(
-            session, document.project_id, document.folder_id, Path(document.filename).stem + suffix
+            session,
+            document.project_id,
+            document.folder_id,
+            Path(document.filename).stem + suffix,
+            document.owner_id,
         )
     document.versions_bytes += document.size_bytes
     document.version = number

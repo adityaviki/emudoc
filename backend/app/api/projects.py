@@ -39,7 +39,9 @@ _COUNTS = (
     func.count(Document.id).filter(went_without(*OPTIONAL_STAGES)),
     func.count(Document.id).filter(went_without("enrich")),
 )
-_LIVE = Document.deleted_at.is_(None)
+# The project's documents out of the trash: a reader's own, their My files, are no part of what it
+# holds for its members (app/private_documents.py).
+_LIVE = and_(Document.deleted_at.is_(None), Document.owner_id.is_(None))
 
 
 def _out(

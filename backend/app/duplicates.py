@@ -7,7 +7,8 @@ documents of the same SHA-256 in the other projects of its organisation that the
 (`visible_to`), which the document tab lists; the duplicates report (`duplicates`) is every file
 held in more than one of them, which the projects page leads to. Only the bytes are compared, so
 a file saved again and a scan of a printed one are not copies. What is in the trash is left out,
-and so are the earlier files of documents given a new version.
+and so are the earlier files of documents given a new version, and a member's own documents, their
+My files (app/private_documents.py), which hold a copy of the project's to work on it.
 """
 
 from collections.abc import Sequence
@@ -34,11 +35,11 @@ _COPY = (
 
 
 def _seen(account: Account):
-    """The account's documents out of the trash, in the projects it sees."""
+    """The account's documents out of the trash, in the projects it sees: the projects' own."""
     return (
         select(*_COPY)
         .join(Project, Project.id == Document.project_id)
-        .where(visible_to(account), Document.deleted_at.is_(None))
+        .where(visible_to(account), Document.deleted_at.is_(None), Document.owner_id.is_(None))
     )
 
 
@@ -64,7 +65,7 @@ def duplicates(
     seen = (
         select(Document.id, Document.sha256, Document.size_bytes, Document.mime_type)
         .join(Project, Project.id == Document.project_id)
-        .where(visible_to(account), Document.deleted_at.is_(None))
+        .where(visible_to(account), Document.deleted_at.is_(None), Document.owner_id.is_(None))
         .cte("seen")
     )
     # A project holds a file's bytes once, so each copy is in a project of its own.

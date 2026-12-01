@@ -338,7 +338,10 @@ def _quarantine(
         org_id=document.project.org_id,
         project_id=document.project_id,
         target=("document", document.id),
-        detail={"filename": document.filename, "threat": failure.threat},
+        # A member's own document by its id alone, its name being theirs (private-documents.md).
+        detail={"threat": failure.threat}
+        if document.owner_id is not None
+        else {"filename": document.filename, "threat": failure.threat},
     )
     _commit(session, lease)
 

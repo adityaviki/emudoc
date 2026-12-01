@@ -16,7 +16,7 @@ from app.api.deps import (
     WorkerDep,
     limited,
 )
-from app.api.documents import MISSING_FILE
+from app.api.documents import MISSING_FILE, downloaded
 from app.audit import audit
 from app.models import Document, DocumentVersion, Project, Upload, User
 from app.notices import record_upload, settle_upload
@@ -200,14 +200,15 @@ def download_version(
         filename=version.filename,
         inline=version.mime_type in IMAGE_TYPES.values(),
     )
+    action, target, detail = downloaded(document, version.number, version.filename)
     audit(
         session,
         account,
         request,
-        "document_downloaded",
+        action,
         project_id=document.project_id,
-        target=("document", document.id),
-        detail={"filename": version.filename, "version": version.number},
+        target=target,
+        detail=detail,
     )
     session.commit()
     return response

@@ -4,16 +4,18 @@ queue. How a job comes to end failed is tested with the worker, in tests/test_jo
 """
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 
 import app.deadletters as deadletters
 import app.worker as worker_module
 from app.config import get_settings
-from app.deadletters import FAILED_JOBS_COMMAND, alert_failed_jobs
+from app.deadletters import FAILED_JOBS_COMMAND, alert_failed_jobs, named_jobs, requeue
+from app.indexing.pipeline import process_document
 from app.jobs import MAX_ATTEMPTS, queue_index
 from app.mail import MailError, Message
 from app.maintenance import main
-from app.models import Job, Project
+from app.models import AuditEvent, Document, Job, Project
+from app.private_documents import every_owner
 from app.worker import Worker
 from tests.conftest import FakeMailer
 from tests.test_jobs import all_jobs, lose, wait_until
@@ -229,3 +231,34 @@ def test_the_worker_mails_the_jobs_it_gave_up_on(
     worker.stop()
     assert "alerter" not in {thread.name for thread in worker._threads}
     assert "ALERT_EMAIL is not set" in caplog.text
+
+
+def test_a_members_own_document_is_named_by_its_id_and_run_again(
+    session, services, account, make_document, sample_pdf
+):
+    # A member's own document (app/private_documents.py) is nobody's work to index, so its failed
+    # job is named and run again as the project's are, but by its id alone: its name is theirs,
+    # the operator's and the admins' alike.
+    own = make_document(sample_pdf)
+    session.execute(update(Document).where(Document.id == own.id).values(owner_id=account.user.id))
+    session.commit()
+    with every_owner():
+        process_document(own.id, services)
+    session.expire_all()
+    with every_owner():
+        job = session.scalar(select(Job).where(Job.payload["document_id"].as_integer() == own.id))
+    fail(session, job.id, "RuntimeError: broke")
+    (failure,) = [
+        named for named in named_jobs(session, Job.status == "failed") if named.job.id == job.id
+    ]
+    assert failure.about.endswith(f"/ document {own.id} in a member's My files")
+    outcome = requeue(session, [failure])
+    session.commit()
+    assert outcome.lines == [f"Queued {failure.about} again from stage scan (job {job.id})."]
+    session.expire_all()
+    with every_owner():
+        assert session.get(Document, own.id).status == "queued"
+    rows = session.scalars(
+        select(AuditEvent.detail).where(AuditEvent.action == "document_requeued")
+    ).all()
+    assert len(rows) == 1 and "filename" not in rows[0]

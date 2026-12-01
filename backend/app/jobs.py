@@ -79,7 +79,6 @@ RECEIVE_MAIL = "receive_mail"
 SYNC_CONNECTOR = "sync_connector"
 DELIVER_WEBHOOK = "deliver_webhook"
 CONVERT_DOCUMENT = "convert_document"
-VIEW_MY_FILE = "view_my_file"
 # Lower runs first. An answer is work a user is watching for; an upload is work a user is
 # waiting for; a reprocess of a whole project, or of everything after a model change, is bulk
 # work that should not hold either up.
@@ -196,6 +195,15 @@ _RENEW = text(
     """
 )
 _PRUNE = text("DELETE FROM jobs WHERE status IN ('done', 'failed') AND finished_at < now() - :age")
+# A document's index job that is running, handed back to the queue as a stopping worker hands
+# its jobs back, for `queue_index` to replace in the same transaction.
+_TAKE_OVER = text(
+    """
+    UPDATE jobs SET status = 'queued', worker_id = NULL, lease_until = NULL
+    WHERE kind = 'index_document' AND status = 'running'
+      AND (payload->>'document_id')::bigint = :id
+    """
+)
 # A worker's start and every heartbeat; the same host and pid again, as a container restarted
 # in place has, is a new start of the same row.
 _BEAT = text(
@@ -335,6 +343,15 @@ def queue_index(
     ).one()
     session.execute(_NOTIFY)
     return job
+
+
+def take_over_index(session: Session, document_id: int) -> None:
+    """Take the document's running index job from its worker, in the caller's transaction, so
+    that the job the caller queues next replaces it: the run's next commit finds the job no
+    longer its worker's and ends with `LeaseLost`, writing nothing more of the file it read. A
+    member's private document given a new version while it is indexed (app/versions.py) is read
+    again at once rather than refused, the agent writing one version after another."""
+    session.execute(_TAKE_OVER, {"id": document_id})
 
 
 def queue_index_by_id(connection: Connection, document_ids: list[int], priority: int = 0) -> int:

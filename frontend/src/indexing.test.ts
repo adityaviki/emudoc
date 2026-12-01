@@ -49,6 +49,7 @@ function doc(status: Document['status'], stages: Partial<Record<StageName, Parti
     version: 1,
     view_state: null,
     view_error: null,
+    private: false,
   }
 }
 

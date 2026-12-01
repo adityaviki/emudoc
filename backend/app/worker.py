@@ -106,7 +106,6 @@ from app.jobs import (
     SEEN_WITHIN,
     SEND_EMAIL,
     SYNC_CONNECTOR,
-    VIEW_MY_FILE,
     Lease,
     LeaseLost,
     beat,
@@ -135,8 +134,6 @@ from app.metrics import (
     lane_of,
 )
 from app.models import Document, Job
-from app.my_files import abandon_view as abandon_my_file_view
-from app.my_files import view_my_file
 from app.notices import after_index
 from app.postbox import abandon_email, run_email
 from app.private_documents import ownerless
@@ -353,14 +350,6 @@ def _abandon_conversion(job: Job, services: Services) -> None:
     abandon_view(job)
 
 
-def _run_my_file_view(job: Job, services: Services) -> str | None:
-    return view_my_file(job, services.scanner, services.converter, services.storage)
-
-
-def _abandon_my_file_view(job: Job, services: Services) -> None:
-    abandon_my_file_view(job)
-
-
 def _run_export(job: Job, services: Services) -> str | None:
     return make_export(job.payload["export_id"], services.storage, Lease(job.id, job.worker_id))
 
@@ -413,7 +402,6 @@ HANDLERS: dict[str, Handler] = {
     SYNC_CONNECTOR: Handler(_run_sync, _abandon_sync),
     DELIVER_WEBHOOK: Handler(run_delivery, abandon_delivery),
     CONVERT_DOCUMENT: Handler(_run_conversion, _abandon_conversion),
-    VIEW_MY_FILE: Handler(_run_my_file_view, _abandon_my_file_view),
 }
 LANE_KINDS = {
     ANSWERER: [ANSWER_QUESTION],

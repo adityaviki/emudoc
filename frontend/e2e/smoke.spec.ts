@@ -47,6 +47,8 @@ const SECOND_INVOICE = join(import.meta.dirname, 'fixtures', 'second-invoice.md'
 const THIRD_INVOICE = join(import.meta.dirname, 'fixtures', 'third-invoice.md')
 // A folder of two delivery notes, one of them in a folder of its own.
 const DELIVERIES = join(import.meta.dirname, 'fixtures', 'deliveries')
+// A workbook of the member's own, uploaded into a folder of their My files.
+const PRICES = join(import.meta.dirname, 'fixtures', 'prices.xlsx')
 // The project the setup's organisation starts with (backend/app/sample).
 const SAMPLE = 'Sample: Acme supplier contract'
 
@@ -996,12 +998,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   await test.step('keep My files in a folder made from its heading, a file moved and one uploaded into it, then renamed and deleted with them', async () => {
     const list = page.getByRole('list', { name: 'My files' })
     const name = page.getByRole('textbox', { name: 'New name' })
-    // The workbook downloaded, to be uploaded again into the folder under its own name.
+    // The workbook downloads under its own name. My files hold a file's bytes once, as the project's files do, so the
+    // workbook uploaded into the folder below is another.
     const downloading = page.waitForEvent('download')
     await list.getByRole('button', { name: /^Invoice lines\.xlsx/ }).click({ button: 'right' })
     await page.getByRole('menuitem', { name: 'Download' }).click()
-    const workbook = join(await mkdtemp(join(tmpdir(), 'emudoc-e2e-')), 'Invoice lines.xlsx')
-    await (await downloading).saveAs(workbook)
+    expect((await downloading).suggestedFilename()).toBe('Invoice lines.xlsx')
     // The heading's "More actions", as the project files' heading, offers a new folder and uploads (a right-click on it too).
     const mine = page.getByRole('button', { name: 'My files', exact: true })
     await page.getByRole('button', { name: 'More actions for My files' }).click()
@@ -1025,15 +1027,14 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     const inLetters = list.getByRole('list', { name: 'Letters' })
     await expect(letters).toHaveAttribute('aria-expanded', 'true')
     await expect(inLetters.getByRole('button', { name: /^Notes on the invoice\.docx/ })).toBeVisible()
-    // The folder's own menu uploads into it; the one file chosen opens in a tab of its own, beside the workbook's.
-    const workbookTabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Invoice lines\.xlsx/ })
-    const before = await workbookTabs.count()
+    // The folder's own menu uploads into it; the one file chosen opens in a tab of its own.
+    const workbookTabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^prices\.xlsx/ })
     await letters.click({ button: 'right' })
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('menuitem', { name: 'Upload files' }).click()
-    await (await chooser).setFiles(workbook)
-    await expect(inLetters.getByRole('button', { name: /^Invoice lines\.xlsx/ })).toBeVisible()
-    await expect(workbookTabs).toHaveCount(before + 1)
+    await (await chooser).setFiles(PRICES)
+    await expect(inLetters.getByRole('button', { name: /^prices\.xlsx/ })).toBeVisible()
+    await expect(workbookTabs).toHaveCount(1)
     await expectAccessible(page, 'a folder of My files')
     // F2 renames the folder; Delete asks before deleting it with what it holds, whose tabs go with it.
     await letters.press('F2')
@@ -1050,8 +1051,8 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(mail).toHaveCount(0)
     await expect(mine).toBeFocused()
     await expect(page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Notes on the invoice\.docx/ })).toHaveCount(0)
-    await expect(workbookTabs).toHaveCount(before)
-    // The workbook it was uploaded from stays at the top.
+    await expect(workbookTabs).toHaveCount(0)
+    // The agent's workbook stays at the top.
     await expect(list.getByRole('button', { name: /^Invoice lines\.xlsx/ })).toHaveCount(1)
   })
 

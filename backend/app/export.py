@@ -63,9 +63,6 @@ from app.models import (
     Identity,
     MailSuppression,
     Membership,
-    MyFile,
-    MyFileVersion,
-    MyFolder,
     Notification,
     Organization,
     Passage,
@@ -80,6 +77,7 @@ from app.models import (
 from app.models import UserSession as SessionRow
 from app.my_files import paths_of
 from app.notices import PROJECT_EXPORT, app_address, choices, tell
+from app.private_documents import seen_by
 from app.retention import day
 from app.scanning import scan_passed
 from app.schemas import (
@@ -178,6 +176,46 @@ PROJECT_GONE = "The project went into the trash before its export was made."
 EXPORT_QUERY = "export"
 
 
+def _my_file(
+    document: Document,
+    organization: str,
+    project: str,
+    folders: dict[int, str],
+    earlier: list[DocumentVersion],
+) -> ExportedMyFile:
+    """A file of the user's My files as their export lists it, its versions the oldest first,
+    its current one, the document's own file, last."""
+    since = earlier[-1].replaced_at if earlier else document.created_at
+    return ExportedMyFile(
+        organization=organization,
+        project=project,
+        folder=folders.get(document.folder_id) if document.folder_id else None,
+        name=document.filename,
+        kind=Path(document.filename).suffix.lstrip(".").lower(),
+        created_at=document.created_at,
+        updated_at=since,
+        versions=[
+            *(
+                ExportedMyFileVersion(
+                    number=version.number,
+                    size_bytes=version.size_bytes,
+                    by_model=version.by_model,
+                    note=version.change_note,
+                    created_at=version.uploaded_at,
+                )
+                for version in earlier
+            ),
+            ExportedMyFileVersion(
+                number=document.version,
+                size_bytes=document.size_bytes,
+                by_model=document.by_model,
+                note=document.change_note,
+                created_at=since,
+            ),
+        ],
+    )
+
+
 def account_export(session: Session, user: User) -> AccountExport:
     identities = session.scalars(
         select(Identity).where(Identity.user_id == user.id).order_by(Identity.id)
@@ -242,24 +280,26 @@ def account_export(session: Session, user: User) -> AccountExport:
         .where(ShareLink.user_id == user.id, ShareLink.expires_at > func.now())
         .order_by(ShareLink.id)
     ).all()
-    my_files = session.execute(
-        select(MyFile, Organization.slug, Project.name)
-        .join(Project, Project.id == MyFile.project_id)
-        .join(Organization, Organization.id == MyFile.org_id)
-        .where(MyFile.user_id == user.id)
-        .order_by(MyFile.id)
-    ).all()
-    my_versions: dict[int, list[MyFileVersion]] = defaultdict(list)
-    for version in session.scalars(
-        select(MyFileVersion)
-        .join(MyFile, MyFile.id == MyFileVersion.file_id)
-        .where(MyFile.user_id == user.id)
-        .order_by(MyFileVersion.file_id, MyFileVersion.number)
-    ):
-        my_versions[version.file_id].append(version)
-    my_folders = paths_of(
-        list(session.scalars(select(MyFolder).where(MyFolder.user_id == user.id)))
-    )
+    # Their own documents, their My files (app/private_documents.py), which they alone see.
+    with seen_by(user.id):
+        my_files = session.execute(
+            select(Document, Organization.slug, Project.name)
+            .join(Project, Project.id == Document.project_id)
+            .join(Organization, Organization.id == Project.org_id)
+            .where(Document.owner_id == user.id)
+            .order_by(Document.id)
+        ).all()
+        my_versions: dict[int, list[DocumentVersion]] = defaultdict(list)
+        for version in session.scalars(
+            select(DocumentVersion)
+            .join(Document, Document.id == DocumentVersion.document_id)
+            .where(Document.owner_id == user.id)
+            .order_by(DocumentVersion.document_id, DocumentVersion.number)
+        ):
+            my_versions[version.document_id].append(version)
+        my_folders = paths_of(
+            list(session.scalars(select(Folder).where(Folder.owner_id == user.id)))
+        )
     notifications = session.execute(
         select(Notification, Organization.slug)
         .join(Organization, Organization.id == Notification.org_id)
@@ -378,25 +418,7 @@ def account_export(session: Session, user: User) -> AccountExport:
             for link, slug, project, filename in share_links
         ],
         my_files=[
-            ExportedMyFile(
-                organization=slug,
-                project=project,
-                folder=my_folders.get(row.folder_id) if row.folder_id else None,
-                name=row.name,
-                kind=row.kind,
-                created_at=row.created_at,
-                updated_at=row.updated_at,
-                versions=[
-                    ExportedMyFileVersion(
-                        number=version.number,
-                        size_bytes=version.size_bytes,
-                        by_model=version.by_model,
-                        note=version.note,
-                        created_at=version.created_at,
-                    )
-                    for version in my_versions[row.id]
-                ],
-            )
+            _my_file(row, slug, project, my_folders, my_versions[row.id])
             for row, slug, project in my_files
         ],
         notifications=[
