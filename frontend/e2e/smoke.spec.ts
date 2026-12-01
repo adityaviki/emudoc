@@ -1636,9 +1636,9 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expectAccessible(page, 'a search within what another found, with its words')
   })
 
-  await test.step('search every project from the top bar, filter it to one of them and open a hit at its passage', async () => {
-    // Not in a project, whose search is its library's: the top bar's box is on the projects page, and Enter opens the
-    // search's page, where it stays its box.
+  await test.step('search every project from the projects page, filter it to one of them and open a hit at its passage', async () => {
+    // Not in a project, whose search is its library's, nor in the top bar: the projects page's box, whose Enter opens the
+    // search's page, which has its own.
     const box = page.getByLabel('Search all projects')
     await expect(box).toHaveCount(0)
     await page.getByRole('link', { name: 'Emudoc', exact: true }).click()

@@ -1,7 +1,7 @@
 // The search of every project the member sees (backend/app/api/search.py): one ranking of their passages, each hit
 // naming its project and opening its document at the passage, narrowed to some of the projects, the documents' types
 // and a span of their dates. The address holds the search (src/search.ts), so that it can be gone back to and shared;
-// the top bar's box gives its words (components/HeaderSearch.tsx), which is this page's box while it is open.
+// the page's box gives its words, the projects page's its first.
 
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Search, SlidersHorizontal, X } from 'lucide-react'
@@ -10,9 +10,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import type { Project, SearchAllFilter } from '../api.ts'
 import { Confirm } from '../components/Confirm.tsx'
+import { SearchBox } from '../components/SearchBox.tsx'
 import { Button, Checkbox, EmptyState, IconButton, Loading, Notice } from '../components/ui.tsx'
 import {
-  ALL_SEARCH,
   ALL_TYPES_KEY,
   EMPTY_SEARCH_ALL,
   hitUrl,
@@ -40,15 +40,16 @@ export function SearchPage() {
   })
   const [filtering, setFiltering] = useState(false)
   const filterButton = useRef<HTMLButtonElement>(null)
-  // A filter changed is a step of the history; the words typed in the top bar's box replace the search.
-  const show = (search: SearchAll) => navigate(searchAllUrl(search))
+  const box = useRef<HTMLInputElement>(null)
+  // The words typed replace the search in the history; a filter changed is a step of its own.
+  const show = (search: SearchAll, replace = false) => navigate(searchAllUrl(search), { replace })
   const named = projects.data ?? []
   const parts = searchAllParts(filter, named)
   const hits = results.data?.hits ?? []
 
-  // Opened, the page is ready for more words, in the top bar's box.
+  // Opened, the page is ready for more words.
   useEffect(() => {
-    document.getElementById(ALL_SEARCH)?.focus()
+    box.current?.focus()
   }, [])
 
   return (
@@ -60,9 +61,19 @@ export function SearchPage() {
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">Search</h1>
         <p className="mt-1 mb-6 text-[13px] text-muted">Every project you see, by the words of its documents and by their meaning together.</p>
-        <Button ref={filterButton} icon={<SlidersHorizontal className="size-3.5" />} onClick={() => setFiltering(true)} className="h-8 px-2.5 text-[13px]">
-          Filter
-        </Button>
+        <div role="search" aria-label="All projects" className="flex items-center gap-2">
+          {/* Read from the address as it is now, not as it was drawn: the words can rest twice before a render. */}
+          <SearchBox
+            label="Search all projects"
+            placeholder="Search all projects"
+            query={query}
+            inputRef={box}
+            onSearch={(q) => show({ q, filter: parseSearchAll(new URLSearchParams(window.location.search)).filter }, true)}
+          />
+          <Button ref={filterButton} icon={<SlidersHorizontal className="size-3.5" />} onClick={() => setFiltering(true)} className="h-8 px-2.5 text-[13px]">
+            Filter
+          </Button>
+        </div>
         {parts.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {parts.map(({ part, words }) => (
