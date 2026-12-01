@@ -11,12 +11,15 @@ import { Button, Checkbox, EmptyState, FIELD, IconButton, Loading, Notice } from
 import { DUPLICATES_KEY, duplicatesWords } from '../details.ts'
 import { formatDate } from '../format.ts'
 import { EXPORT_QUERY } from '../exports.ts'
+import { SearchBox } from '../components/SearchBox.tsx'
+import { EMPTY_SEARCH_ALL, searchAllUrl } from '../search.ts'
 import { describeTrashedProject, projectPurgeQuestion, TRASHED_PROJECTS_KEY } from '../trash.ts'
 import { ProjectAccessDialog } from './ProjectAccessDialog.tsx'
 import { ProjectExports } from './ProjectExports.tsx'
 
 export function ProjectsPage() {
   const me = useMe()
+  const navigate = useNavigate()
   const projects = useQuery({ queryKey: ['projects'], queryFn: api.projects })
   const [creating, setCreating] = useState(false)
   // The project whose access the dialog over the page shows, by id.
@@ -47,12 +50,27 @@ export function ProjectsPage() {
               A project holds a set of documents that are indexed and queried together.
             </p>
           </div>
-          {/* Every project is searched from the top bar's box (components/HeaderSearch.tsx). */}
-          {changes && !creating && (
-            <Button variant="primary" icon={<Plus className="size-4" />} onClick={create}>
-              New project
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {(projects.data?.length ?? 0) > 0 && (
+              // The search of every project the member sees, its one box outside its own page, which runs it once
+              // Enter gives the words (pages/SearchPage.tsx).
+              <div role="search" aria-label="All projects">
+                <SearchBox
+                  label="Search all projects"
+                  placeholder="Search all projects"
+                  query=""
+                  live={false}
+                  onSearch={(q) => navigate(searchAllUrl({ q, filter: EMPTY_SEARCH_ALL }))}
+                  className="w-72 max-w-full"
+                />
+              </div>
+            )}
+            {changes && !creating && (
+              <Button variant="primary" icon={<Plus className="size-4" />} onClick={create}>
+                New project
+              </Button>
+            )}
+          </div>
         </div>
 
         {creating && <NewProjectForm onClose={() => setCreating(false)} />}

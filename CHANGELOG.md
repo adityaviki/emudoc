@@ -19,9 +19,6 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 - "Who sees it" on a project's card now opens in a dialog over the page, rather than in a panel
   at the top of the projects, out of sight of the card you clicked. Escape or Cancel closes it,
   and a long list of members scrolls inside it.
-- Inside a project the bar at the top no longer shows "Search all projects", so the project has
-  one search box, its own. Every project is still searched from the bar on the projects page and
-  the other pages.
 - My files work as the project's files do: the same list, whatever your role, with folders that
   open in place, several files selected at once, favourites, where each file stands with its
   indexing, "Index again", "Upload a new version", a file's details and note, and "Ask about"
@@ -57,10 +54,6 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 - In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
   Pin, Rename and Delete, which were three separate buttons before.
-- **Search all projects** is in the bar at the top of every page, inside a project too, where
-  the library's own box still searches that project alone; on a phone inside a project it is a
-  magnifying glass beside the project's name. Its box on the projects page is gone, and on the
-  search's page the top box is the one you type in.
 - The list of chats that opens from the chat's title is wider, so more of each chat's title
   shows.
 - An answer's steps, each search and reading the agent made, now fold into one line above the
