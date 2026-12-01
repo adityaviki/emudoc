@@ -10,7 +10,7 @@ import { printed } from './print.ts'
 import { STANDIN, heldTurns, holdNextTurn, hooksReceived, refuseEmbeddings, releaseTurns } from './standin.ts'
 
 // The member's way through the app, end to end: set the install up on the page its first visit opens, find the sign-in
-// a visitor is sent to from /, and the sign-up page, which says whom to ask, skip the tour the first project shows, ask the sample
+// a visitor is sent to from /, and the sign-up page, which says whom to ask, ask the sample
 // project the organisation starts with whether an invoice applies its contract's discount, print its contract's pages, make a project, upload a contract,
 // begun offline and waiting for the connection, wait for it to be indexed, find it by searching, ask about it, stop the
 // answer while the model thinks and try it again, open the passage the answer
@@ -18,7 +18,7 @@ import { STANDIN, heldTurns, holdNextTurn, hooksReceived, refuseEmbeddings, rele
 // whose panel follows each file while its request is held, and put it in the trash, export the project,
 // download it and open the bell's notice that it is ready, leave the account's menu by the
 // keyboard, open Settings from it and choose the settings, read them in the audit log and download it, invite a colleague as a
-// viewer from its Invitations, who makes an account from the invitation's link, copied since the run mails nothing, ends her tour, finds
+// viewer from its Invitations, who makes an account from the invitation's link, copied since the run mails nothing, finds
 // the project and is offered no change to it until made a member, then find in her help menu, the run mailing nothing,
 // the admin to write to, by a mail that carries the page, read the help pages from the menu, filled in
 // from what the run does, and follow an article's link into the app, make a read key, which reads the
@@ -111,23 +111,10 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await visit.close()
   })
 
-  await test.step('skip the tour, and ask the sample project whether an invoice applies the contract\'s discount', async () => {
+  await test.step('ask the sample project whether an invoice applies the contract\'s discount', async () => {
     await page.getByText(SAMPLE).click()
     await expect(page).toHaveURL(/\/projects\/\d+$/)
-    // The first project opened shows the tour: the sample takes no uploads, so it has no card.
-    const tour = page.getByRole('dialog')
-    await expect(tour).toContainText('1 of 5')
-    await expect(tour).toContainText('The library')
-    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeFocused()
-    await expectAccessible(page, 'the tour')
-    await page.getByRole('button', { name: 'Next', exact: true }).click()
-    // Then the library's search box, under the library's buttons.
-    await expect(tour).toContainText('2 of 5')
-    await expect(tour).toContainText('Find files by their names')
-    const seen = page.waitForResponse((response) => response.url().endsWith('/api/auth/onboarding'))
-    await page.getByRole('button', { name: 'Skip the tour' }).click()
-    expect((await seen).status()).toBe(200)
-    await expect(tour).toHaveCount(0)
+    // The sample takes no uploads.
     await expect(page.getByRole('button', { name: 'Upload', exact: true })).toHaveCount(0)
     // Indexed already: the job each document's copy queued makes its vectors alone.
     const ready = page.getByRole('img', { name: /Embeddings: done/ })
@@ -248,8 +235,6 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.keyboard.press('Escape')
     await expect(wider).toHaveCount(0)
     await expect(divider).toBeFocused()
-    // Seen once, the tour does not come back.
-    await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
   await test.step('search the project from the library, its files first and its passages below, and open a hit beside them', async () => {
@@ -661,12 +646,6 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // A viewer reads and asks: the pages offer no change the server would refuse.
     await expect(grace.getByRole('button', { name: 'New project' })).toHaveCount(0)
     await grace.getByText('Supplier contracts').click()
-    // Her first project's tour, which Escape ends; a viewer uploads nothing, so it has no card.
-    await expect(grace.getByRole('dialog')).toContainText('1 of 5')
-    const seen = grace.waitForResponse((response) => response.url().endsWith('/api/auth/onboarding'))
-    await grace.keyboard.press('Escape')
-    expect((await seen).status()).toBe(200)
-    await expect(grace.getByRole('dialog')).toHaveCount(0)
     await expect(grace.getByRole('img', { name: /^Ready/ })).toBeVisible()
     await expect(grace.getByRole('button', { name: 'Upload', exact: true })).toHaveCount(0)
     // Uploading is the project's files' menu's, a right-click on their empty space, which offers a viewer nothing: none opens.

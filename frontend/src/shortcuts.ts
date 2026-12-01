@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
  * The workspace's keyboard shortcuts (decided 2026-10-25): a new chat, the box a question is asked
  * in, and the list of them, which `WorkspaceShortcuts` (workspace/Shortcuts.tsx) listens for; Stop
  * is the composer's own Escape. None is a single character (WCAG 2.1.4), and none types one, so
- * each works from a field too; none acts while a dialog, an open layer or the tour has the keys.
+ * each works from a field too; none acts while a dialog or an open layer has the keys.
  */
 export type Shortcut = 'newChat' | 'composer' | 'shortcuts'
 
@@ -74,9 +74,9 @@ export function listHint(mac: boolean): string {
   return `${mac ? '⌘' : 'Ctrl'}+/ for shortcuts`
 }
 
-/** Whether something over the page has the keys: a dialog, a layer such as a menu, or the tour. */
+/** Whether something over the page has the keys: a dialog, or a layer such as a menu. */
 export function keysHeld(): boolean {
-  return document.querySelector('dialog[open], [aria-modal="true"], [data-layer]') !== null
+  return document.querySelector('dialog[open], [data-layer]') !== null
 }
 
 // Asks for the composer to take the focus, and how many of them a composer took: an ask may come

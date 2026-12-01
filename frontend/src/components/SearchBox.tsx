@@ -12,8 +12,6 @@ interface SearchBoxProps {
   id?: string
   /** Whether it searches as the words are typed, once they rest; false for Enter alone, where a search leaves the page. */
   live?: boolean
-  /** The tour's step that points at it (src/tour.ts). */
-  tour?: string
   /** Its width where it stands. */
   className?: string
 }
@@ -27,7 +25,6 @@ export function SearchBox({
   inputRef,
   id,
   live = true,
-  tour,
   className = 'min-w-40 flex-1',
 }: SearchBoxProps) {
   const [draft, setDraft] = useState(query)
@@ -49,7 +46,7 @@ export function SearchBox({
   }, [draft, query, live])
 
   return (
-    <div data-tour={tour} className={`relative ${className}`}>
+    <div className={`relative ${className}`}>
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted" />
       <input
         ref={(input) => {

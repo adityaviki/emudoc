@@ -3,16 +3,13 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { FileText, Library as LibraryIcon, MessageSquare } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, auth } from '../api.ts'
+import { api } from '../api.ts'
 import type { Document, MyFileDetail } from '../api.ts'
-import { setSignedIn, useMe } from '../auth.ts'
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx'
-import { Tour } from '../components/Tour.tsx'
 import { Loading, Notice, Segmented } from '../components/ui.tsx'
 import { libraryPlace } from '../failures.ts'
 import { useFolderTree, useFolders, useLocalStorage } from '../hooks.ts'
 import { myFileQuery } from '../myFiles.ts'
-import { offerTour, workspaceTour } from '../tour.ts'
 import { ChatPane } from '../workspace/ChatPane.tsx'
 import { DocumentTab } from '../workspace/DocumentTab.tsx'
 import { Library } from '../workspace/Library.tsx'
@@ -56,7 +53,6 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
   const [tabs, setTabs] = useLocalStorage(tabsStorageKey(projectId), EMPTY_TABS, isTabsStore)
   const [mobilePane, setMobilePane] = useState<Pane>('library')
   const draggingFiles = useFilesDragging()
-  const tour = useWorkspaceTour(project.data?.sample ?? false)
 
   const activeDocumentId = url.document?.id ?? null
   const activeFocus = url.document?.focus ?? null
@@ -250,13 +246,10 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
     {
       key: 'chat',
       label: 'Chat',
-      // What the tour points at, there while the chats load too.
       node: (
-        <div data-tour="chat" className="h-full">
-          <ErrorBoundary part="chat" resetKey={url.chatId}>
-            <ChatPane />
-          </ErrorBoundary>
-        </div>
+        <ErrorBoundary part="chat" resetKey={url.chatId}>
+          <ChatPane />
+        </ErrorBoundary>
       ),
       share: hasMiddle ? 30 : 45,
       min: 320,
@@ -268,8 +261,7 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
       <div className="flex h-full min-h-0 flex-col">
         {/* The header's switcher shows the project's name; a screen reader finds it as the page's heading. */}
         <h1 className="sr-only">{workspace.project.name}</h1>
-        {/* Where the chat is on a narrow screen, for the tour, which the hidden pane cannot show. */}
-        <div data-tour="chat" className="flex justify-center border-b border-line bg-surface px-3 py-1.5 lg:hidden">
+        <div className="flex justify-center border-b border-line bg-surface px-3 py-1.5 lg:hidden">
           <Segmented
             value={shown}
             onChange={setMobilePane}
@@ -284,36 +276,9 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
           <SplitPanes storageKey={SPLIT_KEY} shown={shown} panes={panes} />
         </div>
       </div>
-      {tour.steps && <Tour steps={tour.steps} onEnd={tour.end} />}
       <WorkspaceShortcuts />
     </WorkspaceContext>
   )
-}
-
-/**
- * The tour of the workspace: shown by itself the first time the member opens a project, and
- * again whenever the user menu's "Take the tour" asks. Its end, however reached, says it was
- * seen, for every organisation; should saying so fail, it shows again in the next project.
- */
-function useWorkspaceTour(sample: boolean) {
-  const me = useMe()
-  const queryClient = useQueryClient()
-  const [touring, setTouring] = useState(!me.tour_seen)
-  useEffect(() => {
-    return offerTour(() => setTouring(true))
-  }, [])
-  const seen = me.tour_seen
-  const end = useCallback(() => {
-    setTouring(false)
-    if (!seen) {
-      void auth.chooseOnboarding({ tour_seen: true }).then(
-        (answer) => setSignedIn(queryClient, answer),
-        () => {},
-      )
-    }
-  }, [seen, queryClient])
-  const steps = useMemo(() => (touring ? workspaceTour(sample) : null), [touring, sample])
-  return { steps, end }
 }
 
 /** Where the URL goes to show an open tab, or to show none. */

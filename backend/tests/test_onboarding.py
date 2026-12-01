@@ -1,6 +1,5 @@
 """The first steps the projects page lists for an organisation, read from what it has done, and
-the account's own choices about the list and the tour (app/onboarding.py,
-app/api/onboarding.py)."""
+the account's own choice to hide the list (app/onboarding.py, app/api/onboarding.py)."""
 
 import pytest
 
@@ -119,36 +118,34 @@ def test_an_answer_alone_is_no_question(client, session, make_account, act_as):
     assert steps(client)["ask"] is False
 
 
-def test_hiding_the_list_and_seeing_the_tour_are_the_accounts_own(client, session, ada):
+def test_hiding_the_list_is_the_accounts_own(client, session, ada):
     me = client.get("/api/auth/me").json()
-    assert (me["checklist_hidden"], me["tour_seen"]) == (False, False)
-
-    seen = onboarding(client, tour_seen=True)
-    assert (seen["checklist_hidden"], seen["tour_seen"]) == (False, True)
-    user = session.get(User, ada["id"])
-    session.refresh(user)
-    first = user.tour_seen_at
-    assert first is not None
-    # Saying it again keeps the moment it was first said.
-    onboarding(client, tour_seen=True)
-    session.refresh(user)
-    assert user.tour_seen_at == first
+    assert me["checklist_hidden"] is False
+    assert "tour_seen" not in me
 
     hidden = onboarding(client, checklist_hidden=True)
-    assert (hidden["checklist_hidden"], hidden["tour_seen"]) == (True, True)
+    assert hidden["checklist_hidden"] is True
+    user = session.get(User, ada["id"])
+    session.refresh(user)
+    first = user.checklist_hidden_at
+    assert first is not None
+    # Saying it again keeps the moment it was first said.
+    onboarding(client, checklist_hidden=True)
+    session.refresh(user)
+    assert user.checklist_hidden_at == first
     # The steps are still the organisation's, for a list shown again.
     assert steps(client) == {"upload": False, "ask": False, "invite": False}
 
+    exported = client.get("/api/auth/account/export").json()["account"]
+    assert exported["checklist_hidden_at"] is not None
+    assert "tour_seen_at" not in exported
+
     shown = onboarding(client, checklist_hidden=False)
-    assert (shown["checklist_hidden"], shown["tour_seen"]) == (False, True)
+    assert shown["checklist_hidden"] is False
     session.refresh(user)
     assert user.checklist_hidden_at is None
-
-    exported = client.get("/api/auth/account/export").json()["account"]
-    assert exported["checklist_hidden_at"] is None
-    assert exported["tour_seen_at"] is not None
 
 
 def test_the_steps_and_the_choices_are_a_signed_in_accounts(client, signed_in_only):
     assert client.get("/api/organization/onboarding").status_code == 401
-    assert client.patch("/api/auth/onboarding", json={"tour_seen": True}).status_code == 401
+    assert client.patch("/api/auth/onboarding", json={"checklist_hidden": True}).status_code == 401
