@@ -1,39 +1,64 @@
 // Who sees a project: everyone in the organisation, or the members chosen, besides its owners
 // and admins, who see every project (backend/app/access.py). Offered to whoever may change the
-// project; what it lists and saves is projectAccess.ts.
+// project, in a dialog over the projects; what it lists and saves is projectAccess.ts.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ROLE_LABELS, api, organizations } from '../api.ts'
 import type { Me, Member, Project, ProjectVisibility } from '../api.ts'
-import { Button, Checkbox, Chip, Loading, Notice, Radio } from '../components/ui.tsx'
-import { accessRows, chosenIds } from '../projectAccess.ts'
+import { Button, Checkbox, Chip, IconButton, Loading, Notice, Radio } from '../components/ui.tsx'
+import { accessChanged, accessRows, chosenIds } from '../projectAccess.ts'
 
-export function ProjectAccessForm({ project, me, onClose }: { project: Project; me: Me; onClose: () => void }) {
+/**
+ * The choice of who sees the project, in a modal over the page for as long as it is mounted, as
+ * `Confirm` is: the browser's own dialog, Escape closing it and the focus going back to the card's
+ * button that opened it. `onClose` is called however it closed.
+ */
+export function ProjectAccessDialog({ project, me, onClose }: { project: Project; me: Me; onClose: () => void }) {
   const access = useQuery({ queryKey: ['project', project.id, 'access'], queryFn: () => api.projectAccess(project.id) })
   const members = useQuery({ queryKey: ['organization', 'members'], queryFn: organizations.members })
-  const box = useRef<HTMLElement>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const id = useId()
 
-  // The form opens above the projects, which may be far below where the card was. A block, since
-  // the browser's scrollIntoView may return a promise, which React would take for a cleanup.
   useEffect(() => {
-    void box.current?.scrollIntoView({ block: 'nearest' })
+    const shown = dialog.current
+    // Strict mode runs an effect twice, and a dialog already open stays as it is.
+    if (!shown || shown.open) return
+    shown.showModal()
+    heading.current?.focus()
   }, [])
 
+  const close = () => dialog.current?.close()
+
   return (
-    <section ref={box} className="mb-6 rounded-xl border border-line bg-surface p-5 shadow-xs">
-      <h2 className="font-semibold">Who sees {project.name}</h2>
-      <p className="mt-0.5 mb-4 text-[13px] text-muted">
+    <dialog
+      ref={dialog}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
+      onClose={onClose}
+      className="m-auto w-lg max-w-[calc(100vw-32px)] rounded-xl border border-line bg-surface p-5 text-ink shadow-xl shadow-ink/8 backdrop:bg-scrim"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <h2 ref={heading} tabIndex={-1} id={`${id}-title`} className="font-semibold break-words">
+          Who sees {project.name}
+        </h2>
+        <IconButton label="Close" onClick={close}>
+          <X className="size-4" />
+        </IconButton>
+      </div>
+      <p id={`${id}-body`} className="mt-1 mb-4 text-[13px] leading-relaxed text-muted">
         The owners and admins see every project; anyone not chosen for a private one finds no trace of it.
       </p>
       {(access.isPending || members.isPending) && <Loading />}
       {access.isError && <Notice tone="bad">{access.error.message}</Notice>}
       {members.isError && <Notice tone="bad">{members.error.message}</Notice>}
       {access.data && members.data && (
-        <Choice project={project} me={me} visibility={access.data.visibility} chosen={access.data.user_ids} members={members.data} onClose={onClose} />
+        <Choice project={project} me={me} visibility={access.data.visibility} chosen={access.data.user_ids} members={members.data} onDone={close} />
       )}
-    </section>
+    </dialog>
   )
 }
 
@@ -43,11 +68,12 @@ interface ChoiceProps {
   visibility: ProjectVisibility
   chosen: number[]
   members: Member[]
-  onClose: () => void
+  /** Closes the dialog: Cancel, or the choice saved. */
+  onDone: () => void
 }
 
 /** The choice itself, once the project's access and the organisation's members are known. */
-function Choice({ project, me, visibility: saved, chosen: savedChosen, members, onClose }: ChoiceProps) {
+function Choice({ project, me, visibility: saved, chosen: savedChosen, members, onDone }: ChoiceProps) {
   const queryClient = useQueryClient()
   const [visibility, setVisibility] = useState(saved)
   const [chosen, setChosen] = useState(() => new Set(savedChosen))
@@ -61,7 +87,7 @@ function Choice({ project, me, visibility: saved, chosen: savedChosen, members, 
       queryClient.setQueryData(['project', project.id, 'access'], access)
       void queryClient.invalidateQueries({ queryKey: ['projects'] })
       void queryClient.invalidateQueries({ queryKey: ['project', project.id], exact: true })
-      onClose()
+      onDone()
     },
   })
 
@@ -76,7 +102,9 @@ function Choice({ project, me, visibility: saved, chosen: savedChosen, members, 
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    save.mutate()
+    // Nothing changed: no request, and no row in the audit log.
+    if (accessChanged({ visibility: saved, user_ids: savedChosen }, visibility, chosen, me)) save.mutate()
+    else onDone()
   }
 
   const name = `visibility-${project.id}`
@@ -100,7 +128,7 @@ function Choice({ project, me, visibility: saved, chosen: savedChosen, members, 
         />
       </fieldset>
       {visibility === 'private' && (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-lg border border-line px-3">
           {accessRows(members, chosen, me).map(({ member, always, chosen: isChosen, held }) => {
             const label = (
               <span className="flex flex-wrap items-center gap-x-2">
@@ -134,7 +162,7 @@ function Choice({ project, me, visibility: saved, chosen: savedChosen, members, 
       )}
       {save.isError && <Notice tone="bad">{save.error.message}</Notice>}
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
+        <Button variant="ghost" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={save.isPending}>

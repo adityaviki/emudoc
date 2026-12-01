@@ -4,7 +4,7 @@
 // server refuses a choice that would leave them out of it.
 
 import { seesEveryProject } from './api.ts'
-import type { Member, Role } from './api.ts'
+import type { Member, ProjectAccess, ProjectVisibility, Role } from './api.ts'
 
 export interface AccessRow {
   member: Member
@@ -33,4 +33,16 @@ export function chosenIds(chosen: ReadonlySet<number>, me: { id: number; role: R
   const ids = new Set(chosen)
   if (!seesEveryProject(me.role)) ids.add(me.id)
   return [...ids].sort((a, b) => a - b)
+}
+
+/**
+ * Whether the choice differs from the access saved, so that Save with nothing changed sends no
+ * request: an open project's members are not compared, since opening forgets them.
+ */
+export function accessChanged(saved: ProjectAccess, visibility: ProjectVisibility, chosen: ReadonlySet<number>, me: { id: number; role: Role }): boolean {
+  if (visibility !== saved.visibility) return true
+  if (visibility === 'organization') return false
+  const now = chosenIds(chosen, me)
+  const before = [...saved.user_ids].sort((a, b) => a - b)
+  return now.length !== before.length || now.some((id, at) => id !== before[at])
 }
