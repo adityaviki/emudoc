@@ -25,9 +25,10 @@ first, then those that hold all but one of them, then those that hold any.
 
 ## Searching every project
 
-**Search all projects**, the box in the bar at the top of every page (a magnifying glass inside a
-project on a phone), searches every project you see at once when you press Enter, as does **Search every project** under a project's search that
-found nothing; inside a project, the library's own box searches that project alone. The search's
+**Search all projects**, the box in the bar at the top of every page outside a project, searches
+every project you see at once when you press Enter, as does **Search every project** under a
+project's search that found nothing; inside a project, the library's own box searches that project
+alone. The search's
 page lists the best passages first wherever they are, each with its project's name, and searches
 again as you change the words in the top box; click a passage to open its document there.
 **Filter** narrows the search to some of the projects, to documents of some types or to those
