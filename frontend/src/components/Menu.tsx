@@ -2,7 +2,6 @@
 // and the menus built on them: a context menu with keyboard navigation. A layer sits in the
 // keyboard's order as if it came right after what opened it, which is where focus goes back.
 
-import { Check } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode, RefObject } from 'react'
@@ -244,7 +243,7 @@ export function Menu({ items, onClose }: MenuProps) {
               onClose()
               item.onSelect()
             }}
-            // The chosen one of a menu of choices is a row picked out, as a selected row of the library is.
+            // The chosen one of a menu of choices is a row picked out, as a selected row of the library is, with no check.
             className={`flex h-8 w-full items-center gap-2.5 rounded-[5px] px-2 text-left text-[13px] outline-none disabled:opacity-40 ${
               item.checked
                 ? 'bg-accent-soft font-medium text-accent'
@@ -253,7 +252,6 @@ export function Menu({ items, onClose }: MenuProps) {
           >
             {item.icon && <item.icon className="size-4 shrink-0 opacity-70" />}
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            {item.checked && <Check className="size-4 shrink-0 text-accent" />}
             {item.shortcut && <span className="text-[11px] text-muted">{item.shortcut}</span>}
           </button>
         ),
