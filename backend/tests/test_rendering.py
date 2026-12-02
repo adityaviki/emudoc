@@ -1,6 +1,6 @@
 """Drawing PDF pages (app/rendering.py, app/parsing/render.py): in child processes, side by side
-and within limits; the routes that serve the pages; the scans the parse stage reads; and a PDF's
-first pages drawn ahead once it is parsed."""
+and within limits; the routes that serve the pages; a page's text where it is drawn; the scans
+the parse stage reads; and a PDF's first pages drawn ahead once it is parsed."""
 
 import os
 import signal
@@ -22,13 +22,14 @@ from app.indexing.pipeline import process_document
 from app.jobs import RENDER_PAGES, claim, finish
 from app.models import Document, Job, UsageEvent
 from app.parsing.limits import BACKEND_DIR
-from app.parsing.render import UNDRAWABLE
+from app.parsing.render import UNDRAWABLE, text
 from app.rendering import (
     CRASHED,
     FOR_PANE,
     MAX_EDGE,
     STOPPING,
     TIMED_OUT,
+    UNREAD,
     Renderer,
     RenderError,
     draw_ahead,
@@ -255,6 +256,159 @@ def test_a_page_too_slow_to_draw_is_a_404_that_says_why(
     key = session.get(Document, document["id"]).page_image_key(2)
     assert not services.storage.exists(key)
     assert renders_charged(session, document["id"]) == []
+
+
+# A page's text
+
+
+def words(runs: list[list]) -> list[str]:
+    return [run[4] for run in runs]
+
+
+def fax(path: Path) -> Path:
+    """A scanner's TIFF of three pages, which holds no text."""
+    pages = [Image.new("1", (200, 100), 1) for _ in range(3)]
+    pages[0].save(path, format="TIFF", save_all=True, append_images=pages[1:])
+    return path
+
+
+@pytest.fixture
+def rotated_and_cropped(tmp_path) -> Path:
+    """Two pages shown otherwise than they are stored. The first is stored landscape and turned
+    a quarter clockwise to be shown upright (/Rotate 90, for which reportlab stores an A4 page
+    842 wide): the line written up its stored page reads across the shown one, and the line
+    written across its stored page shows standing on end. The second is A4 shown through a crop
+    box 100 points in from its left and bottom."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen.canvas import Canvas
+
+    path = tmp_path / "turned.pdf"
+    canvas = Canvas(str(path), pagesize=A4)
+    canvas.setPageRotation(90)
+    canvas.setFont("Helvetica", 14)
+    canvas.drawString(72, 300, "Standing on end")
+    canvas.saveState()
+    canvas.translate(500, 100)
+    canvas.rotate(90)
+    canvas.drawString(0, 0, "Reads across the shown page")
+    canvas.restoreState()
+    canvas.showPage()
+    canvas.setPageRotation(0)
+    canvas.setPageSize(A4)
+    canvas.setCropBox((100, 100, 500, 700))
+    canvas.setFont("Helvetica", 14)
+    canvas.drawString(150, 600, "Inside the crop box")
+    canvas.save()
+    return path
+
+
+def test_a_page_s_text_is_read_in_lines_where_it_is_drawn(sample_pdf):
+    page = text(sample_pdf, 1)
+    assert page["size"] == [595.28, 841.89]
+    runs = page["runs"]
+    assert all(
+        0 <= x0 < x1 <= 595.28 and 0 <= top < bottom <= 841.89 for x0, top, x1, bottom, *_ in runs
+    )
+    by_words = {run[4]: run for run in runs}
+    # The running header, drawn 820 points up a page 842 high, sits at its top.
+    header = by_words["Acme Corp - Confidential"]
+    assert header[0] == 72.0 and header[1] < 22 < header[3] and header[5] is True
+    # A paragraph is a run a line, as the page breaks it, in the order it reads.
+    assert words(runs).index("Master Services Agreement") < words(runs).index("1. Definitions")
+    assert (
+        "This agreement is made between Acme Corp and Globex Ltd on 1 March 2024. It sets out the"
+        in by_words
+    )
+    # A table's cells are runs of their own, its row's line ending after the last.
+    row = [by_words[cell] for cell in ("Consulting", "EUR 1,200", "per day")]
+    assert [cell[5] for cell in row] == [False, False, True]
+    assert row[0][2] < row[1][0] and row[1][2] < row[2][0]
+    assert len({(cell[1], cell[3]) for cell in row}) == 1
+
+
+def test_a_turned_or_cropped_page_s_text_is_where_it_is_shown(rotated_and_cropped):
+    # Shown portrait: the stored page's (500, 100), its line's start, is the shown (100, 500).
+    turned = text(rotated_and_cropped, 1)
+    assert turned["size"] == [595.28, 841.89]
+    ((x0, top, x1, bottom, words_, eol),) = turned["runs"]
+    assert (words_, eol) == ("Reads across the shown page", True)
+    assert abs(x0 - 100) < 0.5 and top < 500 < bottom and x1 < 595.28
+    # The crop box shows 400 by 600 points from (100, 100): the line at (150, 600) is 50 in and
+    # 100 down.
+    cropped = text(rotated_and_cropped, 2)
+    assert cropped["size"] == [400.0, 600.0]
+    ((x0, top, x1, bottom, words_, eol),) = cropped["runs"]
+    assert words_ == "Inside the crop box"
+    assert abs(x0 - 50) < 0.5 and top < 100 < bottom
+
+
+def test_a_page_with_no_text_has_no_runs_and_a_scan_no_size(tmp_path):
+    pictures = text(scanned_pdf(tmp_path / "scan.pdf", 1), 1)
+    assert pictures["runs"] == [] and pictures["size"] is not None
+    assert text(fax(tmp_path / "fax.tiff"), 2) == {"size": None, "runs": []}
+
+
+def test_the_renderer_reads_a_page_s_text_in_a_child(renderer, sample_pdf, tmp_path):
+    read = renderer.text(sample_pdf, 2)
+    assert read == text(sample_pdf, 2)
+    assert "party." in words(read["runs"])
+    damaged = tmp_path / "damaged.pdf"
+    damaged.write_bytes(b"%PDF-1.4 and nothing a reader could use")
+    for path, page, message in (
+        (sample_pdf, 9, "This PDF has no page 9."),
+        (damaged, 1, UNDRAWABLE),
+    ):
+        with pytest.raises(RenderError) as refused:
+            renderer.text(path, page)
+        assert (str(refused.value), refused.value.outcome) == (message, "refused")
+
+
+def test_a_reply_that_is_not_a_page_s_text_is_refused(renderer, sample_pdf, monkeypatch):
+    for header in (
+        {"size": [595, 842], "runs": [[1, 2, 3, 4, "text"]]},
+        {"size": [595, 842], "runs": [[1, 2, 3, "4", "text", True]]},
+        {"size": [0, 842], "runs": []},
+        {"size": None, "runs": "text"},
+    ):
+        monkeypatch.setattr(
+            renderer, "_exchange", lambda request, timeout, header=header: (header, b"")
+        )
+        with pytest.raises(RenderError) as refused:
+            renderer.text(sample_pdf, 1)
+        assert (str(refused.value), refused.value.outcome) == (UNREAD, "refused")
+
+
+def test_a_page_s_text_is_served_as_its_image_is_and_charged_to_nobody(
+    client, session, services, sample_pdf, make_document, tmp_path
+):
+    project = create_project(client)
+    document = upload(client, project["id"], sample_pdf)["documents"][0]
+    process_document(document["id"], services)
+    served = client.get(f"/api/documents/{document['id']}/pages/2/text")
+    assert served.status_code == 200
+    assert served.json() == text(sample_pdf, 2)
+    assert client.get(f"/api/documents/{document['id']}/pages/3/text").status_code == 404
+    assert renders_charged(session, document["id"]) == []
+
+    # A scan's file holds no text: the pane lays what its reading found over it instead.
+    scan = make_document(fax(tmp_path / "fax.tiff"))
+    scan.page_count, scan.stages = 3, {"scan": {"status": "skipped"}}
+    session.commit()
+    assert client.get(f"/api/documents/{scan.id}/pages/2/text").json() == {"size": None, "runs": []}
+    assert client.get(f"/api/documents/{scan.id}/pages/4/text").status_code == 404
+
+
+def test_a_page_s_text_that_cannot_be_read_now_is_a_503_to_try_again(
+    client, services, sample_pdf, monkeypatch
+):
+    project = create_project(client)
+    document = upload(client, project["id"], sample_pdf)["documents"][0]
+    process_document(document["id"], services)
+    closed = Renderer(1)
+    closed.close()
+    monkeypatch.setattr(rendering, "_renderer", closed)
+    response = client.get(f"/api/documents/{document['id']}/pages/1/text")
+    assert response.status_code == 503 and response.headers["retry-after"] == "5"
 
 
 # The scans

@@ -100,6 +100,10 @@ def test_whoever_holds_a_link_reads_the_document(client, session, account, share
 
     page = visitor.get(f"/api/shared/{made['id']}/pages/2.png")
     assert (page.status_code, page.headers["content-type"]) == (200, "image/png")
+    # Its text, where it is drawn, as the members' pane is given it.
+    page_text = visitor.get(f"/api/shared/{made['id']}/pages/2/text")
+    assert page_text.status_code == 200
+    assert "Either party may terminate" in " ".join(run[4] for run in page_text.json()["runs"])
     original = visitor.get(f"/api/shared/{made['id']}/file")
     assert original.status_code == 200
     assert original.headers["content-disposition"].startswith("attachment")
@@ -430,6 +434,7 @@ def test_an_answers_link_shows_its_question_text_and_cited_passages_alone(
     # Nothing else of the document: no view, so neither its pages nor its file.
     assert "set-cookie" not in response.headers
     assert visitor.get(f"/api/shared/{made['id']}/file").status_code == 401
+    assert visitor.get(f"/api/shared/{made['id']}/pages/1/text").status_code == 401
     assert client.get(answer_path(cited)).json()[0]["views"] == 1
     logged = [(action, detail) for action, detail in actions(session) if "share" in action]
     assert logged == [

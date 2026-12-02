@@ -10,7 +10,7 @@ import { Download, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation } from 'react-router'
-import { ApiError, api, hasPages, isImage, isSheet, sharedFileUrl, sharedPageUrl, sourceLabel } from '../api.ts'
+import { ApiError, api, hasPages, isImage, isSheet, sharedFileUrl, sharedPageTextPath, sharedPageUrl, sourceLabel } from '../api.ts'
 import type { SharedAnswer, SharedDocument, Source } from '../api.ts'
 import { AuthCard, PasswordField } from '../account/shared.tsx'
 import { ImagePreview, PagesView, SheetView, TextView } from '../components/DocumentViews.tsx'
@@ -138,9 +138,9 @@ function SharedView({ shared, ended, opening, onOpenAgain }: SharedViewProps) {
   const viewShown = viewReady && shown === 'original'
   let view
   if (viewShown) {
-    view = <PagesView pageUrl={(page) => sharedPageUrl(linkId, page)} content={viewContent(content.view_page_sizes)} focus={null} />
+    view = <PagesView pageUrl={(page) => sharedPageUrl(linkId, page)} textPath={(page) => sharedPageTextPath(linkId, page)} content={viewContent(content.view_page_sizes)} focus={null} />
   } else if (hasPages(shared)) {
-    view = <PagesView pageUrl={(page) => sharedPageUrl(linkId, page)} content={content} focus={null} />
+    view = <PagesView pageUrl={(page) => sharedPageUrl(linkId, page)} textPath={(page) => sharedPageTextPath(linkId, page)} content={content} focus={null} />
   } else if (isImage(shared)) {
     view = (
       <>

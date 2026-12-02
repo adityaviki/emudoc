@@ -387,12 +387,20 @@ def test_a_word_file_is_shown_by_the_pages_the_converter_made_of_it(
     assert (page.status_code, page.headers["content-type"]) == (200, "image/png")
     assert client.get(f"/api/documents/{document['id']}/pages/3.png").status_code == 404
     assert client.get(f"/api/documents/{document['id']}/thumbnail.png").status_code == 200
+    # Its text is the view's, where the view draws it, so that the pages select and copy.
+    page_text = client.get(f"/api/documents/{document['id']}/pages/2/text").json()
+    assert page_text["size"] == sizes[1]
+    assert "party." in [run[4] for run in page_text["runs"]]
     # A share link shows the same pages.
     made = make(client, document["id"])
     with TestClient(client.app, headers=APP_HEADERS) as visitor:
         shared = opened(visitor, made)
         assert shared.json()["content"]["view_page_sizes"] == sizes
         assert visitor.get(f"/api/shared/{made['id']}/pages/1.png").status_code == 200
+        assert (
+            visitor.get(f"/api/shared/{made['id']}/pages/1/text").json()
+            == client.get(f"/api/documents/{document['id']}/pages/1/text").json()
+        )
 
 
 def test_what_has_pages_of_its_own_or_no_converter_gets_no_view(
@@ -405,6 +413,7 @@ def test_what_has_pages_of_its_own_or_no_converter_gets_no_view(
     assert refused.status_code == 409
     assert refused.json()["detail"].startswith("This document is shown by its text")
     assert client.get(f"/api/documents/{document['id']}/pages/1.png").status_code == 404
+    assert client.get(f"/api/documents/{document['id']}/pages/1/text").status_code == 404
     assert client.get(f"/api/documents/{document['id']}/thumbnail.png").status_code == 404
 
     services.converter = FakeConverter(sample_pdf)

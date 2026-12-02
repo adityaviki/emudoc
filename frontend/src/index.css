@@ -93,6 +93,36 @@ mark {
   background: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
+/*
+ * A page's own text laid over its image (src/pageText.ts), a span a line at its place, each stretched to its width
+ * from the width the canvas measures in the same font (LAYER_FONT), so nothing of the page's own may change it. The
+ * line breaks after each line keep a copy's lines apart; their selection would mark the layer's corner.
+ */
+.page-runs {
+  overflow: hidden;
+  color: transparent;
+  font-family: sans-serif;
+  font-style: normal;
+  font-weight: 400;
+  letter-spacing: normal;
+  word-spacing: normal;
+  font-feature-settings: normal;
+  line-height: 1;
+}
+.page-runs > span {
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0 0;
+  cursor: text;
+}
+.page-runs > span::selection {
+  color: transparent;
+  background: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+.page-runs > br::selection {
+  background: transparent;
+}
+
 /* Answers arrive as Markdown; these rules give it the spacing a document needs. */
 .prose {
   line-height: 1.6;

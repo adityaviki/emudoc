@@ -1,7 +1,9 @@
 """Drawing a PDF's pages as images, in child processes each process keeps for it: the pages of
 the document pane and the library's thumbnails (app/api/documents.py), the scans the parse stage
 reads (app/indexing/pipeline.py), and a PDF's first pages, drawn ahead once it is parsed so that
-opening it shows them at once (`draw_ahead`, the worker's `render_pages` job).
+opening it shows them at once (`draw_ahead`, the worker's `render_pages` job). The same children
+read a page's text where it is drawn (`Renderer.text`), which the pane lays over its image, and
+measure the pages of an Office file's view (`Renderer.measure`).
 
 pdfium is not thread-safe, not even with a different document in each thread, so a process used
 to draw under one lock: the pages members scrolled to, the thumbnails and a scan's OCR waited for
@@ -94,6 +96,8 @@ UNSTARTED = "No process could be started to draw the page. Try again in a moment
 # told by the child's own sentence (app/parsing/render.py, which this process does not import:
 # it loads pdfium).
 UNMEASURABLE = "The PDF could not be read: its pages have no sizes the viewer can use."
+# What a page is told by whose text a child answered as what is not text where it is drawn.
+UNREAD = "The page's text could not be read where it is drawn."
 STOPPING = "The app is stopping, so the page was not drawn. Try again in a moment."
 
 
@@ -242,6 +246,27 @@ class Renderer:
             raise RenderError(UNMEASURABLE, "refused")
         return sizes
 
+    def text(self, path: Path, page: int, *, timeout: float | None = None) -> dict:
+        """The text of page `page` (1-based) of the PDF at `path` where it is drawn, read by a
+        child (`text` in app/parsing/render.py): `{"size": [width, height] or None, "runs":
+        [[x0, top, x1, bottom, text, eol], …]}`, no size and no runs for a scan. `timeout` is
+        RENDER_TIMEOUT unless given. Raises `RenderError`, `refused` for a page the child could
+        not read or a reply that is not its text."""
+        if timeout is None:
+            timeout = get_settings().render_timeout
+        header, _ = self._exchange(
+            {"path": str(path.absolute()), "page": page, "text": True, "seconds": timeout},
+            timeout,
+        )
+        size, runs = header.get("size"), header.get("runs")
+        if (
+            not (size is None or _is_size(size))
+            or not isinstance(runs, list)
+            or not all(map(_is_run, runs))
+        ):
+            raise RenderError(UNREAD, "refused")
+        return {"size": size, "runs": runs}
+
     def _exchange(self, request: dict, timeout: float) -> tuple[dict, bytes]:
         """A child's answer to `request`: its header and the bytes after it. Raises
         `RenderError`, `refused` for what the child could not do, which leaves it as it was."""
@@ -294,7 +319,12 @@ class Renderer:
                 raise RenderError(TIMED_OUT.format(limit=_seconds(timeout)), "timeout") from None
             log.warning("A render process ended with code %s while it drew a page", code)
             raise RenderError(CRASHED, "crashed") from None
-        if "png" in header or "sizes" in header or isinstance(header.get("error"), str):
+        if (
+            "png" in header
+            or "sizes" in header
+            or "runs" in header
+            or isinstance(header.get("error"), str)
+        ):
             return header, image
         log.warning(
             "A render process failed to draw a page (%s): %s",
@@ -354,6 +384,21 @@ def _is_size(size: object) -> bool:
             isinstance(side, int | float) and not isinstance(side, bool) and 0 < side < 1e6
             for side in size
         )
+    )
+
+
+def _is_run(run: object) -> bool:
+    """Whether a child's run is one: a box of four finite numbers, its text and whether its line
+    ends after it."""
+    return (
+        isinstance(run, list)
+        and len(run) == 6
+        and all(
+            isinstance(value, int | float) and not isinstance(value, bool) and -1e6 < value < 1e6
+            for value in run[:4]
+        )
+        and isinstance(run[4], str)
+        and isinstance(run[5], bool)
     )
 
 
