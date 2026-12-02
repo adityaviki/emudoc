@@ -66,11 +66,12 @@ LONGER = 0.5
 
 @pytest.fixture
 def role_timeouts():
-    """The timeouts deploying.md gives the app's role, as every connection the app opens from
-    here on starts with them. A listener on the engine stands for `ALTER ROLE … SET`, which
-    would outlive a failed run and reach the development database the role shares. Its `SET`
-    is the session's, which a pooler in transaction mode would leave on the server connection
-    for whichever client it serves next, so the suite run through one skips these tests."""
+    """The timeouts docs/self-hosting/database.md gives the app's role, as every connection the
+    app opens from here on starts with them. A listener on the engine stands for `ALTER ROLE …
+    SET`, which would outlive a failed run and reach the development database the role shares.
+    Its `SET` is the session's, which a pooler in transaction mode would leave on the server
+    connection for whichever client it serves next, so the suite run through one skips these
+    tests."""
     if get_settings().database_pooler == "transaction":
         pytest.skip("the role's timeouts are simulated per session, which a pooler would spread")
 
@@ -448,7 +449,7 @@ def test_a_collation_whose_icu_moved_is_named_with_the_index_to_rebuild(
         "The collation natural_order was made with another version of ICU than the database "
         "server has now, so ix_documents_listing may hold names out of order; as the database's "
         "owner, run `REINDEX INDEX CONCURRENTLY ix_documents_listing;` and then `ALTER "
-        'COLLATION natural_order REFRESH VERSION;` (deploying.md, "The database").'
+        "COLLATION natural_order REFRESH VERSION;` (docs/self-hosting/database.md)."
     ]
     # Every start says so too.
     monkeypatch.setattr(postgres, "server", lambda connection: moved)

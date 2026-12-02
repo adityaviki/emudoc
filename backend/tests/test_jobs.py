@@ -1114,7 +1114,7 @@ def test_the_jobs_command_says_where_a_document_stands_and_what_to_do(
     hold(session, job, "running", "3 minutes", "4 minutes")
     assert standing()[-1] == (
         "Worker host:41 is running it; its run's line in that worker's log says where the time "
-        'went once it ends (deploying.md, "Traces").'
+        'went once it ends (docs/self-hosting/logs.md, "Traces").'
     )
     hold(session, job, "running", "10 minutes", "-90 seconds")
     lines = standing()

@@ -78,7 +78,7 @@ def test_a_backlog_is_written_when_it_begins_and_when_it_ends(
         "with 1 due in all: the workers' indexer threads are all busy, or no worker is "
         "claiming. Look at the workers' logs, then add workers or raise WORKER_CONCURRENCY"
     )
-    assert body.endswith('begins or ends (deploying.md, "Alerts").\n')
+    assert body.endswith('begins or ends (docs/self-hosting/metrics.md, "Alerts").\n')
     assert list(raised(session)) == ["backlog:index_document"]
 
     # It goes on: nobody is written to again.

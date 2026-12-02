@@ -3,7 +3,7 @@ demand.
 
 A managed database, or a pooler in front of one, brings choices the settings do not show: which
 pgvector the server has, which timeouts the app's role carries, how vacuum keeps up with the
-tables that churn (deploying.md, "The database"). `check_database` runs in `prepare`
+tables that churn (docs/self-hosting/database.md). `check_database` runs in `prepare`
 (app/startup.py): it refuses in production a pgvector that makes searches lose passages, says
 what the server is, and warns in production when the role has no timeouts. `database_report`
 is the `database` maintenance command's longer look, which adds how the largest tables are kept
@@ -29,7 +29,8 @@ log = logging.getLogger(__name__)
 # project's filter drops the others' afterwards, so in a database of many projects a search
 # finds few of its own passages or none (app/search.py).
 ITERATIVE_SCANS = (0, 8)
-# The role's limits deploying.md sets, with the values it suggests, in the order they are named.
+# The role's limits docs/self-hosting/database.md sets, with the values it suggests, in the order
+# they are named.
 TIMEOUTS = {"statement_timeout": "30s", "idle_in_transaction_session_timeout": "5min"}
 # A table with this many dead rows, and more than this share of its rows dead, is one
 # autovacuum is behind on: its scans read the dead rows too, and its indexes keep entries for
@@ -41,8 +42,8 @@ DEAD_SHARE = 0.2
 # names the work that may run longer, which is the operator's to schedule).
 LONG_TRANSACTION = timedelta(hours=1)
 TABLES_SHOWN = 8
-# The recovery point deploying.md promises ("Recovery targets"): a finished segment of the
-# write-ahead log that has waited longer than this to be archived is a backup falling behind.
+# The recovery point docs/self-hosting/backups.md promises ("Recovery targets"): a finished segment
+# of the write-ahead log that has waited longer than this to be archived is a backup falling behind.
 ARCHIVE_LAG = timedelta(minutes=5)
 
 _SERVER = text(
@@ -243,13 +244,13 @@ def collation_problem(name: str) -> str:
         f"The collation {name} was made with another version of ICU than the database server "
         f"has now, so {index} may hold names out of order; as the database's owner, run "
         f"`REINDEX INDEX CONCURRENTLY {index};` and then `ALTER COLLATION {name} REFRESH "
-        'VERSION;` (deploying.md, "The database").'
+        "VERSION;` (docs/self-hosting/database.md)."
     )
 
 
 def timeouts_problem(found: Server) -> str | None:
-    """What the role lacks of the timeouts deploying.md gives it, with the statements that set
-    them; None when it has both."""
+    """What the role lacks of the timeouts docs/self-hosting/database.md gives it, with the
+    statements that set them; None when it has both."""
     missing = [name for name, value in found.timeouts.items() if value == "0"]
     if not missing:
         return None
@@ -260,7 +261,7 @@ def timeouts_problem(found: Server) -> str | None:
         f"The database role {found.role} has no {' and no '.join(missing)}, so a query that "
         "runs away holds its connection, and a transaction left open holds back vacuum in "
         f"every table, until each ends by itself; set {statements}, which the app's new "
-        'connections take, then restart the app (deploying.md, "The database").'
+        "connections take, then restart the app (docs/self-hosting/database.md)."
     )
 
 
@@ -340,7 +341,8 @@ def findings(report: Report, settings: Settings) -> dict[str, str]:
                 f"{table.name} has {table.dead:,} dead rows, {share:.0%} of its rows, and was "
                 f"last vacuumed {_since(table.vacuumed, report.taken_at)}: autovacuum is "
                 f"behind on it; run `VACUUM (VERBOSE, ANALYZE) {table.name};` now and lower "
-                'the table\'s autovacuum_vacuum_scale_factor (deploying.md, "Vacuum").'
+                "the table's autovacuum_vacuum_scale_factor "
+                '(docs/self-hosting/database.md, "Vacuum").'
             )
     if report.oldest is not None and report.oldest > LONG_TRANSACTION:
         found["long_transaction"] = (

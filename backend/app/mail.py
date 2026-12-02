@@ -17,11 +17,11 @@ A member's mail is posted through the queue (app/postbox.py) and sent by the wor
 since the queue may be what they report on. There are three mailers: the log mailer, where no
 relay is set, writes each message to the log, which is enough to follow a link in development,
 and in production a member's message by its subject alone, since its link may sign in; the SMTP
-mailer sends through any relay (Amazon SES's on AWS, deploying.md "Mail"); and the Resend mailer
-through Resend's API, which takes the message's key so that a message sent again after a lost
-lease is sent once. When one fails it logs the message's subject and what the
-relay said with every address in it hidden, since the person a message was for is no business
-of the log's, and says whether trying again later may help.
+mailer sends through any relay (Amazon SES's on AWS, docs/self-hosting/mail.md); and the Resend
+mailer through Resend's API, which takes the message's key so that a message sent again after a lost
+lease is sent once. When one fails it logs the message's subject and what the relay said with every
+address in it hidden, since the person a message was for is no business of the log's, and says
+whether trying again later may help.
 """
 
 import html

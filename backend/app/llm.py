@@ -13,7 +13,7 @@ which `LLM` asks before each model it builds or uses; a provider is off while ei
 
 Every request asks OpenRouter to forward it only to providers that neither store nor train on
 what they are sent (`DATA_POLICY`), so that a model reached through it keeps the terms the app
-promises its users; the other providers' terms come with the key (deploying.md).
+promises its users; the other providers' terms come with the key (docs/self-hosting/models.md).
 
 Each kind of work may have a fallback (AGENT_FALLBACK_MODEL, INDEX_FALLBACK_MODEL): the model
 asked when the first cannot answer because its provider is down, overloaded or out of reach, or

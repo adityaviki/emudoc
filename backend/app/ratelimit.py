@@ -11,16 +11,15 @@ app/config.py, each the requests a minute, zero for none).
 A request is counted under a limit for a key: the user when there is an account (and the API
 key, when it came with one, under a limit of its own), and for the sign-in routes, which have
 none yet, the email address the request names under one limit and the client's address (what
-uvicorn read from the proxy's X-Forwarded-For, see deploying.md) under another, larger one,
-since an office shares an address and an account does not; so a password guessed from many
-addresses is held as well as many guessed from one. An email address is counted by its
-SHA-256, never as it is: the address a sign-in names may be anyone's, an account's or not, and
-neither the table nor the line the refusal logs keeps it.
-The count is one row per scope, key and minute, raised with one `INSERT … ON CONFLICT
-DO UPDATE` and committed at once, before the route runs: a sign-in that fails for the wrong
-password counts all the same, which is the point. The minute is a fixed window, so a caller
-can make up to twice the limit across its boundary, which is near enough for what the limits
-are for.
+uvicorn read from the proxy's X-Forwarded-For, see docs/self-hosting/proxy.md) under another, larger
+one, since an office shares an address and an account does not; so a password guessed from many
+addresses is held as well as many guessed from one. An email address is counted by its SHA-256,
+never as it is: the address a sign-in names may be anyone's, an account's or not, and neither the
+table nor the line the refusal logs keeps it. The count is one row per scope, key and minute, raised
+with one `INSERT … ON CONFLICT DO UPDATE` and committed at once, before the route runs: a sign-in
+that fails for the wrong password counts all the same, which is the point. The minute is a fixed
+window, so a caller can make up to twice the limit across its boundary, which is near enough for
+what the limits are for.
 
 A request past a limit is refused with 429, a sentence that names the limit, and a Retry-After
 of the seconds until the minute ends (`refuse_past` in app/api/deps.py). The housekeeper

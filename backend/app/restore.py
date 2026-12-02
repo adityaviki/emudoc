@@ -1,6 +1,6 @@
 """What the app must do after its database is restored to an earlier point, before it serves
 again, so that the database, the storage and the people using them agree once more
-(`uv run python -m app.maintenance after-restore <time>`; deploying.md, "Backups").
+(`uv run python -m app.maintenance after-restore <time>`; docs/self-hosting/backups.md).
 
 A restored database is the deployment as it was at the restore point, and the rest moved on
 without it: the storage lacks the files deleted since and holds those written since, the
@@ -35,11 +35,12 @@ encrypted leaves. It also says how far the restored database reaches, which is t
 point a restore achieved: the last transaction its recovery replayed, which the server knows
 until it restarts, or else the newest act of a member its rows record.
 
-A dry run (`after-restore --dry-run`) is the check of the restore drill (deploying.md, "The
-drill"): it takes every step but changes nothing. It lists the files it would bring back and
-counts them as the storage's, makes its changes to the database in a transaction it rolls back,
-and moves no sequence, so it can check a restored copy of the database against the live
-storage, which it only reads. A drill then needs no copy of the bucket and cannot harm it.
+A dry run (`after-restore --dry-run`) is the check of the restore drill
+(docs/self-hosting/backups.md, "The drill"): it takes every step but changes nothing. It lists the
+files it would bring back and counts them as the storage's, makes its changes to the database in a
+transaction it rolls back, and moves no sequence, so it can check a restored copy of the database
+against the live storage, which it only reads. A drill then needs no copy of the bucket and cannot
+harm it.
 """
 
 import json
@@ -365,7 +366,7 @@ def describe_restore(restored: Restored, restored_to: datetime) -> list[str]:
                 lost_line(counts)
                 + (
                     " A key stays in ENCRYPTION_KEYS for as long as a backup holds what it "
-                    'encrypted (deploying.md, "The encryption keys").'
+                    'encrypted (docs/self-hosting/security.md, "The encryption keys").'
                     if would
                     else ""
                 )

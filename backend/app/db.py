@@ -31,7 +31,7 @@ TOO_SLOW = (
     "The database took longer over this request than it allows, so the request was stopped. "
     "Try again in a moment."
 )
-# The timeouts a deployment gives its database role (deploying.md, "The database"), lifted by
+# The timeouts a deployment gives its database role (docs/self-hosting/database.md), lifted by
 # `unbounded`; transaction_timeout is Postgres 17's, and a server without it is not asked.
 _UNBOUNDED = text(
     "SELECT set_config('statement_timeout', '0', true), "
@@ -99,7 +99,7 @@ def unbounded(connection: Connection | Session) -> None:
     """Lift the database role's timeouts for the rest of the caller's transaction.
 
     A deployment gives the role a statement_timeout and an idle_in_transaction_session_timeout
-    (deploying.md, "The database"), so that a query that runs away on a member's request, or a
+    (docs/self-hosting/database.md), so that a query that runs away on a member's request, or a
     transaction a process left open, does not hold its connection, its locks and vacuum's
     horizon until it ends by itself. Work whose length is the data's rather than a request's
     lifts them for itself: the migrations, resizing the vectors, the housekeeping round (whose

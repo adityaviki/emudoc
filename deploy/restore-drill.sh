@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The restore drill (deploying.md, "The drill"): restore the database from its pgBackRest
-# backups into a scratch directory, start a throwaway Postgres on it that archives nothing and
-# listens on no port, bring it to the code's schema, and check it against the live storage with
-# `after-restore --dry-run`, which changes neither. It says how long each step took, the parts
-# of the recovery time, and exits with a status other than 0 when a step fails or the restore
-# is not whole, for the timer that runs it to report.
+# The restore drill (docs/self-hosting/backups.md, "The drill"): restore the database from its
+# pgBackRest backups into a scratch directory, start a throwaway Postgres on it that archives
+# nothing and listens on no port, bring it to the code's schema, and check it against the live
+# storage with `after-restore --dry-run`, which changes neither. It says how long each step took,
+# the parts of the recovery time, and exits with a status other than 0 when a step fails or the
+# restore is not whole, for the timer that runs it to report.
 #
 #   deploy/restore-drill.sh                            to the end of the archive
 #   deploy/restore-drill.sh "2026-10-14 09:30:00+00"   to a moment within BACKUP_DAYS

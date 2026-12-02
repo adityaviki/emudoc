@@ -44,7 +44,7 @@ that lets the browser run nothing in it (`SANDBOX`).
 At rest, a bucket encrypts what it keeps by its own default encryption, which the app asks it
 about at start and reports (`report_encryption`); it sends no encryption of its own with each
 object, so the bucket's setting is the one place to choose the keys. A directory is as
-encrypted as the disk under it, which only the operator can say (deploying.md, "Encryption").
+encrypted as the disk under it, which only the operator can say (docs/self-hosting/security.md).
 
 A bucket with versioning is its own backup: a delete leaves a marker over the file's last
 version, which a lifecycle rule removes for good after so many days. BACKUP_DAYS names the
@@ -225,7 +225,7 @@ class Storage(ABC):
 
         `writing=False` asks only that it can be listed and read, for a command that changes
         nothing: the restore drill's dry run, which runs with read-only access to the live
-        storage (deploying.md, "The drill").
+        storage (docs/self-hosting/backups.md, "The drill").
         """
 
     @abstractmethod
@@ -1140,7 +1140,7 @@ def report_encryption(storage: Storage) -> None:
 
     Not a refusal, even in production: a bucket on the deployment's own network may sit on an
     encrypted disk and say it has no default encryption, and a service may encrypt everything
-    without answering the question (deploying.md, "Encryption"). A directory says nothing; its
+    without answering the question (docs/self-hosting/security.md). A directory says nothing; its
     disk is the operator's.
     """
     if storage.origin is None:
@@ -1166,7 +1166,7 @@ def check_versions(settings: Settings, storage: Storage) -> None:
     bucket without versions loses a deleted file at once, which keeps within BACKUP_DAYS but
     leaves the files with no backup of their own while
     BACKUP_DAYS says there are backups: a warning, since they may be kept another way
-    (deploying.md, "Backups"). A directory, and a bucket that would not say, are not judged.
+    (docs/self-hosting/backups.md). A directory, and a bucket that would not say, are not judged.
     """
     versions = storage.versions
     if versions is None:
@@ -1188,7 +1188,7 @@ def check_versions(settings: Settings, storage: Storage) -> None:
             "(versioning is %s), while BACKUP_DAYS (%s) says the deployment keeps backups: turn "
             "versioning on, with a lifecycle rule that removes earlier versions within %s days, "
             "or keep a copy of the bucket another way and restore it with the database "
-            '(deploying.md, "Backups").',
+            "(docs/self-hosting/backups.md).",
             state,
             days,
             days,

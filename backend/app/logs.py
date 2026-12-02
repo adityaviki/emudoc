@@ -142,7 +142,7 @@ def current_context() -> dict[str, int | str]:
 class RequestIds:
     """Give every request an id and a trace, log what it does under them, and send the id back.
 
-    The id is the proxy's when it sent a well-formed X-Request-ID (deploying.md, "Logs"), so
+    The id is the proxy's when it sent a well-formed X-Request-ID (docs/self-hosting/logs.md), so
     that its access log and the app's lines name the same one, and a new one otherwise. The
     response carries it in X-Request-ID, for a member to quote and the operator to find the
     lines by. The trace is always new: the jobs the request queues carry it (app/tracing.py),

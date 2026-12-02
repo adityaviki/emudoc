@@ -29,16 +29,16 @@ the app again (app/restore.py): it brings back the files deleted since from a ve
 moves the ids past the storage's, ends every session and records the restore in the audit logs.
 With `--dry-run` it changes nothing and exits 1 when the storage lacks a document's original at
 that point, or when ENCRYPTION_KEYS lacks a key the restored secrets need, which makes it the
-check of the restore drill (deploying.md, "The drill"). `backup <dir>` and `restore <dir>` are
-a team's own backups of the database and the files, which the compose file's `backup` service
-runs (app/backup.py); a restore ends with what `after-restore` does.
+check of the restore drill (docs/self-hosting/backups.md, "The drill"). `backup <dir>` and `restore
+<dir>` are a team's own backups of the database and the files, which the compose file's `backup`
+service runs (app/backup.py); a restore ends with what `after-restore` does.
 
 `failed-jobs` lists the jobs the worker gave up on, the dead letters (app/deadletters.py), and
 with `--requeue` queues their documents again from the stage they stopped at. `jobs` shows the
 queue as it stands, the running jobs with their leases, the workers seen lately and whether
 any runs, and with `--document` where one document's indexing stands and what that means: the
-operator's look before a release and at a document a member says is stuck (deploying.md,
-"Runbooks").
+operator's look before a release and at a document a member says is stuck
+(docs/self-hosting/runbooks.md).
 
 `usage` prints what an organisation used per day (app/usage.py): the model calls and tokens of its
 answers today, and whatever is metered next. `costs` is the operator's view across the
@@ -1026,7 +1026,7 @@ def _standing(document: Document, job: Job | None, now: datetime) -> str:
         if job.lease_until >= now:
             return (
                 f"Worker {job.worker_id} is running it; its run's line in that worker's log says "
-                'where the time went once it ends (deploying.md, "Traces").'
+                'where the time went once it ends (docs/self-hosting/logs.md, "Traces").'
             )
         return (
             f"Its lease ran out {span(now - job.lease_until)} ago: worker {job.worker_id} "
@@ -1263,7 +1263,7 @@ def main(argv: list[str] | None = None) -> None:
         "copied, those unchanged since the previous backup in DIR linked to its copy, and a "
         "bucket's keys are listed, since the bucket keeps them by its own versions. Then the "
         "backups in DIR older than BACKUP_DAYS are removed. The compose file's `backup` "
-        'service runs it into its backups volume (deploying.md, "Backups").',
+        "service runs it into its backups volume (docs/self-hosting/backups.md).",
     )
     backup.add_argument("into", metavar="DIR", type=Path, help="the directory of the backups")
     restoring = commands.add_parser(

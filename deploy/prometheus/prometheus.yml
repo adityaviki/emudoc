@@ -1,4 +1,4 @@
-# Prometheus beside deploy/compose.yml (deploying.md, "Metrics" and "Alerts"): it finds every
+# Prometheus beside deploy/compose.yml (docs/self-hosting/metrics.md): it finds every
 # replica of the API and the worker by the services' names on the compose network, keeps which
 # kind of process each is as `process`, as alerts.yml expects, and sends what fires to an
 # Alertmanager under the name alertmanager.

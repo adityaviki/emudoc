@@ -1,4 +1,4 @@
-# Emudoc on a team's server, from the image published to GHCR (deploying.md, "The image"): the
+# Emudoc on a team's server, from the image published to GHCR (docs/self-hosting/image.md): the
 # database, the release step, the API, a worker and llama.cpp's server for the embeddings, and
 # behind a profile each, ClamAV, the converter and Caddy in front. The settings are .env beside
 # this file, made from .env.example beside it; the README's "Quick start" is the whole install:
@@ -10,7 +10,7 @@
 # and never upgrades one itself. It replaces the running ones before the release step, though,
 # so an update to a new EMUDOC_TAG runs the release step alone first and stops if it fails,
 # and so does the embeddings server with the download of its weights, after a backup to go back
-# to (deploying.md, "Upgrades"):
+# to (docs/self-hosting/install.md, "Upgrades"):
 #
 #   docker compose run --rm backup && docker compose pull && docker compose run --rm migrate && \
 #     docker compose up -d --wait embeddings && docker compose up -d --wait
@@ -35,7 +35,7 @@
 # The API and the worker serve their metrics on 9464 of their containers (the image's
 # METRICS_ADDRESS), which nothing below publishes: a scraper on this network asks api:9464 and
 # worker:9464, every replica of each by the service's name, as deploy/prometheus/prometheus.yml
-# does with the alerting rules beside it (deploying.md, "Metrics" and "Alerts").
+# does with the alerting rules beside it (docs/self-hosting/metrics.md).
 
 # Apart from the development file's project (emudoc), so that one machine can run both.
 name: emudoc-deploy
@@ -74,14 +74,14 @@ x-ready: &ready
   embeddings:
     condition: service_healthy
 
-# Caddy's configuration, as deploying.md's "Caddy" gives it, with APP_URL for the name: the
-# query cut from the access log, the body limits, and the page's files compressed. A $ is
-# written $$ here, where Compose would read it. It reaches Caddy as a variable, which the
-# container writes to its tmpfs: Compose's own configs cannot enter a read-only container.
+# Caddy's configuration, as docs/self-hosting/proxy.md's "Caddy" gives it, with APP_URL for the
+# name: the query cut from the access log, the body limits, and the page's files compressed. A $ is
+# written $$ here, where Compose would read it. It reaches Caddy as a variable, which the container
+# writes to its tmpfs: Compose's own configs cannot enter a read-only container.
 x-caddyfile: &caddyfile |
   {$$APP_URL} {
   	# Caddy keeps no access log without this block; with it, the query is cut from each
-  	# address, since it carries a search's words ("Logs" in deploying.md).
+  	# address, since it carries a search's words (docs/self-hosting/logs.md).
   	log {
   		format filter {
   			wrap json
@@ -106,19 +106,19 @@ x-caddyfile: &caddyfile |
   	@page not path /api /api/*
   	encode @page gzip
   	# Each request's id, which Caddy's access log names `uuid` and the app's lines
-  	# `request_id`; one the browser sent is replaced ("Logs" in deploying.md).
+  	# `request_id`; one the browser sent is replaced (docs/self-hosting/logs.md).
   	reverse_proxy 127.0.0.1:8000 {
   		header_up X-Request-ID {http.request.uuid}
   	}
   }
 
 services:
-  # Postgres 17 with pgvector, as the app needs it (deploying.md, "The database"), on this
+  # Postgres 17 with pgvector, as the app needs it (docs/self-hosting/database.md), on this
   # network alone: the app reaches it as postgres, which counts as the deployment's own network,
   # so without TLS (DATABASE_URL in .env). The role's two limits are the server's, so that a
   # query that runs away or a transaction left open ends ("The role's timeouts"); the
   # migrations and the long housekeeping lift them for their own transactions. The backups are
-  # "Backups" in deploying.md.
+  # docs/self-hosting/backups.md.
   postgres:
     image: pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
     environment:
@@ -155,9 +155,9 @@ services:
   api:
     <<: *app
     depends_on: *ready
-    # For a proxy on this machine, Caddy below or the server's own (deploying.md, "TLS at a
-    # reverse proxy"). Its requests reach the API from the network's gateway, the only address
-    # whose X-Forwarded-For and X-Forwarded-Proto the API believes.
+    # For a proxy on this machine, Caddy below or the server's own (docs/self-hosting/proxy.md). Its
+    # requests reach the API from the network's gateway, the only address whose X-Forwarded-For and
+    # X-Forwarded-Proto the API believes.
     ports:
       - 127.0.0.1:8000:8000
     environment:
@@ -167,8 +167,8 @@ services:
     # image's command) within these 10; raise both together, and add the worker's 8 seconds
     # for an API that runs the worker too (RUN_WORKER=true).
     stop_grace_period: 10s
-    # Ready: it reaches the database (deploying.md, "Health checks"). Docker restarts nothing
-    # for a failing check; it is what `up --wait` waits for and `ps` shows.
+    # Ready: it reaches the database (docs/self-hosting/image.md, "Health checks"). Docker restarts
+    # nothing for a failing check; it is what `up --wait` waits for and `ps` shows.
     healthcheck:
       test:
         - CMD
@@ -202,7 +202,7 @@ services:
       start_period: 30s
       retries: 3
 
-  # The backups (deploying.md, "Backups"), with a profile of its own, which `run` names: each
+  # The backups (docs/self-hosting/backups.md), with a profile of its own, which `run` names: each
   # run writes the database and the files into a new folder of the backups volume, or of the
   # directory EMUDOC_BACKUPS names in .env (one uid 10001 may write in, off this disk at best),
   # and removes those older than BACKUP_DAYS. A restore, with the app stopped and the database
@@ -221,14 +221,14 @@ services:
       - ${EMUDOC_BACKUPS:-backups}:/backups
     restart: "no"
 
-  # The converter (deploying.md, "The converter"), with the office profile: the image run as a
-  # container of its own with LibreOffice, which turns a Word, PowerPoint, Excel, RTF or HTML
-  # upload into the PDF the document pane shows it by. LibreOffice reads every such upload, and
-  # a document can name files and addresses for it to fetch, so it is given no settings (no
+  # The converter (docs/self-hosting/documents.md, "The converter"), with the office profile: the
+  # image run as a container of its own with LibreOffice, which turns a Word, PowerPoint, Excel, RTF
+  # or HTML upload into the PDF the document pane shows it by. LibreOffice reads every such upload,
+  # and a document can name files and addresses for it to fetch, so it is given no settings (no
   # env_file), no volume and no network but `converter`, which the worker alone shares and which
   # leads nowhere else. Its limits: --timeout seconds a file, --concurrency at once, --max-mb as
-  # large as MAX_UPLOAD_MB (raise them together), and the memory below, past which the kernel
-  # ends the conversion and the worker gives the file up after its tries.
+  # large as MAX_UPLOAD_MB (raise them together), and the memory below, past which the kernel ends
+  # the conversion and the worker gives the file up after its tries.
   converter:
     image: *image
     profiles: [office]
@@ -271,9 +271,9 @@ services:
   # checks them against their SHA-256 first; the file is named by it, so other weights are
   # another file, and the server is started again with them. The default is Google's
   # EmbeddingGemma 300M at 8 bits as llama.cpp's own organisation published it, at a fixed
-  # commit, under the Gemma Terms of Use (deploying.md, "Beside the app": its vectors are
-  # those of Ollama's embeddinggemma); another model is named with EMBEDDING_WEIGHTS_URL and
-  # EMBEDDING_WEIGHTS_SHA256 in .env, as well as EMBEDDING_MODEL and the rest. The image is the
+  # commit, under the Gemma Terms of Use (docs/self-hosting/embeddings.md, "Beside the app": its
+  # vectors are those of Ollama's embeddinggemma); another model is named with EMBEDDING_WEIGHTS_URL
+  # and EMBEDDING_WEIGHTS_SHA256 in .env, as well as EMBEDDING_MODEL and the rest. The image is the
   # server's, which has curl.
   embedding-model:
     image: ghcr.io/ggml-org/llama.cpp:server@sha256:2103d1f4f2e2e223ad80587dcb39fc15a9f912f29ae1fa9fc1193fe8c1aea82f
@@ -301,7 +301,7 @@ services:
     security_opt: [no-new-privileges:true]
     restart: "no"
 
-  # The embeddings endpoint (deploying.md, "The embeddings endpoint"): llama.cpp's server, on
+  # The embeddings endpoint (docs/self-hosting/embeddings.md): llama.cpp's server, on
   # this network only. It is sent every passage and every search, and sends nothing out. The
   # tag is the daily build (this digest is b11706), which Dependabot proposes each Monday and
   # CI checks against the vectors the deployments hold (.github/scripts/check-embeddings.sh).
@@ -341,11 +341,11 @@ services:
       retries: 3
     restart: unless-stopped
 
-  # Caddy, with the tls profile (deploying.md, "Caddy"): on the host's network, so that it
-  # answers on 80 and 443 and reaches the API where any proxy on the machine would,
+  # Caddy, with the tls profile (docs/self-hosting/proxy.md, "Caddy"): on the host's network, so
+  # that it answers on 80 and 443 and reaches the API where any proxy on the machine would,
   # 127.0.0.1:8000, whose requests come from the gateway FORWARDED_ALLOW_IPS names. It serves
-  # APP_URL's name, and fetches and renews its certificate from Let's Encrypt once the name
-  # leads to this machine and 80 and 443 reach it.
+  # APP_URL's name, and fetches and renews its certificate from Let's Encrypt once the name leads to
+  # this machine and 80 and 443 reach it.
   caddy:
     image: caddy:2.11.9@sha256:e40b94d0a43b5ff69cb20568d73f10c70703df7b0ffc2298eb3d723cdc9d0bd1
     profiles: [tls]

@@ -1,8 +1,8 @@
 // Each page's scripts against its budget, after `pnpm build`: the files under dist/assets that
-// the page's HTML loads, gzipped as the reverse proxy sends them (deploying.md, "TLS at a reverse
-// proxy"), since that is what a browser downloads at the first visit and after each release.
-// CI's Frontend job runs it, and it fails the job past a budget, or for a script no page loads,
-// which a code split would leave (frontend conventions).
+// the page's HTML loads, gzipped as the reverse proxy sends them (docs/self-hosting/proxy.md),
+// since that is what a browser downloads at the first visit and after each release. CI's Frontend
+// job runs it, and it fails the job past a budget, or for a script no page loads, which a code
+// split would leave (frontend conventions).
 import { readFileSync, readdirSync } from 'node:fs'
 import { gzipSync } from 'node:zlib'
 

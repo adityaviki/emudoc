@@ -180,7 +180,7 @@ def test_the_quick_start_fetches_the_newest_release_s_files():
     changelog = (ROOT_DIR / "CHANGELOG.md").read_text()
     newest = re.search(r"^## (\d+\.\d+\.\d+) \(", changelog, re.MULTILINE)
     ref = f"v{newest[1]}" if newest else "main"
-    for name in ("README.md", "deploying.md"):
+    for name in ("README.md", "docs/self-hosting/install.md"):
         text = (ROOT_DIR / name).read_text()
         found = set(re.findall(r"raw\.githubusercontent\.com/adityaviki/emudoc/([^/]+)/", text))
         assert found == {ref}, name

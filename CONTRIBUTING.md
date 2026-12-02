@@ -8,8 +8,8 @@ on it.
 - **A security problem**: never in an issue. Report it privately, as [`SECURITY.md`](SECURITY.md)
   says.
 - **How we behave**: everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
-- **Where things are**: [`docs/architecture.md`](docs/architecture.md) maps the code, and each
-  module's docstring says what it holds and why.
+- **Where things are**: [`docs/development/architecture.md`](docs/development/architecture.md) maps
+  the code, and each module's docstring says what it holds and why.
 
 ## The contributor licence agreement
 
@@ -36,8 +36,8 @@ cp .env.example .env                   # the settings, with a model key of your 
 git config core.hooksPath .githooks    # once: gitleaks on what you stage (needs Docker)
 ```
 
-[`docs/development.md`](docs/development.md) says what `dev.sh` does and how the tests work,
-and `deploying.md`'s "Every setting" what each setting means.
+[`docs/development/`](docs/development/README.md) says what `dev.sh` does and how the tests
+work, and [Settings](docs/self-hosting/settings.md) what each setting means.
 
 ## Checks
 
@@ -67,18 +67,18 @@ revision --autogenerate -m "…"`, then `alembic check`); a change to `/api/v1` 
 contract written again (`uv --directory backend run python -m app.api.v1.contract`); a change to
 how a file is read with the parse corpus's snapshots written again (`uv --directory backend run
 python -m tests.corpus`), whose diff you read. The tests of the models themselves need real
-keys, so CI does not run them: `docs/development.md` says when to.
+keys, so CI does not run them: `docs/development/README.md` says when to.
 
 ## Docs
 
 A change says what it changes where people read it, in the same pull request:
 
 - `README.md`, for what Emudoc is and does;
-- `deploying.md`, the self-hosting guide, for what an admin sets, runs or watches; a new setting
-  also gets its line in `.env.example` and its row in the guide's "Every setting", which
-  `backend/tests/test_config.py` holds together;
+- the self-hosting guide (`docs/self-hosting/`), for what an admin sets, runs or watches; a new
+  setting also gets its line in `.env.example` and its row in `docs/self-hosting/settings.md`,
+  which `backend/tests/test_config.py` holds together;
 - the help pages (`backend/app/help/`), for what members see and do;
-- `docs/architecture.md`, when the code's shape changes.
+- `docs/development/architecture.md`, when the code's shape changes.
 
 ## Commits
 

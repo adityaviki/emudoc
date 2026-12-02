@@ -792,10 +792,10 @@ def test_the_interactive_api_docs_are_served_in_development_only(client, service
     assert not API_DOCS & paths_of(app)
 
 
-# The guide to every setting: deploying.md's "Every setting" and .env.example name each one the
+# The guide to every setting: docs/self-hosting/settings.md and .env.example name each one the
 # app reads, so that a deployment's operator finds every variable in one place.
 
-GUIDE = ROOT_DIR / "deploying.md"
+GUIDE = ROOT_DIR / "docs" / "self-hosting" / "settings.md"
 # What the app's libraries read rather than its own code: the providers' keys and Vertex AI's
 # account and place (Pydantic AI's and Google's), the bucket's credentials and region (boto3's),
 # the trust store (OpenSSL's) and the proxy's address (uvicorn's).
@@ -826,9 +826,8 @@ def listed() -> dict[str, tuple[str, str]]:
     """The variables the guide lists, each with its row's default and its production cell. A
     cell writes a `|` of its own as `\\|`, as a Markdown table must, even in code (the
     embedding prefixes'), and is read with the `|` it shows."""
-    section = GUIDE.read_text().split("\n## Every setting\n", 1)[1].split("\n## ", 1)[0]
     rows: dict[str, tuple[str, str]] = {}
-    for line in section.splitlines():
+    for line in GUIDE.read_text().splitlines():
         if not line.startswith("| `"):
             continue
         cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))

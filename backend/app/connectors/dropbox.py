@@ -1,14 +1,14 @@
 """Dropbox, for the connected folders (app/connectors/).
 
 The app asks for the scopes its console names (`files.metadata.read`, `files.content.read`,
-`account_info.read`: deploying.md, "Connected folders"), and `token_access_type=offline` for a
-refresh token. Dropbox's API is calls of JSON over POST: a folder is read whole in one listing
-(`files/list_folder` with `recursive`, continued by its cursor), whose last cursor is the mark
-`files/list_folder/continue` asks from at the next sync, one request when nothing changed. A
-file's version is its `content_hash`. A Paper document has no bytes to download and is exported
-as Markdown; another file Dropbox will not download (a Google document kept there) cannot be read.
-Dropbox names a folder by its id (`id:…`), which stays as the folder moves, and the paths of the
-files below it from its own, which the listing's start reads.
+`account_info.read`: docs/self-hosting/integrations.md, "Connected folders"), and
+`token_access_type=offline` for a refresh token. Dropbox's API is calls of JSON over POST: a folder
+is read whole in one listing (`files/list_folder` with `recursive`, continued by its cursor), whose
+last cursor is the mark `files/list_folder/continue` asks from at the next sync, one request when
+nothing changed. A file's version is its `content_hash`. A Paper document has no bytes to download
+and is exported as Markdown; another file Dropbox will not download (a Google document kept there)
+cannot be read. Dropbox names a folder by its id (`id:…`), which stays as the folder moves, and the
+paths of the files below it from its own, which the listing's start reads.
 """
 
 import json

@@ -1,6 +1,6 @@
 # The image of a release, for amd64 and arm64, published to GHCR on a version tag (v0.1.0) as
 # deploy/compose.yml names it, ghcr.io/<owner>/emudoc, tagged 0.1.0, 0.1, latest and the
-# commit's full SHA (deploying.md, "The image"). Each platform's image is built and run first as a
+# commit's full SHA (docs/self-hosting/image.md). Each platform's image is built and run first as a
 # team runs it, deploy/compose.yml with the quick start's .env (check-image.sh), arm64 under
 # QEMU's emulation, and scanned as CI scans it; nothing is pushed unless all of it passes. By hand
 # (Actions, Publish, Run workflow) it builds, runs and scans the branch's commit and pushes

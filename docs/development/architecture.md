@@ -2,9 +2,9 @@
 
 A map of the code for someone about to change it: the processes, how a document becomes
 something the agent can search, how an answer is written, and where each part lives. The
-self-hosting guide (`deploying.md`) says how to run it; `docs/development.md` how to work on
-it. Each module starts with a docstring that says what it holds and why it is built that way:
-read it before changing the module.
+[self-hosting guide](../self-hosting/README.md) says how to run it; [`README.md`](README.md)
+how to work on it. Each module starts with a docstring that says what it holds and why it is
+built that way: read it before changing the module.
 
 ## The processes
 

@@ -87,7 +87,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# As deploying.md's "Upgrades" does: the release step alone first, then the rest.
+# As docs/self-hosting/install.md's "Upgrades" does: the release step alone first, then the rest.
 "${compose[@]}" run --rm migrate
 "${compose[@]}" up --detach --wait --wait-timeout 600
 address=http://$("${compose[@]}" port api 8000)
@@ -173,7 +173,7 @@ grep -q '^emudoc_documents{' <<<"$(metrics worker)" || {
   echo "The worker serves none of the database's figures on 9464." >&2
   exit 1
 }
-# A backup and a restore, as a team takes them (deploying.md, "Backups"): the first account and
+# A backup and a restore, as a team takes them (docs/self-hosting/backups.md): the first account and
 # its workspace made, with the sample project's files, then a backup by the backup service, then
 # the database and the files lost, and both brought back into an empty database by the image's
 # pg_restore, every original with them.

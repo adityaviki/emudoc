@@ -238,7 +238,7 @@ class Settings(BaseSettings):
     # database stops (see `load_settings`) rather than reach for a loopback server with a
     # well-known password. `.env.example` names the docker-compose.yml container.
     database_url: str
-    # The pooler DATABASE_URL goes through, if any (deploying.md, "The database"). Empty for a
+    # The pooler DATABASE_URL goes through, if any (docs/self-hosting/database.md). Empty for a
     # direct connection or a pooler in session mode, which gives each client a server
     # connection of its own. `transaction` for a pooler in transaction mode, such as
     # pgbouncer's usual setup, which hands a client a server connection for one transaction at
@@ -318,7 +318,7 @@ class Settings(BaseSettings):
     # then sent to the model, the next started as one is answered. A hosted model takes
     # seconds a page, so one at a time made a long scan the slowest thing a worker did; each
     # indexer reading a scan sends this many requests at once, which the provider's rate
-    # limit counts (deploying.md, "Large documents").
+    # limit counts (docs/self-hosting/documents.md, "Large documents").
     ocr_concurrency: int = Field(default=4, ge=1)
     # The requests to the model one document's summaries and facts may take (app/indexing/
     # enrich.py, a request for each 40,000 characters and one to roll them up): a longer
@@ -386,8 +386,8 @@ class Settings(BaseSettings):
     # owners and admins, and the mail names no address.
     support_email: str = ""
     # The public status page that says whether the service is up, run outside the deployment
-    # it reports on (deploying.md, "The status page"): the help menu and the page that cannot
-    # reach its server link to it. Empty links to none.
+    # it reports on (docs/self-hosting/support.md, "The status page"): the help menu and the page
+    # that cannot reach its server link to it. Empty links to none.
     status_page_url: str = ""
     # Where the source of the code this deployment runs is, which the help menu offers every
     # member as the AGPL asks (app/version.py, `source_url`). Empty is the public repository at
@@ -404,8 +404,8 @@ class Settings(BaseSettings):
     # passage as it is indexed and every search. The default is an Ollama on this machine,
     # for development; production refuses to start without one named, and asks it once at
     # start (app/startup.py). The model is Google's EmbeddingGemma, which reads a hundred
-    # languages and matches a question with a passage in another (deploying.md, "The
-    # embeddings endpoint"), and the prefixes are the ones it was trained to search with.
+    # languages and matches a question with a passage in another (docs/self-hosting/embeddings.md),
+    # and the prefixes are the ones it was trained to search with.
     embedding_base_url: str = "http://127.0.0.1:11434/v1"
     embedding_api_key: str | None = None
     embedding_model: str = "embeddinggemma"
@@ -422,8 +422,9 @@ class Settings(BaseSettings):
     # connection more than memory or CPU; raise them together with the pool. Of the indexers,
     # PARSE_CONCURRENCY run a parse at once, each in a child that may hold PARSE_MEMORY_MB
     # (app/parsing/limits.py), and the others wait for one to end: the memory a worker needs
-    # is its parses', so the indexers that wait on a model can outnumber them (deploying.md,
-    # "Load", for the figures these defaults are chosen by).
+    # is its parses', so the indexers that wait on a model can outnumber them
+    # (docs/self-hosting/image.md, "How much one machine carries", for the figures these defaults
+    # are chosen by).
     worker_concurrency: int = 16
     answer_concurrency: int = Field(default=8, ge=0)
     parse_concurrency: int = Field(default=2, ge=1)
@@ -526,11 +527,11 @@ class Settings(BaseSettings):
     # `python -m app.maintenance encrypt-secrets`. Kept apart from the database's backups, or
     # encrypting gains nothing; and a key that stopped being the first is kept for as long as a
     # backup may hold what it encrypted, since a lost key loses those authenticators
-    # (deploying.md, "The encryption keys"). Empty is development's own key, which is in the
-    # code and which production refuses.
+    # (docs/self-hosting/security.md, "The encryption keys"). Empty is development's own key, which
+    # is in the code and which production refuses.
     encryption_keys: str = ""
 
-    # The mail the app sends (deploying.md, "Mail"): through Resend's API with RESEND_API_KEY
+    # The mail the app sends (docs/self-hosting/mail.md): through Resend's API with RESEND_API_KEY
     # (re_…), else through the SMTP relay SMTP_URL names, smtp://user:pass@host:587 (STARTTLS)
     # or smtps://user:pass@host:465 (TLS). With neither nothing is mailed: development writes
     # the messages to the log, which is enough to click the links, and production their
@@ -545,10 +546,11 @@ class Settings(BaseSettings):
     resend_webhook_secret: str = ""
     mail_events_queue: str = ""
     # The domain of the projects' own addresses, <token>@INBOUND_DOMAIN, whose mail becomes
-    # their documents (app/inbound.py; deploying.md, "Mail in"): a subdomain of its own, such as
-    # in.example.com, whose MX names the provider that receives it. Empty gives no project an
-    # address. Resend hands its mail over through the webhook above; SES through the SQS queue
-    # its notices reach, INBOUND_MAIL_QUEUE, which the worker waits on (the AWS module makes it).
+    # their documents (app/inbound.py; docs/self-hosting/mail.md, "Mail in"): a subdomain of its
+    # own, such as in.example.com, whose MX names the provider that receives it. Empty gives no
+    # project an address. Resend hands its mail over through the webhook above; SES through the SQS
+    # queue its notices reach, INBOUND_MAIL_QUEUE, which the worker waits on (the AWS module makes
+    # it).
     inbound_domain: str = ""
     inbound_mail_queue: str = ""
     # Where the jobs the worker gave up on are reported (app/deadletters.py), through the
@@ -567,10 +569,10 @@ class Settings(BaseSettings):
     # that organisation's directory.
     microsoft_oauth_tenant: str = "common"
 
-    # Connected folders (app/connectors/; deploying.md, "Connected folders"): an OAuth client per
-    # service, of its own rather than sign-in's, since its consent asks to read the member's
-    # files, registered with the redirect URI {APP_URL}/api/connectors/callback. A service
-    # without a client id is not offered.
+    # Connected folders (app/connectors/; docs/self-hosting/integrations.md, "Connected folders"):
+    # an OAuth client per service, of its own rather than sign-in's, since its consent asks to read
+    # the member's files, registered with the redirect URI {APP_URL}/api/connectors/callback. A
+    # service without a client id is not offered.
     google_drive_client_id: str = ""
     google_drive_client_secret: str = ""
     dropbox_app_key: str = ""

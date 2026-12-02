@@ -239,7 +239,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: The mail relay has refused every email of the last 30 minutes, for now.
-              description: 'Each is tried again for half an hour, then given up. The worker''s log says what the relay answered (deploying.md, "Mail").'
+              description: 'Each is tried again for half an hour, then given up. The worker''s log says what the relay answered (docs/self-hosting/mail.md).'
       # Once mail is sent again, the relay takes it.
       - eval_time: 25m
         alertname: EmudocMailRefused
@@ -265,7 +265,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: More than 3 in 100 emails sent in the last day bounced or were marked as spam.
-              description: 'SES reviews an account once 5 in 100 bounce and may pause it at 10: look for addresses typed wrong at sign-up or invited by mistake (deploying.md, "Mail").'
+              description: 'SES reviews an account once 5 in 100 bounce and may pause it at 10: look for addresses typed wrong at sign-up or invited by mistake (docs/self-hosting/mail.md).'
 
   # The agent's models down, primary and fallback; the indexing's answering.
   - interval: 1m
@@ -356,7 +356,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: The embeddings endpoint answered none of its requests in 15 minutes.
-              description: Searches match keywords only and new documents wait to be embedded; see deploying.md, "The embeddings endpoint".
+              description: Searches match keywords only and new documents wait to be embedded; see docs/self-hosting/embeddings.md.
       - eval_time: 20m
         alertname: EmudocModelsDown
         exp_alerts: []
@@ -483,7 +483,7 @@ tests:
               job: emudoc
             exp_annotations:
               summary: The database failed to archive its write-ahead log in the last 10 minutes.
-              description: 'The backups miss every change since: run pgbackrest --stanza=emudoc check and read the server''s log (deploying.md, "Backups").'
+              description: 'The backups miss every change since: run pgbackrest --stanza=emudoc check and read the server''s log (docs/self-hosting/backups.md).'
       - eval_time: 4m
         alertname: EmudocWalArchiveBehind
         exp_alerts: []
@@ -539,7 +539,7 @@ tests:
               table: passages
             exp_annotations:
               summary: Autovacuum is behind on passages.
-              description: Run VACUUM (VERBOSE, ANALYZE) on it, and lower its autovacuum_vacuum_scale_factor (deploying.md, "Vacuum").
+              description: Run VACUUM (VERBOSE, ANALYZE) on it, and lower its autovacuum_vacuum_scale_factor (docs/self-hosting/database.md, "Vacuum").
       - eval_time: 1m
         alertname: EmudocLongTransaction
         exp_alerts: []
@@ -571,7 +571,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: '5% of the members'' requests of the last 6 hours ended in a server error.'
-              description: 'At this rate the month''s error budget is spent in five days. emudoc_http_requests_total by route and status says which requests fail; the API''s log and the error tracker say why (deploying.md, "Runbooks").'
+              description: 'At this rate the month''s error budget is spent in five days. emudoc_http_requests_total by route and status says which requests fail; the API''s log and the error tracker say why (docs/self-hosting/runbooks.md).'
       - eval_time: 60m
         alertname: EmudocErrorBudgetFastBurn
         exp_alerts: []
@@ -591,7 +591,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: '10% of the members'' requests of the last hour ended in a server error.'
-              description: 'At this rate the month''s error budget is spent in two days. The API''s log has each 500 with its request id, and the error tracker groups them; a 503 is the database, its pool or the storage (deploying.md, "Runbooks").'
+              description: 'At this rate the month''s error budget is spent in two days. The API''s log has each 500 with its request id, and the error tracker groups them; a 503 is the database, its pool or the storage (docs/self-hosting/runbooks.md).'
       - eval_time: 30m
         alertname: EmudocErrorBudgetSlowBurn
         exp_alerts:
@@ -599,7 +599,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: '10% of the members'' requests of the last 6 hours ended in a server error.'
-              description: 'At this rate the month''s error budget is spent in five days. emudoc_http_requests_total by route and status says which requests fail; the API''s log and the error tracker say why (deploying.md, "Runbooks").'
+              description: 'At this rate the month''s error budget is spent in five days. emudoc_http_requests_total by route and status says which requests fail; the API''s log and the error tracker say why (docs/self-hosting/runbooks.md).'
 
   # Half of a quiet API's requests fail, 24 of them an hour: too few to call a burn.
   - interval: 5m
@@ -636,7 +636,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: '50% of the answers of the last 6 hours took over 30 seconds to begin.'
-              description: 'At this rate the month''s allowance of late answers is spent in five days. The slowest answers'' run lines say whether the wait was for a worker, the model or a tool (deploying.md, "Traces").'
+              description: 'At this rate the month''s allowance of late answers is spent in five days. The slowest answers'' run lines say whether the wait was for a worker, the model or a tool (docs/self-hosting/logs.md, "Traces").'
       - eval_time: 60m
         alertname: EmudocAnswersLateFastBurn
         exp_alerts: []
@@ -647,7 +647,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: '80% of the uploads ready in the last hour took over 10 minutes.'
-              description: 'At this rate the month''s allowance of late uploads is spent in two days. A backlog is EmudocDocumentsWaiting''s, retries show as failed stages, and each document''s run line says which stage took the time (deploying.md, "Traces").'
+              description: 'At this rate the month''s allowance of late uploads is spent in two days. A backlog is EmudocDocumentsWaiting''s, retries show as failed stages, and each document''s run line says which stage took the time (docs/self-hosting/logs.md, "Traces").'
       - eval_time: 60m
         alertname: EmudocDocumentsLateSlowBurn
         exp_alerts:
@@ -655,7 +655,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: '80% of the uploads ready in the last 6 hours took over 10 minutes.'
-              description: 'At this rate the month''s allowance of late uploads is spent in five days. emudoc_stage_seconds says which stage grew; scanned pages and embedding on the instance''s CPUs are the usual (deploying.md, "Runbooks").'
+              description: 'At this rate the month''s allowance of late uploads is spent in five days. emudoc_stage_seconds says which stage grew; scanned pages and embedding on the instance''s CPUs are the usual (docs/self-hosting/runbooks.md).'
 
   # Four answers of five begin late (both burns); one upload of ten is late, within the
   # allowance of neither.
@@ -677,7 +677,7 @@ tests:
               severity: critical
             exp_annotations:
               summary: '80% of the answers of the last hour took over 30 seconds to begin.'
-              description: 'At this rate the month''s allowance of late answers is spent in two days. A backlog is EmudocQuestionsWaiting''s, a slow model shows in emudoc_model_first_event_seconds, and each answer''s run line says where its time went (deploying.md, "Traces").'
+              description: 'At this rate the month''s allowance of late answers is spent in two days. A backlog is EmudocQuestionsWaiting''s, a slow model shows in emudoc_model_first_event_seconds, and each answer''s run line says where its time went (docs/self-hosting/logs.md, "Traces").'
       - eval_time: 60m
         alertname: EmudocAnswersLateSlowBurn
         exp_alerts:
@@ -685,7 +685,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: '80% of the answers of the last 6 hours took over 30 seconds to begin.'
-              description: 'At this rate the month''s allowance of late answers is spent in five days. The slowest answers'' run lines say whether the wait was for a worker, the model or a tool (deploying.md, "Traces").'
+              description: 'At this rate the month''s allowance of late answers is spent in five days. The slowest answers'' run lines say whether the wait was for a worker, the model or a tool (docs/self-hosting/logs.md, "Traces").'
       - eval_time: 60m
         alertname: EmudocDocumentsLateFastBurn
         exp_alerts: []

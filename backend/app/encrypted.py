@@ -12,11 +12,10 @@ before its column was encrypted still reads as it is, until `encrypt_secrets` en
 
 `encrypt_secrets` is the `encrypt-secrets` command: it encrypts with the first key every value
 that is not yet, those kept as they were and those of an earlier key, which is the second half
-of a key's rotation (deploying.md, "The encryption keys"). It runs beside the app: a row is
-written only if it still holds what was read, so a member who sets up an authenticator
-meanwhile keeps the new one. At every start `check_encrypted` says which key encrypts and what
-is left to do; nothing there refuses a start, since a key lost for some rows must not stop the
-others.
+of a key's rotation (docs/self-hosting/security.md, "The encryption keys"). It runs beside the app:
+a row is written only if it still holds what was read, so a member who sets up an authenticator
+meanwhile keeps the new one. At every start `check_encrypted` says which key encrypts and what is
+left to do; nothing there refuses a start, since a key lost for some rows must not stop the others.
 """
 
 import logging

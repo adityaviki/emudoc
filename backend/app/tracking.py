@@ -170,7 +170,7 @@ def reported(event: dict[str, Any], hint: Mapping[str, Any]) -> dict[str, Any]:
 def report_page_error(report: PageErrorIn, origin: str) -> None:
     """Log an error the page at `origin` rendered into, and send it to the tracker when there is
     one, as an event of the page's own platform: its frames point into the built scripts, which
-    the commit's build maps back to the source (deploying.md, "Error tracking")."""
+    the commit's build maps back to the source (docs/self-hosting/logs.md, "Error tracking")."""
     frames = report.frames
     where = f" in {frames[0].function or 'a function'} at {_position(frames[0])}" if frames else ""
     refused = f" (the API answered {report.status})" if report.status is not None else ""

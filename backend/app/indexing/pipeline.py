@@ -1163,7 +1163,7 @@ def _done_reading(session: Session) -> None:
     transaction open across one keeps vacuum from removing any row replaced since it began,
     every re-index's old passages among them, holds a server connection of a pooler in
     transaction mode, and is ended by the role's idle_in_transaction_session_timeout, which
-    fails the stage at its next statement (deploying.md, "The database"). The scan and the
+    fails the stage at its next statement (docs/self-hosting/database.md). The scan and the
     parse child need nothing of this: the stage has read nothing when they run.
     """
     session.commit()
