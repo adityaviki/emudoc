@@ -82,8 +82,8 @@ two cores serve a small team.
 
    ```bash
    mkdir emudoc && cd emudoc
-   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.2.0/deploy/compose.yml
-   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.2.0/deploy/.env.example
+   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/compose.yml
+   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/.env.example
    chmod 600 .env && sed -i "s|^POSTGRES_PASSWORD=$|&$(openssl rand -hex 24)|; s|^ENCRYPTION_KEYS=$|&$(openssl rand -base64 32)|" .env
    ```
 

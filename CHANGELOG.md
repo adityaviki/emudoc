@@ -15,6 +15,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ## Unreleased
 
+## 0.3.0 (2026-12-02)
+
 ### Users
 
 - Older Excel workbooks (.xls), macro-enabled ones (.xlsm) and OpenDocument spreadsheets (.ods)
@@ -70,7 +72,6 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
   behind your initials: the members and invitations, the settings, the audit log, API keys,
   webhooks and share links, with the usage page under it. Old links to the workspace's page and
   its help page lead to Settings.
-
 - In the list of chats, hover over a chat and a "…" button shows at its end: it opens a menu with
   Pin, Rename and Delete, which were three separate buttons before.
 - The list of chats that opens from the chat's title is wider, so more of each chat's title
