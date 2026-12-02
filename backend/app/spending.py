@@ -25,7 +25,7 @@ The warning: when a day's spending reaches ALERT_SHARE of the cap, the worker's 
 (`alert_spending`); a `spend_alerts` row says it was sent. The costs command
 (app/maintenance.py) prints the day's cost, and the usage command the workspace's by kind; the
 providers' consoles have the bill itself, and a budget set there is the last line
-(deploying.md, "The models").
+(docs/self-hosting/models.md).
 """
 
 import math

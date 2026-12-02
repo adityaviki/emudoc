@@ -751,7 +751,7 @@ def test_a_backup_holds_the_database_the_originals_and_its_version(
     assert out[1:] == [
         "The files: 2 files (0.0 MB). Rendered pages are left out: they are drawn again.",
         "Took 0 s. Keep a copy off this machine, and .env apart from it: without its "
-        'ENCRYPTION_KEYS a backup\'s secrets cannot be read (deploying.md, "Backups").',
+        "ENCRYPTION_KEYS a backup's secrets cannot be read (docs/self-hosting/backups.md).",
     ]
 
 

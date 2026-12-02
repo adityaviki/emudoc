@@ -1,5 +1,5 @@
 """Backups a team takes and restores by itself (`python -m app.maintenance backup <dir>` and
-`restore <dir>`; deploying.md, "Backups"), run through the compose file's `backup` service.
+`restore <dir>`; docs/self-hosting/backups.md), run through the compose file's `backup` service.
 
 A backup is a folder of its own in the directory it is given, named by the moment it was taken
 (`emudoc-2026-11-13T033000Z`):
@@ -12,8 +12,8 @@ A backup is a folder of its own in the directory it is given, named by the momen
   file unchanged since the previous backup in the directory is a hard link to that backup's
   copy, so a nightly backup takes the space of what changed;
 - `keys.txt` instead, when the storage is a bucket: the keys the backup's database may name,
-  which the bucket keeps by its own versions (deploying.md, "The files"), for the restore to
-  check;
+  which the bucket keeps by its own versions (docs/self-hosting/backups.md, "The files"), for the
+  restore to check;
 - `backup.json`, what the restore needs to know: the version of Emudoc that took it, the
   database's schema revision and the moment.
 
@@ -251,8 +251,9 @@ def restore_backup(settings: Settings, storage: Storage, folder: Path) -> Brough
     if _holds_tables():
         raise RuntimeError(
             "The database holds tables already, and a backup is restored into an empty one "
-            'alone. Empty it first (deploying.md, "Restoring a backup"): with the compose '
-            "file, `docker compose stop api worker`, then `docker compose exec postgres sh -c "
+            "alone. Empty it first "
+            '(docs/self-hosting/runbooks.md, "Restoring a backup"): with the compose file, '
+            "`docker compose stop api worker`, then `docker compose exec postgres sh -c "
             "'dropdb -U emudoc --force emudoc && createdb -U emudoc emudoc'`."
         )
     storage.check()
@@ -316,7 +317,8 @@ def describe_backup(taken: Taken, into: Path, backup_days: int | None) -> list[s
         )
     lines.append(
         f"Took {_span(taken.took)}. Keep a copy off this machine, and .env apart from it: "
-        'without its ENCRYPTION_KEYS a backup\'s secrets cannot be read (deploying.md, "Backups").'
+        "without its ENCRYPTION_KEYS a backup's secrets cannot be read "
+        "(docs/self-hosting/backups.md)."
     )
     return lines
 
@@ -385,7 +387,7 @@ def _tool(name: str) -> str:
     if found is None:
         raise RuntimeError(
             f"{name} is not installed here. Run this from the image, as the compose file's "
-            '`backup` service does (deploying.md, "Backups"), or install PostgreSQL 17\'s '
+            "`backup` service does (docs/self-hosting/backups.md), or install PostgreSQL 17's "
             "client tools."
         )
     return found

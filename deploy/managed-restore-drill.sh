@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# The restore drill for a managed database (deploying.md, "The drill"): have the provider
-# restore production's database to a new instance, bring the copy to the code's schema, check
-# it against the live storage with `after-restore --dry-run`, which changes neither, and delete
-# the instance whatever happened. It says how long each step took, the parts of the recovery
-# time, and exits with a status other than 0 when a step fails, the restore is not whole, or
-# the instance could not be deleted, for the timer that runs it to report.
+# The restore drill for a managed database (docs/self-hosting/backups.md, "The drill"): have the
+# provider restore production's database to a new instance, bring the copy to the code's schema,
+# check it against the live storage with `after-restore --dry-run`, which changes neither, and
+# delete the instance whatever happened. It says how long each step took, the parts of the recovery
+# time, and exits with a status other than 0 when a step fails, the restore is not whole, or the
+# instance could not be deleted, for the timer that runs it to report.
 #
 #   deploy/managed-restore-drill.sh                            to the latest moment it can
 #   deploy/managed-restore-drill.sh "2026-10-14 09:30:00+00"   to a moment within BACKUP_DAYS

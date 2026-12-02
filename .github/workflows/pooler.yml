@@ -1,9 +1,9 @@
 # The backend's suite through pgbouncer in transaction mode, as a deployment behind such a pooler
-# runs, with the worker's listener on Postgres itself (deploying.md, "A pooler"). Only a change
-# to how the app talks to the database can fail it, so it runs on a pull request or a push to
-# main that changes such a file, and by hand. It is not one of main's required checks
-# (.github/rulesets/main.json), which a pull request it skips would wait for: a red run is read
-# and fixed like Audit's.
+# runs, with the worker's listener on Postgres itself (docs/self-hosting/database.md, "A pooler").
+# Only a change to how the app talks to the database can fail it, so it runs on a pull request or a
+# push to main that changes such a file, and by hand. It is not one of main's required checks
+# (.github/rulesets/main.json), which a pull request it skips would wait for: a red run is read and
+# fixed like Audit's.
 name: Pooler
 
 on:

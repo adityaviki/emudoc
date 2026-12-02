@@ -568,9 +568,10 @@ def rules(text: str, pattern: str) -> list[str]:
 
 
 def test_the_proxies_take_a_large_body_on_the_routes_the_clients_upload_to(client, tmp_path):
-    """deploying.md's Caddy and nginx and the compose file's Caddy let a large body through
-    to the upload routes alone: the versioned API's, which the client sends to, and the page's,
-    which the copies from before send to; every other request is held to a small one."""
+    """The guide's Caddy and nginx (docs/self-hosting/proxy.md) and the compose file's Caddy let
+    a large body through to the upload routes alone: the versioned API's, which the client sends
+    to, and the page's, which the copies from before send to; every other request is held to a
+    small one."""
     project = create_project(client)
     key = make_key(client, scope="write")["key"]
     calls: list[uploader.Request] = []
@@ -592,7 +593,7 @@ def test_the_proxies_take_a_large_body_on_the_routes_the_clients_upload_to(clien
     # The compose file writes a $ as $$, which Compose reads as one.
     compose = yaml.safe_load((REPOSITORY / "deploy" / "compose.yml").read_text())
     caddyfile = compose["x-caddyfile"].replace("$$", "$")
-    guide = (REPOSITORY / "deploying.md").read_text()
+    guide = (REPOSITORY / "docs" / "self-hosting" / "proxy.md").read_text()
     for text in (caddyfile, guide):
         large = rules(text, r"^\s*@uploads path_regexp (\S+)$")
         small = rules(text, r"^\s*@others not path_regexp (\S+)$")

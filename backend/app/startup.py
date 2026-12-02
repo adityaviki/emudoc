@@ -134,7 +134,7 @@ def check_temporary_directory() -> None:
     The API writes every upload there before it stores it, and the API and the worker copy an
     original there from a bucket to scan, parse and render it, so a process without one would
     start and then fail every upload. The image runs with a read-only filesystem and needs a
-    tmpfs at /tmp or TMPDIR naming a volume (deploying.md, "The image"). Python takes the
+    tmpfs at /tmp or TMPDIR naming a volume (docs/self-hosting/image.md). Python takes the
     first of TMPDIR, /tmp, /var/tmp and the working directory that it can write in, so a
     TMPDIR it cannot is passed over in silence, and the documents land in the clear on a disk
     the operator did not choose for them.

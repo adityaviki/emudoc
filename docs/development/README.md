@@ -1,7 +1,7 @@
 # Working on Emudoc
 
 How to run Emudoc from a checkout, and the tests that hold it. `CONTRIBUTING.md` says how a
-change gets in; `docs/architecture.md` where things are.
+change gets in; [`architecture.md`](architecture.md) where things are.
 
 ## Running it
 
@@ -33,7 +33,8 @@ team runs. The development compose file runs more beside the database behind pro
 named in `.env` as `.env.example` says.
 
 Settings are read once at start: restart the backend after changing `.env`. `.env.example`
-lists every setting with its default, and `deploying.md`'s "Every setting" says what each does.
+lists every setting with its default, and [Settings](../self-hosting/settings.md) says what each
+does.
 
 ### The database
 
@@ -56,7 +57,7 @@ docker build -t emudoc:$(git rev-parse HEAD) --build-arg VERSION=$(git rev-parse
 
 One image for the API, the worker, the migrations and the admin's commands, with the frontend
 built in, named by the commit it was built from (`/api/health` and the user menu show it; a
-checkout says `development`). `deploying.md`, "The image", says what a container needs.
+checkout says `development`). [The image](../self-hosting/image.md) says what a container needs.
 
 ## The tests
 
@@ -100,8 +101,8 @@ install chromium`.
 **The load test** (`uv --directory backend run python -m loadtest`, ~12 minutes) runs the API
 and a worker as production does, against the same stand-in, for a member who uploads 3,000
 documents, searches them, asks 20 questions at once and uploads a 300-page scan and large
-workbooks, and prints what the member waited. `docs/load.md` has the last figures and what they
-mean.
+workbooks, and prints what the member waited. [`load.md`](load.md) has the last figures and what
+they mean.
 
 **The models** are asked by hand, with real keys, since the suite uses recorded answers:
 

@@ -10,7 +10,7 @@ as associated data, so that a value copied into another row or column fails to d
 of serving there. A value names the key that encrypted it by the key's fingerprint, the first
 eight hex digits of its SHA-256, which says nothing of the key: several keys can be held at
 once, the first encrypting and every one decrypting what it encrypted, which is how a key is
-rotated (deploying.md, "The encryption keys").
+rotated (docs/self-hosting/security.md, "The encryption keys").
 
 Imports nothing of the app but its errors: config.py checks the setting with it. And so it is
 also the command that makes a key, `python -m app.keyring`, which must run where the settings

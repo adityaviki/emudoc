@@ -4,7 +4,7 @@ The app hands the documents to other processes over connections: the database, t
 malware scanner, the embeddings endpoint, the models and the mail relay. A connection inside
 the deployment's own network (`on_own_network`: the loopback, a private or link-local address,
 a compose service's name, a name under `OWN_SUFFIXES`) runs over machines and wires the
-operator answers for, and encrypting it is the operator's call (deploying.md, "Encryption").
+operator answers for, and encrypting it is the operator's call (docs/self-hosting/security.md).
 One that leaves it crosses networks nobody in the deployment controls, so it must be encrypted
 and must check that the other end is the host it named, or anyone in the path could read it or
 stand in for the server. Production refuses the settings that would send one otherwise:

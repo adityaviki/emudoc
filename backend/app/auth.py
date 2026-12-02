@@ -67,7 +67,8 @@ _BROWSER_TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 PLAIN_HTTP = (
     "%s %s reached the app as plain HTTP in production, so its cookie was marked Secure "
     "regardless. If TLS ends at a proxy, have it send X-Forwarded-Proto and X-Forwarded-For "
-    "and name its address in FORWARDED_ALLOW_IPS so that uvicorn believes them (deploying.md)."
+    "and name its address in FORWARDED_ALLOW_IPS so that uvicorn believes them "
+    "(docs/self-hosting/proxy.md)."
 )
 
 _hasher = PasswordHasher()
@@ -255,8 +256,8 @@ def cookie_secure(request: Request) -> bool:
     In development the request's own scheme decides, so that http://localhost keeps working.
     A deployment is always behind TLS, so production marks it whatever the request says: a
     request that reaches the app as plain HTTP there means the proxy that ends TLS did not say
-    so in X-Forwarded-Proto, or uvicorn was not told to believe it (deploying.md). The log
-    names that, since a cookie without the flag would be the quieter mistake.
+    so in X-Forwarded-Proto, or uvicorn was not told to believe it (docs/self-hosting/proxy.md). The
+    log names that, since a cookie without the flag would be the quieter mistake.
     """
     if request.url.scheme == "https":
         return True

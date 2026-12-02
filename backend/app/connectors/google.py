@@ -1,11 +1,11 @@
 """Google Drive, for the connected folders (app/connectors/).
 
 The consent asks for `drive.readonly`, which reads every file the member may read, and Google
-then asks the deployment's OAuth client to be verified as a restricted scope's (deploying.md,
-"Connected folders"). `drive.file` with Google's Picker would need less verifying, but it reads
-only the files picked one by one, and its page is Google's script on the app's; a folder whose
-files arrive after it was chosen is the point of a connected folder. Google asks the member
-scope by scope, so the consent is checked for the one syncing needs.
+then asks the deployment's OAuth client to be verified as a restricted scope's
+(docs/self-hosting/integrations.md, "Connected folders"). `drive.file` with Google's Picker would
+need less verifying, but it reads only the files picked one by one, and its page is Google's script
+on the app's; a folder whose files arrive after it was chosen is the point of a connected folder.
+Google asks the member scope by scope, so the consent is checked for the one syncing needs.
 
 A folder is read whole, a request per folder below it: `files.list` of the files whose parent it
 is, outside the trash. Google's own documents have no bytes of their own and are exported, a

@@ -15,8 +15,8 @@ embeddings endpoint (`ModelRequest` in app/metrics.py, which measures them for t
 already, on whichever thread sends them), the agent's tool calls (app/agent/loop.py), the
 writes of an answer's events (app/answers.py), and the moment its first text was written. At
 the end of the run it logs one line, "Job 812 (answer_question) ran 48.2 s (done) …", whose
-`timing` field holds them all (deploying.md, "Traces"): a slow answer a member reports, or the
-slowest of the hour, is read from one line, where the metrics only say that some were slow.
+`timing` field holds them all (docs/self-hosting/logs.md, "Traces"): a slow answer a member reports,
+or the slowest of the hour, is read from one line, where the metrics only say that some were slow.
 
 The log rather than OpenTelemetry's SDK, on purpose. The log is kept as long as the deployment
 keeps its server logs, while spans sent to a tracing service would be one more store of

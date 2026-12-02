@@ -318,10 +318,10 @@ def pool_exhausted(request: Request, error: Exception) -> JSONResponse:
 
 
 def statement_canceled(request: Request, error: Exception) -> JSONResponse:
-    """A statement the database stopped, at the role's statement_timeout (deploying.md, "The
-    database"): 503 and a sentence for the member, and for the operator one line that names the
-    route rather than a traceback. Any other operational error goes on as it came, to the 500
-    and the traceback of an error nobody planned for."""
+    """A statement the database stopped, at the role's statement_timeout
+    (docs/self-hosting/database.md): 503 and a sentence for the member, and for the operator one
+    line that names the route rather than a traceback. Any other operational error goes on as it
+    came, to the 500 and the traceback of an error nobody planned for."""
     if not (isinstance(error, DBAPIError) and canceled(error)):
         raise error
     log.warning(

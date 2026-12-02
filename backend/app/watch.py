@@ -229,7 +229,7 @@ def services_answer(services: Services, settings: Settings) -> dict[str, Concern
             "the embeddings endpoint does not answer",
             f"The embeddings endpoint at {services.embedder.address} does not answer: {reason} "
             "Searches match keywords only, and new documents wait to be embedded, tried again "
-            'for a quarter of an hour (deploying.md, "The embeddings endpoint").',
+            "for a quarter of an hour (docs/self-hosting/embeddings.md).",
         )
     if services.scanner is not None:
         try:
@@ -270,7 +270,7 @@ def database(services: Services, settings: Settings) -> dict[str, Concern]:
             f"The database has failed to archive its write-ahead log since "
             f"{_at(archiving.failed_at)}, {archiving.failed} attempts in all since its "
             "statistics were reset: the backups miss every change since. Run `pgbackrest "
-            '--stanza=emudoc check` and read the server\'s log (deploying.md, "Backups").',
+            "--stanza=emudoc check` and read the server's log (docs/self-hosting/backups.md).",
         )
     if (behind := archiving.behind) is not None:
         found["archive:behind"] = Concern(
@@ -278,7 +278,7 @@ def database(services: Services, settings: Settings) -> dict[str, Concern]:
             f"{archiving.pending} finished segments of the write-ahead log have waited "
             f"{span(behind)} to be archived, past the recovery point of 5 minutes: a "
             "restore now would lose the changes in them. Look at the archiver's progress in "
-            'pg_stat_archiver and the repository\'s disk or bucket (deploying.md, "Backups").',
+            "pg_stat_archiver and the repository's disk or bucket (docs/self-hosting/backups.md).",
         )
     return found
 
@@ -348,7 +348,7 @@ def watch_email(
     body = (
         "\n\n".join(sections)
         + "\n\nThe worker looks again every quarter of an hour and writes when one of these "
-        'begins or ends (deploying.md, "Alerts").\n'
+        'begins or ends (docs/self-hosting/metrics.md, "Alerts").\n'
     )
     return subject, body
 

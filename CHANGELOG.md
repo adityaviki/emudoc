@@ -3,7 +3,8 @@
 What changed in each release of Emudoc, for the people who use it (**Users**) and for the people
 who run it on their server (**Admins**), the newest release first. A release is a version tag,
 `v0.1.0`, which publishes the image `ghcr.io/adityaviki/emudoc:0.1.0` for a team to upgrade to
-(deploying.md, "Upgrades"); what is on `main` and not released yet is under **Unreleased**.
+([Upgrades](docs/self-hosting/install.md#upgrades)); what is on `main` and not released yet is under
+**Unreleased**.
 
 A change that users or admins would notice adds its line under Unreleased in the same commit,
 written for them, as Markdown. The file keeps one shape, which the suite holds it to
@@ -68,6 +69,11 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The self-hosting guide moved from `deploying.md` to
+  [`docs/self-hosting/`](docs/self-hosting/README.md), and was rewritten to be shorter and
+  easier to follow: a page per topic (the install, the models, the proxy, sign-in, mail,
+  backups, logs, metrics and alerts, the runbooks), and every setting on a page of its own. The
+  docs for working on Emudoc moved to `docs/development/`.
 - The page's own routes for My files went: a member's own files and folders are changed through
   the routes the project's documents and folders take (`/api/documents/…`, `/api/folders/…`),
   which a viewer may use on their own alone. What stays of `/api/my-files` (an upload into My

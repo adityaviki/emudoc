@@ -1,8 +1,9 @@
 # Load
 
 What one machine carries, as the load test measures it, and what the figures say about the
-settings that size a deployment. The self-hosting guide's "Load" (`deploying.md`) gives the
-summary; this page is the evidence, for whoever changes what the figures measure.
+settings that size a deployment. The self-hosting guide's [How much one machine
+carries](../self-hosting/image.md#how-much-one-machine-carries) gives the summary; this page is the
+evidence, for whoever changes what the figures measure.
 
 The load test is `python -m loadtest` in `backend/`
 (`backend/loadtest/`). It starts the app in production's shape, the API as the image's command
@@ -114,13 +115,12 @@ The large files, one at a time, with the model at once:
   604 s: the parse 98 s, the structure 48 s, the summaries and facts 193 s in 3,126 requests
   (one for each 40,000 characters of rows), the embeddings 264 s (about 52,000 passages in
   1,620 requests, which took 26 s; the rest is the database writing each vector into its
-  index). The worker's processes held 2.6 GB. Bounded later that day (deploying.md, "Large documents"), it
-  is refused by `PARSE_MAX_CHARS` after 36 s, the worker's processes at 470 MB (580 MB at 16
-  indexers). With the limit
-  lifted (`--set PARSE_MAX_CHARS=100000000`) it is ready after 396 s: the parse 82 s, the
-  structure 32 s, the summaries and facts 31 s in one request (each sheet shown by its first
-  and last rows), the embeddings 251 s (25 s of requests); the worker held 590 MB and its
-  parse child 400 MB.
+  index). The worker's processes held 2.6 GB. Bounded later that day ([Large
+  documents](../self-hosting/documents.md#large-documents)), it is refused by `PARSE_MAX_CHARS`
+  after 36 s, the worker's processes at 470 MB (580 MB at 16 indexers). With the limit lifted
+  (`--set PARSE_MAX_CHARS=100000000`) it is ready after 396 s: the parse 82 s, the structure 32 s,
+  the summaries and facts 31 s in one request (each sheet shown by its first and last rows), the
+  embeddings 251 s (25 s of requests); the worker held 590 MB and its parse child 400 MB.
 - **A 10 MB workbook** (125,000 rows in two sheets, 17.6 million characters, 10,400 passages)
   was ready after 95 s in 626 requests, the worker at 640 MB while it embedded; bounded, after
   64 s in one request, the worker at 280 MB.
@@ -224,7 +224,8 @@ With the library's passages spread over 602 projects (18,000 of them moved into 
 of 30), one connection's searches of the large project went over to the one plan Postgres
 keeps for every project after the fifth, which sorts the whole project by distance (495 ms
 for its 75,141 passages): they took 470 to 540 ms where they had taken 150 to 250. Planned
-each for its project, as every search is now (deploying.md, "The database"), they stayed at 100 to 215 ms.
+each for its project, as every search is now ([The database](../self-hosting/database.md)), they
+stayed at 100 to 215 ms.
 
 ## What the figures mean
 
@@ -242,20 +243,18 @@ each for its project, as every search is now (deploying.md, "The database"), the
   adds the model's, during which the indexer holds no database connection and next to no
   memory: at 3 s a request the documents indexed a minute grew with the indexers, 37 with 2,
   145 with 8, 289 with 16 and 554 with 32, and the worker's memory did not. So at the defaults
-  an upload of about 2,800 documents is ready within the 10 minutes of the objective (deploying.md, "Service
-  levels") at that pace, where 2 indexers, the default until then, readied about 370 within
-  them and took 80 minutes over 3,000.
-  Only `PARSE_CONCURRENCY` (2) of them parse at once, the part that takes memory, each in a
-  child of up to `PARSE_MEMORY_MB`, and the others wait their turn: with the model at once the
-  parses were the narrow part (the parse stage took 0.42 s on average, over half of it
-  waiting), but
-  four of them readied the 3,000 no sooner, since the uploads and the database set the pace
-  there, and held 70 MB more. More indexers cost a database connection each (the worker
-  refuses fewer than `WORKER_CONCURRENCY` + `ANSWER_CONCURRENCY` + 4, 28 at the defaults) and
-  the provider's rate: 16 at 3 s are about 320 indexing requests a minute, more than a
-  provider's lowest tiers take (`EmudocModelRateLimited`, then lower `WORKER_CONCURRENCY`). A
-  member who uploads thousands at once is served by more indexers, or another worker, with the
-  pool and the provider's limits to match.
+  an upload of about 2,800 documents is ready within the 10 minutes of the objective ([Service
+  levels](../self-hosting/metrics.md#service-levels)) at that pace, where 2 indexers, the default
+  until then, readied about 370 within them and took 80 minutes over 3,000. Only `PARSE_CONCURRENCY`
+  (2) of them parse at once, the part that takes memory, each in a child of up to `PARSE_MEMORY_MB`,
+  and the others wait their turn: with the model at once the parses were the narrow part (the parse
+  stage took 0.42 s on average, over half of it waiting), but four of them readied the 3,000 no
+  sooner, since the uploads and the database set the pace there, and held 70 MB more. More indexers
+  cost a database connection each (the worker refuses fewer than `WORKER_CONCURRENCY` +
+  `ANSWER_CONCURRENCY` + 4, 28 at the defaults) and the provider's rate: 16 at 3 s are about 320
+  indexing requests a minute, more than a provider's lowest tiers take (`EmudocModelRateLimited`,
+  then lower `WORKER_CONCURRENCY`). A member who uploads thousands at once is served by more
+  indexers, or another worker, with the pool and the provider's limits to match.
 - **A long scan** is read `OCR_CONCURRENCY` pages at a time (4), each drawn (0.3 s) and then
   sent to the model: at a hosted model's 3 s a page the 300-page scan was ready in 5.3 minutes,
   where one page after another took 17.8, past the objective by itself. Eight at a time took
@@ -267,16 +266,18 @@ each for its project, as every search is now (deploying.md, "The database"), the
   summaries and facts, one request after another, are now a fifth of its time.
 - **A large workbook** was thousands of model requests and hours of an indexer at a hosted
   model's pace; its sheets are now one request or a few, whatever their rows, and a workbook
-  past `PARSE_MAX_CHARS` is refused in the parse (deploying.md, "Large documents"). What one within it costs
-  is its passages: written, indexed and embedded, 3 to 4 ms each in the database and the
-  endpoint's time on top, a minute or two for one at the limit here, and longer with an
-  embeddings server on a few CPUs.
+  past `PARSE_MAX_CHARS` is refused in the parse ([Large
+  documents](../self-hosting/documents.md#large-documents)). What one within it costs is its
+  passages: written, indexed and embedded, 3 to 4 ms each in the database and the endpoint's time on
+  top, a minute or two for one at the limit here, and longer with an embeddings server on a few
+  CPUs.
 - **Pages** are drawn two at a time by each API, about 0.3 s each for a page of this scan, so
   four asked at once wait about 0.6 s. From a bucket the API copies the original, here 62 MB,
-  once for the pages that follow (`RENDER_CACHE_MB`, deploying.md, "Drawing pages"), so a page waits about
-  as long as from a directory; when it copied the original for every page, a page took 2 s and
-  a member scrolling through the scan fetched 300 copies. A page kept from before comes from
-  the storage in 25 ms, from the bucket in about 50 (the redirect and the bucket's answer).
+  once for the pages that follow (`RENDER_CACHE_MB`, [Drawing
+  pages](../self-hosting/documents.md#drawing-pages)), so a page waits about as long as from a
+  directory; when it copied the original for every page, a page took 2 s and a member scrolling
+  through the scan fetched 300 copies. A page kept from before comes from the storage in 25 ms, from
+  the bucket in about 50 (the redirect and the bucket's answer).
 - **Search** is quick at 3,000 documents: the full-text and vector search under 100 ms eight at
   a time, and `ilike` over their titles, file names and summaries and 15,210 facts under
   50 ms. At 30,000 in one project a search takes 43 ms (111 ms at p95), where it took 222

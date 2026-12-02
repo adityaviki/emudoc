@@ -14,12 +14,12 @@ or a backup of it, would be read by whoever reads the database. So a job holds i
 encrypted with ENCRYPTION_KEYS (app/keyring.py) for the message's own key, and gives it up once
 it is sent or given up (`_spent`); its subject, the app's own sentence, stays for the operator.
 A message is not a column `encrypt-secrets` keeps up: it lives minutes, and the keys an older
-backup needs stay in ENCRYPTION_KEYS for BACKUP_DAYS anyway (deploying.md, "The encryption
-keys"). A job that runs again after a lost lease sends again, once more through SMTP, and once
-through Resend, which holds the message's key as its Idempotency-Key for a day.
+backup needs stay in ENCRYPTION_KEYS for BACKUP_DAYS anyway (docs/self-hosting/security.md,
+"The encryption keys"). A job that runs again after a lost lease sends again, once more through
+SMTP, and once through Resend, which holds the message's key as its Idempotency-Key for a day.
 
 Notices are the mail a member may do without, as against what the account, an invitation or
-billing needs said (deploying.md, "Mail"). `post_notice` posts one to a user who has not turned
+billing needs said (docs/self-hosting/mail.md). `post_notice` posts one to a user who has not turned
 its kind's email off (`User.wants`, app/notices.py) and whose address the provider has not said
 to spare (app/bounces.py), with a footer that says how to stop them and RFC 8058's one-click
 headers, so that a mail program's own "unsubscribe" turns them off without opening anything:

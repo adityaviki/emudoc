@@ -10,7 +10,7 @@ PARTICULAR PURPOSE. See LICENSE for the licence's text.
 Section 13 of the licence asks whoever runs a modified version for people to use over a network
 to offer them its source. The help menu's "Source code" link does so: it opens the public
 repository at the running release, or SOURCE_URL where a deployment names its own copy
-(deploying.md, "The source code").
+(docs/self-hosting/support.md, "The source code").
 
 The name Emudoc and its logo are not licensed by the AGPL: TRADEMARKS.md says how they may be
 used.
@@ -69,7 +69,7 @@ Not part of Emudoc, and not distributed with it:
 
 - EmbeddingGemma, the embedding model deploy/compose.yml downloads from Hugging Face when it
   first starts, is Google's, under the Gemma Terms of Use and its prohibited use policy, which
-  whoever runs it accepts (deploying.md, "The model and its terms").
+  whoever runs it accepts (docs/self-hosting/embeddings.md, "The model and its terms").
 - ClamAV, which the compose file's scan profile runs from its own image, is GPL-2.0; Emudoc
   talks to it over the network.
 - The model providers' APIs are each provider's service, under its own terms.

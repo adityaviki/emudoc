@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Emudoc's image: the API, the worker, the release step and the maintenance commands, one image
-# with a command each (deploying.md, "The image"), for amd64 and arm64. Build it here, tagged
+# with a command each (docs/self-hosting/image.md), for amd64 and arm64. Build it here, tagged
 # with the commit and naming it:
 #
 #   commit=$(git rev-parse HEAD)
@@ -59,15 +59,15 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 # A user of its own with a fixed id, for volumes and for runAsNonRoot, and the directory a
 # file:// storage keeps its files in, which a named volume mounted there takes over with its
-# owner and mode: the group may list it, as the restore drill does (deploying.md, "The drill").
-# /backups likewise, for the compose file's backups volume, which nobody else reads.
-# Without the base's pip, which nothing here runs (uv built the environment) and whose own
-# copies of urllib3 and msgpack would be the image's to keep patched. Without emSign's ECC root
-# G3 in the system's bundle, which SSL_CERT_FILE names below for the mail relay and every other
-# connection Python's ssl makes: eight intermediates under it lost their keys (October 2026),
-# certifi 2026.10.19 dropped it and Go's x509 refuses the intermediates, while Debian's
-# ca-certificates 20250419 still trusts it. Once Debian's package leaves it out, the sed finds
-# nothing and the check still holds.
+# owner and mode: the group may list it, as the restore drill does (docs/self-hosting/backups.md,
+# "The drill"). /backups likewise, for the compose file's backups volume, which nobody else reads.
+# Without the base's pip, which nothing here runs (uv built the environment) and whose own copies of
+# urllib3 and msgpack would be the image's to keep patched. Without emSign's ECC root G3 in the
+# system's bundle, which SSL_CERT_FILE names below for the mail relay and every other connection
+# Python's ssl makes: eight intermediates under it lost their keys (October 2026), certifi
+# 2026.10.19 dropped it and Go's x509 refuses the intermediates, while Debian's ca-certificates
+# 20250419 still trusts it. Once Debian's package leaves it out, the sed finds nothing and the check
+# still holds.
 RUN python -m pip uninstall --yes --quiet --root-user-action ignore pip \
   && sed -i 's|^mozilla/emSign_ECC_Root_CA_-_G3\.crt$|!&|' /etc/ca-certificates.conf \
   && update-ca-certificates --fresh > /dev/null \
@@ -97,7 +97,7 @@ LABEL org.opencontainers.image.version=$VERSION \
 # with development's, rather than running with them. psycopg's binary package brings an OpenSSL
 # that looks for the system's certificates where it was built, so a database reached with
 # sslrootcert=system is checked against none unless SSL_CERT_FILE names them. The API and the
-# worker serve their metrics on 9464 of the container (deploying.md, "Metrics").
+# worker serve their metrics on 9464 of the container (docs/self-hosting/metrics.md).
 ENV PATH=/app/backend/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -109,6 +109,6 @@ USER 10001:10001
 # The metrics' port is not exposed, so that `docker run -P` does not publish it with the API's.
 EXPOSE 8000
 # A stop ends the answer streams at once and gives the other requests in progress 8 seconds,
-# within the 10 Docker waits before it kills the process (deploying.md, "The image").
+# within the 10 Docker waits before it kills the process (docs/self-hosting/image.md).
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", \
      "--timeout-graceful-shutdown", "8"]

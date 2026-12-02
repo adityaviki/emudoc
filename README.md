@@ -10,7 +10,7 @@ writes it as a Word document into your own files.
 It is free software (AGPL-3.0) that your team runs on its own server, with the AI models of the
 provider you choose.
 
-![A project in Emudoc: the library on the left, a contract open in the middle, the chat on the right](docs/screenshot.png)
+![A project in Emudoc: the library on the left, a contract open in the middle, the chat on the right](docs/images/screenshot.png)
 
 ## What it does
 
@@ -67,7 +67,8 @@ summaries; and the facts. The agent answers with five read-only tools over them,
 `list_documents`, `get_outline`, `search`, `query_facts` and `read`, each held to the chat's
 project by the server, never by the model. What a tool returns reaches the model as data, so a
 document that tells the agent what to do is reported, not obeyed.
-[`docs/architecture.md`](docs/architecture.md) says how the rest works and where the code is.
+[`docs/development/architecture.md`](docs/development/architecture.md) says how the rest works and
+where the code is.
 
 ## Quick start
 
@@ -114,10 +115,10 @@ two cores serve a small team.
 `docker compose logs -f api worker` shows what they do; every start logs what the install runs
 without and refuses a setting that would not work, naming it. The image is
 `ghcr.io/adityaviki/emudoc`, published for each release; to run one you built from a checkout
-([`docs/development.md`](docs/development.md), "The image"), name it in `.env` as
+([`docs/development/`](docs/development/README.md#the-image)), name it in `.env` as
 `EMUDOC_IMAGE=emudoc:<commit>`.
 
-The self-hosting guide, [`deploying.md`](deploying.md), takes it from there: the models, a
+The [self-hosting guide](docs/self-hosting/README.md) takes it from there: the models, a
 proxy of your own, sign-in with Google or Microsoft, mail, connected folders, backups and
 restores, upgrades, monitoring, the runbooks, and every setting the app reads.
 
@@ -134,7 +135,7 @@ cp .env.example .env          # then add a model's key, GOOGLE_API_KEY by defaul
 ```
 
 Open <http://localhost:5173>, where the setup page makes your account.
-[`docs/development.md`](docs/development.md) says the rest: search by meaning on your machine,
+[`docs/development/`](docs/development/README.md) says the rest: search by meaning on your machine,
 the tests and CI.
 
 ## Models
@@ -168,7 +169,8 @@ file, so passages and questions are embedded on your own server.
   the password; `PWNED_PASSWORDS_URL` left empty turns that off.
 
 Choose model providers whose terms forbid training on what they are sent:
-[`deploying.md`](deploying.md), "What leaves the deployment", says where each stood. The app sets
+[What leaves the deployment](docs/self-hosting/privacy.md#what-leaves-the-deployment) says
+where each stood. The app sets
 only the two cookies it needs and loads nothing from other sites.
 
 ## What works without what
@@ -189,11 +191,13 @@ and warns about the rest.
 
 ## Documentation
 
-- [`deploying.md`](deploying.md): the self-hosting guide, from the install to the runbooks, and
+- [The self-hosting guide](docs/self-hosting/README.md): from the install to the runbooks, and
   every setting the app reads.
 - The help pages, in the app's help menu: how members use Emudoc, filled in for your install.
-- [`docs/architecture.md`](docs/architecture.md): how it works and where the code is.
-- [`docs/development.md`](docs/development.md): running it from a checkout, the tests and CI.
+- [`docs/development/architecture.md`](docs/development/architecture.md): how it works and
+  where the code is.
+- [`docs/development/`](docs/development/README.md): running it from a checkout, the tests
+  and CI.
 - [`CHANGELOG.md`](CHANGELOG.md): what each release changes, for users and for admins.
 - The versioned API's contract, at `/api/v1/openapi.json` on any install.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to contribute; [`SECURITY.md`](SECURITY.md): how to

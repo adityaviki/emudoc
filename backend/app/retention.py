@@ -27,8 +27,8 @@ and seniority, so that no organisation is left without an owner and no erasure i
 The purge takes each due user under `FOR UPDATE SKIP LOCKED`, one transaction each, so replicas
 can run it side by side, and a user who keeps their account at that moment either waits for the
 purge to pass or is skipped by it. Only ids are logged on the way, so that the log does not
-outlive the erasure; backups do until they expire (deploying.md), which is why the privacy
-notice names their window as the outer bound of a deletion.
+outlive the erasure; backups do until they expire (docs/self-hosting/backups.md), which is why the
+privacy notice names their window as the outer bound of a deletion.
 
 A backup made before a purge holds the account, and restoring it would bring the account back
 with nothing due. So each purge leaves a record in the storage, under ERASURES and outside the
@@ -38,9 +38,9 @@ unrecorded. Each housekeeping round reads the records first (`reapply_erasures`)
 account that is back to be purged at once. The id alone would not do: a restored database
 hands out ids again from where its sequences were, so a new account can have a purged one's
 id, never its creation time as well. A database restored on its own heals within a round of
-the worker's start; a bucket restored with it must keep ERASURES as it is (deploying.md). The
-records are kept for good, since backups may be kept for any time and the records say nothing
-of anyone.
+the worker's start; a bucket restored with it must keep ERASURES as it is
+(docs/self-hosting/backups.md). The records are kept for good, since backups may be kept for any
+time and the records say nothing of anyone.
 
 The workspace itself is not deleted from the app: it is the install (S.1). Until 2026-11-12 an
 owner could ask for an organisation's deletion, and the housekeeper purged it after the grace

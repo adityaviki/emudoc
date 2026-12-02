@@ -18,16 +18,16 @@ not be named. Please keep the problem private until then.
 ## Supported versions
 
 Fixes go into the latest release. While Emudoc is at 0.x, a fix comes as a new release of the
-latest minor version, and older ones are not patched: upgrade to the latest (`deploying.md`,
-"Upgrades").
+latest minor version, and older ones are not patched: upgrade to the latest
+([Upgrades](docs/self-hosting/install.md#upgrades)).
 
 ## What counts
 
 Emudoc runs on a team's own server, so part of its security is the team's: the server, the
 reverse proxy and its certificate, who reaches the database and the storage, the backups, the
-model providers it sends documents to, and its settings. `deploying.md` says what each needs. A
-weakness of that setup is not a vulnerability in Emudoc, unless Emudoc's defaults or its guide
-lead to it.
+model providers it sends documents to, and its settings. The [self-hosting
+guide](docs/self-hosting/) says what each needs. A weakness of that setup is not a vulnerability in
+Emudoc, unless Emudoc's defaults or its guide lead to it.
 
 These are, for example:
 

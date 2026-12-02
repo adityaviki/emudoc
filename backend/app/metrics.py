@@ -1,5 +1,5 @@
 """Metrics: what the API and the worker count and measure, in Prometheus's text format, for the
-operator's dashboards and alerts (deploying.md, "Metrics").
+operator's dashboards and alerts (docs/self-hosting/metrics.md).
 
 A process given METRICS_ADDRESS serves them there, on a port of its own (`export_metrics`),
 never on the API's: the proxy opens that one to the internet, and the metrics say how large the
@@ -255,8 +255,8 @@ JOB_RUNS = Counter(
     "to the database, for a later claim to run again; unsettled, its end not recorded.",
     ["kind", "outcome"],
 )
-# What the members waited for, as the service levels measure it (deploying.md, "Service
-# levels"): the buckets hold each objective's bound, 30 seconds and 10 minutes, so that the
+# What the members waited for, as the service levels measure it (docs/self-hosting/metrics.md,
+# "Service levels"): the buckets hold each objective's bound, 30 seconds and 10 minutes, so that the
 # share within it is a bucket's count over the whole.
 ANSWER_FIRST_TEXT = Histogram(
     "emudoc_answer_first_text_seconds",
