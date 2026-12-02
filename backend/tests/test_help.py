@@ -290,10 +290,12 @@ def article(slug: str) -> str:
 
 
 def test_the_help_pages_are_a_members_filled_in_from_what_the_deployment_does(
-    client, signed_in_only
+    client, signed_in_only, monkeypatch
 ):
     assert client.get("/api/help/articles").status_code == 401
     signup(client)
+    # A deployment with the converter, which reads .xls and .ods files (below, one without).
+    monkeypatch.setattr(get_settings(), "converter_url", "http://converter:8080")
     help = client.get("/api/help/articles").json()
     assert [found["slug"] for found in help] == [slug for slug, _ in ARTICLES]
     by = {found["slug"]: found for found in help}
@@ -307,7 +309,12 @@ def test_the_help_pages_are_a_members_filled_in_from_what_the_deployment_does(
         "images (PNG, JPEG, WebP, TIFF, HEIC). A file may be up to 100 MB, and a PDF, a TIFF or a "
         "presentation up to 5,000 pages."
     ) in documents
-    # The spreadsheets the converter reads are named where there is one.
+    # Without a converter, an upload refuses them, so the help names them not.
+    monkeypatch.setattr(get_settings(), "converter_url", "")
+    without = {found["slug"]: found for found in client.get("/api/help/articles").json()}
+    assert "PDF, Word (.docx), Excel (.xlsx, .xlsm), PowerPoint (.pptx), RTF" in said(
+        without["documents"]["text"]
+    )
     assert formats(False).startswith("PDF, Word (.docx), Excel (.xlsx, .xlsm), PowerPoint")
     assert "A larger upload is sent 100 files or 500 MB at a time" in documents
     assert "in the trash for 30 days" in documents

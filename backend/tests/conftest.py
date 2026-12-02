@@ -158,6 +158,10 @@ os.environ["PWNED_PASSWORDS_URL"] = ""
 # tests/test_receiving.py set them against fakes of their own.
 os.environ["SMTP_URL"] = os.environ["RESEND_API_KEY"] = ""
 os.environ["RESEND_WEBHOOK_SECRET"] = os.environ["MAIL_EVENTS_QUEUE"] = ""
+# No scanner and no converter, whatever `.env` names, as CI runs: what either changes (an upload
+# held for its scan, the help and the uploads taking .xls and .ods) follows the developer's
+# machine otherwise; their tests set one on `get_settings()` beside a fake.
+os.environ["SCANNER_URL"] = os.environ["CONVERTER_URL"] = ""
 os.environ["INBOUND_DOMAIN"] = os.environ["INBOUND_MAIL_QUEUE"] = ""
 # No model has a price, whatever `.env` says (nor from the app's table, below); a test sets its
 # own with `monkeypatch.setattr(get_settings(), "model_prices", …)`.
