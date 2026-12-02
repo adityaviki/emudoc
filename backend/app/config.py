@@ -64,8 +64,9 @@ SCANNER_URL_FORMS = (
 )
 SCANNER_OFF = "off"
 CONVERTER_URL_FORM = (
-    "CONVERTER_URL names the converter that shows Word and PowerPoint files as they look "
-    "as http://converter:8080, its address in the compose file; empty or `off` converts nothing"
+    "CONVERTER_URL names the converter, which shows Word and PowerPoint files as they look and "
+    "reads .xls and .ods files, as http://converter:8080, its address in the compose file; empty "
+    "or `off` converts nothing"
 )
 # A host name of labels joined by dots, the last of letters or an IDN's punycode, as
 # app/invitations.py takes a domain.
@@ -264,8 +265,9 @@ class Settings(BaseSettings):
     scanner_url: str = ""
     # The converter (app/converter.py, the image run as a container of its own) that turns a
     # Word, PowerPoint, RTF or HTML upload into the PDF the document pane shows it by,
-    # page by page, as it looks (app/conversion.py): http://converter:8080 in the compose file.
-    # Empty or `off`, nothing is converted, and the pane shows those documents by their text.
+    # page by page, as it looks (app/conversion.py), and an .xls or .ods upload into the .xlsx
+    # the parse reads: http://converter:8080 in the compose file. Empty or `off`, nothing is
+    # converted, the pane shows those documents by their text, and .xls and .ods are refused.
     converter_url: str = ""
     # What one upload may bring: the size of a file, how many files one request carries and
     # their bytes together. A file over its size is rejected on its own while the others go

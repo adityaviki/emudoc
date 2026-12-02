@@ -32,7 +32,7 @@ from app.messages import MAX_MESSAGE_BYTES
 from app.models import AUDIT_DAYS
 from app.notices import NOTICE_AFTER, NOTIFICATION_DAYS
 from app.oidc import providers as sign_in_providers
-from app.parsing import IMAGE_TYPES, SCAN_TYPES, SUPPORTED_EXTENSIONS
+from app.parsing import CONVERTED_SHEETS, IMAGE_TYPES, SCAN_TYPES, SUPPORTED_EXTENSIONS
 from app.recents import RECENT
 from app.retention import DELETION_GRACE
 from app.sample import NAME as SAMPLE_NAME
@@ -73,7 +73,10 @@ ARTICLES = (
 DOCUMENT_FORMATS = {
     ".pdf": "PDF",
     ".docx": "Word (.docx)",
-    ".xlsx": "Excel (.xlsx)",
+    ".xlsx": "Excel (.xlsx, .xlsm)",
+    ".xlsm": "Excel (.xlsx, .xlsm)",
+    ".xls": "Excel 97 to 2003 (.xls)",
+    ".ods": "OpenDocument spreadsheets (.ods)",
     ".pptx": "PowerPoint (.pptx)",
     ".rtf": "RTF",
     ".html": "HTML",
@@ -117,7 +120,7 @@ def _values(settings: Settings) -> dict[str, str]:
     mail = relay_set(settings)
     return {
         "sample": _sample(settings.sample_project),
-        "formats": formats(),
+        "formats": formats(parse_converter_url(settings.converter_url) is not None),
         "max_upload_mb": f"{settings.max_upload_mb:,}",
         "max_pages": (
             f", and a PDF, a TIFF or a presentation up to {settings.parse_max_pages:,} pages"
@@ -228,12 +231,13 @@ def _values(settings: Settings) -> dict[str, str]:
     }
 
 
-def formats() -> str:
-    """The file types an upload takes, in words: "PDF, Word (.docx), …, and images (PNG, …)"."""
+def formats(converting: bool) -> str:
+    """The file types an upload takes, in words: "PDF, Word (.docx), …, and images (PNG, …)";
+    the spreadsheets only the converter reads (CONVERTED_SHEETS) where it is `converting`."""
     named = DOCUMENT_FORMATS | IMAGE_FORMATS
     if missing := SUPPORTED_EXTENSIONS - named.keys():
         raise RuntimeError(f"The help names no file type for {', '.join(sorted(missing))}.")
-    taken = SUPPORTED_EXTENSIONS
+    taken = SUPPORTED_EXTENSIONS if converting else SUPPORTED_EXTENSIONS - CONVERTED_SHEETS.keys()
     documents = dict.fromkeys(name for suffix, name in DOCUMENT_FORMATS.items() if suffix in taken)
     images = dict.fromkeys(
         name for suffix, name in IMAGE_FORMATS.items() if suffix in IMAGE_TYPES | SCAN_TYPES

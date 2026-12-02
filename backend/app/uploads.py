@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.config import get_settings
+from app.config import get_settings, parse_converter_url
 from app.folders import (
     MAX_DEPTH,
     NAME_LENGTH,
@@ -39,7 +39,7 @@ from app.folders import (
 from app.jobs import Lease, LeaseLost, queue_index, renew
 from app.metrics import UPLOAD_BYTES, UPLOAD_REJECTIONS
 from app.models import STAGES, Document, Folder, Project
-from app.parsing import MIME_TYPES, SUPPORTED_EXTENSIONS
+from app.parsing import CONVERTED_SHEETS, MIME_TYPES, NEEDS_CONVERTER, SUPPORTED_EXTENSIONS
 from app.parsing.signatures import wrong_type
 from app.restore import place_taken
 from app.scanning import WRITTEN_HERE
@@ -287,8 +287,9 @@ def unsupported_type(taken: Iterable[str]) -> str:
 
 def screened(spool: Path, size: int, suffix: str) -> tuple[str, str] | None:
     """Why a spooled file of `size` bytes is refused before anything else is asked of it, with
-    the label its rejection is counted by: nothing in it, more bytes than one file may have,
-    or bytes that are not the type its extension `suffix` names; None for a file to go on with.
+    the label its rejection is counted by: nothing in it, more bytes than one file may have, a
+    spreadsheet only the converter reads where there is none, or bytes that are not the type its
+    extension `suffix` names; None for a file to go on with.
 
     The extension picks the parser and the type the file is served as, so the bytes must be what
     it says; refused here, before a duplicate is looked for, with a
@@ -299,6 +300,9 @@ def screened(spool: Path, size: int, suffix: str) -> tuple[str, str] | None:
         return "Empty file.", "empty"
     if size > settings.max_upload_mb * 1024 * 1024:
         return f"Larger than {settings.max_upload_mb} MB.", "too_large"
+    # Read only as the .xlsx the converter saves it as, which a deployment without one cannot.
+    if suffix in CONVERTED_SHEETS and parse_converter_url(settings.converter_url) is None:
+        return NEEDS_CONVERTER, "unsupported"
     if reason := wrong_type(spool, suffix):
         return reason, "wrong_type"
     return None

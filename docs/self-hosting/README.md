@@ -18,7 +18,7 @@ Emudoc is one Docker image. It runs as an API and one or more workers beside Pos
 | A model provider | Reads documents and writes answers: Gemini, Claude, OpenAI and others | Yes ([The models](models.md)) |
 | A reverse proxy | Holds the TLS certificate: Caddy from the compose file, or your own | Yes ([TLS and the reverse proxy](proxy.md)) |
 | ClamAV | Scans every upload for malware | Optional ([Documents](documents.md#scanning-uploads)) |
-| The converter | Shows Word and PowerPoint files as they look | Optional ([Documents](documents.md#the-converter)) |
+| The converter | Shows Word and PowerPoint files as they look, and reads .xls and .ods files | Optional ([Documents](documents.md#the-converter)) |
 | A mail relay | Sends invitations, password links and notices: SMTP or Resend | Optional ([Mail](mail.md)) |
 | Backups | A nightly copy of the database and the files | Strongly recommended ([Backups](backups.md)) |
 | Logs, metrics and alerts | Tell you what the app is doing and when something is wrong | Optional ([Logs](logs.md), [Metrics and alerts](metrics.md)) |

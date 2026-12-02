@@ -7,10 +7,11 @@ text file of another encoding that the parser reads with replacement characters.
 whether the bytes are what the name claims, not what type they might be instead, with one
 exception: Office's older binary container under a Word, Excel or PowerPoint name. A document
 saved with a password is one, and so is one in the program's format from before 2007, and
-Office turns either into a file that passes, so the refusal says how. A file that passes can
-still be unreadable (truncated, a PDF locked with a password), and that stays the parse
-stage's to report. Like the parsers, it reads settings and database alike not at all, so the
-child process that parses could run it too.
+Office turns either into a file that passes, so the refusal says how. An older Excel workbook
+under its own name (.xls) is taken, the converter saving it as .xlsx before the parse. A file
+that passes can still be unreadable (truncated, a PDF locked with a password), and that stays
+the parse stage's to report. Like the parsers, it reads settings and database alike not at
+all, so the child process that parses could run it too.
 """
 
 import codecs
@@ -52,6 +53,9 @@ OTHER_HEIF = (
 CONTENT_TYPES = "[Content_Types].xml"
 WORD_MAIN = b"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
 EXCEL_MAIN = b"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+# A macro-enabled workbook's, which openpyxl reads as a workbook, its macros left unread; one
+# that declares a plain workbook's is taken too, as a program that writes no macros names it.
+MACRO_EXCEL_MAIN = b"application/vnd.ms-excel.sheet.macroEnabled.main+xml"
 POWERPOINT_MAIN = (
     b"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
 )
@@ -68,7 +72,11 @@ OLDER_FORMATS = {
     ),
     ".xlsx": (
         ("Workbook", "Book"),
-        "An older Excel workbook (.xls). Save it as .xlsx and upload that.",
+        "An older Excel workbook (.xls). Rename it to .xls, or save it as .xlsx, and upload that.",
+    ),
+    ".xlsm": (
+        ("Workbook", "Book"),
+        "An older Excel workbook (.xls). Rename it to .xls, or save it as .xlsx, and upload that.",
     ),
     ".pptx": (
         ("PowerPoint Document",),
@@ -76,6 +84,12 @@ OLDER_FORMATS = {
     ),
 }
 LOCKED = "Protected by a password. Save a copy without the password and upload that."
+# An older Excel workbook is Excel 97's to 2003's, its `Workbook` stream the format the
+# converter's filter reads ("MS Excel 97", app/converter.py); Excel 5's and 95's `Book` is not.
+OLDEST_EXCEL = "An Excel 5.0 or 95 workbook, which is not read. Save it as .xlsx and upload that."
+# An OpenDocument file names its kind in its first part, `mimetype`, a few dozen bytes.
+MIMETYPE = "mimetype"
+ODS = b"application/vnd.oasis.opendocument.spreadsheet"
 # The marks of the Unicode encodings the text parsers do not read; the HTML parser does.
 OTHER_UNICODE_MARKS = (b"\xff\xfe", b"\xfe\xff", b"\x00\x00\xfe\xff")
 UNICODE_MARKS = (b"\xef\xbb\xbf", *OTHER_UNICODE_MARKS)
@@ -129,6 +143,17 @@ def wrong_type(path: Path, suffix: str) -> str | None:
         if EXCEL_MAIN in _content_types(path, head):
             return None
         return _compound(path, head, suffix) or f"Not an Excel workbook. {RENAME}"
+    if suffix == ".xlsm":
+        declared = _content_types(path, head)
+        if MACRO_EXCEL_MAIN in declared or EXCEL_MAIN in declared:
+            return None
+        return _compound(path, head, suffix) or f"Not an Excel workbook. {RENAME}"
+    if suffix == ".xls":
+        return _older_workbook(path, head)
+    if suffix == ".ods":
+        if _mimetype(path, head) == ODS:
+            return None
+        return f"Not an OpenDocument spreadsheet. {RENAME}"
     if suffix == ".pptx":
         if POWERPOINT_MAIN in _content_types(path, head):
             return None
@@ -165,6 +190,37 @@ def _content_types(path: Path, head: bytes) -> bytes:
         # A broken or truncated zip, no such part, a compression the module does not do, an
         # encrypted part, or compressed bytes that do not inflate: each is a package the
         # parsers could not open either.
+        return b""
+
+
+def _older_workbook(path: Path, head: bytes) -> str | None:
+    """Why a file named .xls is refused: not a compound file, locked with a password, Excel 5's
+    or 95's format, or no workbook at all; None for an Excel 97 to 2003 workbook. A workbook of
+    that format saved with a password keeps its stream, and is refused by the converter, which
+    LibreOffice cannot open without the password."""
+    if not head.startswith(COMPOUND):
+        return f"Not an Excel workbook. {RENAME}"
+    with path.open("rb") as file, mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ) as data:
+        if _holds_stream(data, ENCRYPTION_INFO):
+            return LOCKED
+        if _holds_stream(data, "Workbook"):
+            return None
+        if _holds_stream(data, "Book"):
+            return OLDEST_EXCEL
+    return f"Not an Excel workbook. {RENAME}"
+
+
+def _mimetype(path: Path, head: bytes) -> bytes:
+    """The kind an OpenDocument package names in its `mimetype` part, or nothing for a file that
+    is no such package; read only behind the zip signature, and only a part of its size."""
+    if not head.startswith(ZIP):
+        return b""
+    try:
+        with zipfile.ZipFile(path) as package:
+            if package.getinfo(MIMETYPE).file_size > len(ODS) * 2:
+                return b""
+            return package.read(MIMETYPE).strip()
+    except (zipfile.BadZipFile, KeyError, NotImplementedError, RuntimeError, zlib.error):
         return b""
 
 

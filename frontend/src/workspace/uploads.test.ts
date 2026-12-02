@@ -45,7 +45,7 @@ describe('what an upload leaves out before sending', () => {
       ['Invoices/locked.pdf'],
     )
     expect(names(items)).toEqual(['a.pdf', 'Invoices/2026/c.MD'])
-    const unsupported = 'Unsupported type. Use .csv, .docx, .eml, .heic, .heif, .htm, .html, .jpeg, .jpg, .md, .pdf, .png, .pptx, .rtf, .tif, .tiff, .txt, .webp, .xlsx, .zip.'
+    const unsupported = 'Unsupported type. Use .csv, .docx, .eml, .heic, .heif, .htm, .html, .jpeg, .jpg, .md, .ods, .pdf, .png, .pptx, .rtf, .tif, .tiff, .txt, .webp, .xls, .xlsm, .xlsx, .zip.'
     expect(left).toEqual([
       { filename: 'Invoices/locked.pdf', reason: 'Your browser could not read it from your computer.' },
       { filename: 'Invoices/b.odt', reason: unsupported },

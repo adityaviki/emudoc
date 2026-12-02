@@ -166,6 +166,36 @@ def test_the_converter_saves_a_workbook_again_as_one(converter_server):
     assert away.value.transient
 
 
+def test_the_converter_saves_an_older_or_an_opendocument_workbook_as_an_xlsx(
+    converter_server, tmp_path
+):
+    address, log = converter_server()
+    convert = f"{address}/convert"
+    for kind, read_by in (("xls", "MS Excel 97"), ("ods", "calc8")):
+        sheet = f"PK\x03\x04 an {kind} workbook".encode()
+        response = httpx.post(convert, params={"type": kind, "to": "xlsx"}, content=sheet)
+        assert response.status_code == 200
+        assert response.headers["content-type"] == (
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        calls = log.read_text().splitlines()
+        assert f"--infilter={read_by}" in calls[-1]
+        assert "--convert-to xlsx:Calc MS Excel 2007 XML" in calls[-1]
+        # Saved as a workbook alone: the parse reads it, and nothing shows a PDF of it.
+        refused = httpx.post(convert, params={"type": kind}, content=sheet)
+        assert (refused.status_code, refused.text) == (400, UNKNOWN_OUTPUT)
+
+        # The app's client, for the parse (app/indexing/pipeline.py).
+        source, into = a_file(tmp_path, f"book.{kind}", sheet), tmp_path / f"{kind}.xlsx"
+        Converter(address).workbook_of(source, kind, into)
+        assert into.read_bytes() == sheet
+    with pytest.raises(ConvertError) as unreadable:
+        Converter(address).workbook_of(
+            a_file(tmp_path, "bad.xls", b"unreadable"), "xls", tmp_path / "bad.xlsx"
+        )
+    assert not unreadable.value.transient
+
+
 def test_a_converter_answering_what_is_no_workbook_is_refused():
     def answer(request: httpx.Request) -> httpx.Response:
         assert dict(request.url.params) == {"type": "xlsx", "to": "xlsx"}
@@ -177,8 +207,19 @@ def test_a_converter_answering_what_is_no_workbook_is_refused():
         converter.calculate(b"PK\x03\x04")
 
 
+def test_a_converter_answering_a_pdf_for_a_workbook_is_refused(tmp_path):
+    def answer(request: httpx.Request) -> httpx.Response:
+        assert dict(request.url.params) == {"type": "ods", "to": "xlsx"}
+        return httpx.Response(200, content=b"%PDF-1.7")
+
+    converter = Converter("http://converter:8080")
+    converter._client = httpx.Client(base_url=converter.url, transport=httpx.MockTransport(answer))
+    with pytest.raises(ConvertError, match="answered with what is not a workbook"):
+        converter.workbook_of(a_file(tmp_path, "sheet.ods"), "ods", tmp_path / "sheet.xlsx")
+
+
 def test_every_type_has_its_filter_and_the_profile_blocks_what_a_document_names():
-    assert set(TYPES) == {"docx", "pptx", "xlsx", "rtf", "html"}
+    assert set(TYPES) == {"docx", "pptx", "xlsx", "xls", "ods", "rtf", "html"}
     for setting in (
         '"MacroSecurityLevel" oor:op="fuse"><value>3<',
         '"DisableMacrosExecution" oor:op="fuse"><value>true<',
@@ -309,12 +350,14 @@ def test_a_render_child_measures_a_pdfs_pages(sample_pdf, tmp_path):
 
 
 class FakeConverter:
-    """Stands in for the converter: answers the PDF it was given for any file, and a workbook
-    saved again as `calculating` would work its formulas out (the workbook itself by default), or
-    raises `refusal` while it is set."""
+    """Stands in for the converter: answers the PDF it was given for any file, the `workbook` it
+    was given for an older or an OpenDocument one, and a workbook saved again as `calculating`
+    would work its formulas out (the workbook itself by default), or raises `refusal` while it is
+    set."""
 
-    def __init__(self, pdf: Path):
+    def __init__(self, pdf: Path, workbook: Path | None = None):
         self.pdf = pdf
+        self.workbook = workbook
         self.url = "http://converter:8080"
         self.refusal: ConvertError | None = None
         self.converted: list[str] = []
@@ -328,6 +371,14 @@ class FakeConverter:
         if self.refusal is not None:
             raise self.refusal
         into.write_bytes(self.pdf.read_bytes())
+
+    def workbook_of(self, source: Path, kind: str, into: Path) -> None:
+        """An older or an OpenDocument workbook saved as `workbook`, the .xlsx it was given."""
+        self.converted.append(f"{kind} as xlsx")
+        if self.refusal is not None:
+            raise self.refusal
+        assert self.workbook is not None, "FakeConverter was given no workbook to answer with"
+        into.write_bytes(self.workbook.read_bytes())
 
     def calculate(self, workbook: bytes) -> bytes:
         self.converted.append("calculated")

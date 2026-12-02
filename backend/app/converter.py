@@ -2,7 +2,9 @@
 PDF with LibreOffice, so that the document pane can show it as it looks, page by page
 (app/conversion.py is the app's side, which sends it each file and keeps the PDF); and that saves
 an Excel workbook again as one, so that the formulas of a workbook the agent wrote have values
-(`?to=xlsx`, `Converter.calculate`: openpyxl writes formulas without them, app/sheet_files.py).
+(`?to=xlsx`, `Converter.calculate`: openpyxl writes formulas without them, app/sheet_files.py);
+and that saves an older Excel workbook (.xls) or an OpenDocument one (.ods) as an .xlsx, which
+the parse reads (`Converter.workbook_of`, app/indexing/pipeline.py).
 
 LibreOffice reads formats as old and as large as its own through import filters written in C++,
 and a document can name other files and addresses for it to fetch: a linked image, a section
@@ -29,6 +31,9 @@ standard library alone.
     POST /convert?type=xlsx&to=xlsx
                               the same for a workbook saved again as one, its formulas saved
                               without a value worked out (SAVED_AS); 400 for another type.
+    POST /convert?type=xls&to=xlsx, ?type=ods&to=xlsx
+                              an older or an OpenDocument workbook saved as an .xlsx, the values
+                              it was saved with kept; 400 for a PDF of one (SAVED_AS).
     GET /health               200 and LibreOffice's version as JSON, once the first conversion
                               at the start has made the profile every other copies.
 """
@@ -62,6 +67,8 @@ TYPES = {
     "docx": "MS Word 2007 XML",
     "pptx": "Impress MS PowerPoint 2007 XML",
     "xlsx": "Calc MS Excel 2007 XML",
+    "xls": "MS Excel 97",
+    "ods": "calc8",
     "rtf": "Rich Text Format",
     "html": "HTML (StarWriter)",
 }
@@ -75,7 +82,7 @@ OUTPUTS = {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     ),
 }
-SAVED_AS = {"xlsx": ("pdf", "xlsx")}
+SAVED_AS = {"xlsx": ("pdf", "xlsx"), "xls": ("xlsx",), "ods": ("xlsx",)}
 # LibreOffice's command, which the tests replace with a stand-in.
 LIBREOFFICE = ("soffice",)
 CHUNK = 1024 * 1024
@@ -118,7 +125,10 @@ xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XM
 """
 
 UNKNOWN_TYPE = f"The converter takes {', '.join(TYPES)} files; name the type as ?type=…."
-UNKNOWN_OUTPUT = "The converter makes PDFs of every type it takes, and an xlsx file of an xlsx one."
+UNKNOWN_OUTPUT = (
+    "The converter makes a PDF of a document, an xlsx file of an xlsx one, and an xlsx file alone "
+    "of an xls or ods one."
+)
 NO_LENGTH = "The file's length is needed, as Content-Length."
 TOO_LARGE = "The file is larger than the converter takes ({limit} MB)."
 UNCONVERTED = "LibreOffice could not read the file, so it was not converted."

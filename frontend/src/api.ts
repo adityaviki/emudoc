@@ -2207,7 +2207,7 @@ export const sharedSheetsPath = (linkId: number) => `/shared/${linkId}/sheets`
  * The file types the backend indexes (backend/app/parsing/__init__.py), for upload inputs, and the files the page's upload
  * opens for what they bring (PACKED in backend/app/unpacking.py), which a program's may not send.
  */
-export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.pptx', '.rtf', '.html', '.htm', '.eml', '.zip', '.csv', '.txt', '.md', '.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff', '.heic', '.heif']
+export const ACCEPTED_EXTENSIONS = ['.pdf', '.docx', '.xlsx', '.xlsm', '.xls', '.ods', '.pptx', '.rtf', '.html', '.htm', '.eml', '.zip', '.csv', '.txt', '.md', '.png', '.jpg', '.jpeg', '.webp', '.tif', '.tiff', '.heic', '.heif']
 export const ACCEPTED_TYPES_LABEL = 'PDF, Word, Excel, PowerPoint, CSV, text, Markdown and images'
 
 export const isIndexing = (document: Document) =>
@@ -2220,9 +2220,16 @@ export const hasPages = (document: Pick<Document, 'mime_type'>) => isPdf(documen
 /** An image the browser shows as it is. */
 export const isImage = (document: Pick<Document, 'mime_type'>) =>
   document.mime_type.startsWith('image/') && !SCAN_TYPES.includes(document.mime_type)
+/** The spreadsheets' types: a workbook, a macro-enabled one, an older and an OpenDocument one (MIME_TYPES in backend/app/parsing/__init__.py). */
+const SHEET_TYPES = new Set([
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel.sheet.macroEnabled.12',
+  'application/vnd.ms-excel',
+  'application/vnd.oasis.opendocument.spreadsheet',
+])
 /** A workbook or a CSV file, which shows its cells in a grid (components/SheetGrid.tsx). */
-export const isSheet = (document: Pick<Document, 'mime_type'>) =>
-  document.mime_type === 'text/csv' || document.mime_type.endsWith('spreadsheetml.sheet')
+export const isSheet = (document: Pick<Document, 'mime_type'>) => SHEET_TYPES.has(document.mime_type)
 /** The types shown as they look by a view, the PDF the converter makes of them (CONVERTIBLE in backend/app/conversion.py). */
 const VIEW_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

@@ -33,7 +33,8 @@ Apache-2.0 licences. Those under other terms:
 - pypdfium2, which reads and draws PDFs: BSD-3-Clause and Apache-2.0, with PDFium and the
   libraries its wheels bundle under their own licences, listed in the package.
 - LibreOffice (its writer, calc and impress packages in the image), which the converter runs to
-  show Word and PowerPoint files as they look and to work out a workbook's formulas: MPL-2.0.
+  show Word and PowerPoint files as they look, to read .xls and .ods files and to work out a
+  workbook's formulas: MPL-2.0.
 - The fonts in backend/app/fonts (Noto Sans) and the image's Noto, Liberation and Carlito
   fonts: SIL Open Font License 1.1 (backend/app/fonts/OFL.txt); Caladea: Apache-2.0; DejaVu:
   the Bitstream Vera licence.
