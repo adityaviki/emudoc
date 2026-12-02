@@ -23,6 +23,27 @@ vulnerabilities:
       it proxies to the app, compresses the pages and limits bodies, passing the app's HTML
       through unread.
 
+  # Alpine 3.24's fixes to BusyBox (1.37.0-r32: its httpd serving files outside a document root
+  # it was not given) and to OpenSSL's QUIC (3.5.9-r2 and 3.5.10-r0: frames queued without bound,
+  # and a stream's memory leaked), which Caddy's image of 2.11.9 was built before; on 2026-12-02
+  # its rebuilt tag still held both.
+  - id: CVE-2026-140044
+    purls: [pkg:apk/alpine/busybox@1.37.0-r31, pkg:apk/alpine/busybox-binsh@1.37.0-r31, pkg:apk/alpine/ssl_client@1.37.0-r31]
+    expired_at: 2027-01-04
+    statement: >-
+      The finding is in BusyBox's httpd, which the image never runs: its one process is Caddy,
+      and the shell and ssl_client the package brings serve nothing. The image is rebuilt with
+      Alpine's fix in time, which Dependabot proposes.
+  - id: CVE-2026-107494
+    purls: &openssl [pkg:apk/alpine/libcrypto3@3.5.9-r0, pkg:apk/alpine/libssl3@3.5.9-r0]
+    expired_at: 2027-01-04
+    statement: &openssl-why >-
+      Both are in OpenSSL's QUIC, which nothing in the image calls: Caddy is a Go program whose
+      TLS and HTTP/3 are Go's own (crypto/tls and quic-go), linked into it, and the libraries
+      are there for Alpine's tools. The image is rebuilt with Alpine's fix in time, which
+      Dependabot proposes.
+  - {id: CVE-2026-124709, purls: *openssl, expired_at: 2027-01-04, statement: *openssl-why}
+
   # zlib 1.3.1's gzwrite and gz_vacate write past a buffer on a crafted stream or a failed write;
   # Debian fixed both in 1:1.3.dfsg+really1.3.1-1+deb13u1 (November 2026), which the image's
   # digest of 2026-11-12 was built just before; on 2026-11-27 pgvector's tag had not been

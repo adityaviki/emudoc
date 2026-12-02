@@ -69,6 +69,8 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- Caddy's image waits for its rebuild with Alpine's fixes to BusyBox and OpenSSL; until then
+  `deploy/.trivyignore.yaml` says why Caddy reaches neither.
 - The self-hosting guide moved from `deploying.md` to `docs/self-hosting/`, and was rewritten
   to be shorter and easier to follow: a page per topic (the install, the models, the proxy,
   sign-in, mail, backups, logs, metrics and alerts, the runbooks), and every setting on a page
