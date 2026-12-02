@@ -4,19 +4,24 @@ and served to the document tab and a share link's page."""
 
 import datetime as dt
 import json
+import zipfile
 
 import pytest
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 
 from app.api.documents import NO_SHEETS
-from app.indexing.pipeline import process_document
+from app.config import get_settings
+from app.conversion import ConvertError
+from app.indexing.pipeline import CONVERTER_WAITING, NO_CONVERTER, SHEET_UNREAD, process_document
 from app.models import Document
-from app.parsing import parse_file
+from app.parsing import NEEDS_CONVERTER, parse_file
 from app.parsing.display import shown
 from app.parsing.limits import ParseLimits, parse_within_limits
 from app.parsing.sheet import ROWS_PER_BLOCK, style_code
+from tests.conftest import compound_file
 from tests.test_api import create_project, upload
+from tests.test_conversion import FakeConverter
 from tests.test_share_links import make, opened, visitor  # noqa: F401 (a fixture)
 from tests.test_versions import given
 
@@ -240,3 +245,102 @@ def test_a_share_link_shows_the_grid_to_its_view_alone(
     response = visitor.get(f"/api/shared/{made['id']}/sheets")
     assert response.status_code == 200
     assert json.loads(response.content)["sheets"][0]["name"] == "Invoices"
+
+
+# The older and the OpenDocument formats, and the macro-enabled one
+
+
+def older_and_open(tmp_path):
+    """An Excel 97 workbook and an OpenDocument one as the upload's checks see them: the
+    converter, a fake here, answers the workbook of `workbook` for either."""
+    xls = compound_file(tmp_path / "deliveries.xls", {"Workbook": 4096})
+    ods = tmp_path / "prices.ods"
+    with zipfile.ZipFile(ods, "w") as package:
+        package.writestr("mimetype", "application/vnd.oasis.opendocument.spreadsheet")
+        package.writestr("content.xml", "<office:document-content/>")
+    return xls, ods
+
+
+@pytest.fixture
+def converting(services, monkeypatch, sample_pdf, tmp_path):
+    monkeypatch.setattr(get_settings(), "converter_url", "http://converter:8080")
+    services.converter = FakeConverter(sample_pdf, workbook(tmp_path / "converted.xlsx"))
+    return services.converter
+
+
+def test_an_older_or_an_opendocument_workbook_is_read_as_the_xlsx_the_converter_saves(
+    client, services, session, converting, tmp_path
+):
+    project = create_project(client)
+    xls, ods = older_and_open(tmp_path)
+    documents = upload(client, project["id"], xls, ods)["documents"]
+    assert [d["mime_type"] for d in documents] == [
+        "application/vnd.ms-excel",
+        "application/vnd.oasis.opendocument.spreadsheet",
+    ]
+    for document in documents:
+        assert process_document(document["id"], services) == []
+    assert converting.converted == ["xls as xlsx", "ods as xlsx"]
+
+    for document, original in zip(documents, (xls, ods), strict=True):
+        # Its grid and its text are the converted workbook's; its file stays what was uploaded.
+        grid = client.get(f"/api/documents/{document['id']}/sheets").json()
+        assert [sheet["name"] for sheet in grid["sheets"]] == ["Invoices", "Workings"]
+        assert grid["sheets"][0]["rows"][1][1][1] == "1,234.50 €"
+        blocks = client.get(f"/api/documents/{document['id']}/content").json()["blocks"]
+        assert blocks[0]["text"] == "Invoices"
+        file = client.get(f"/api/documents/{document['id']}/file")
+        assert file.content == original.read_bytes()
+        # Nothing makes a view of it: its grid shows it.
+        assert client.get(f"/api/documents/{document['id']}").json()["view_state"] is None
+
+
+def test_without_a_converter_they_are_refused_at_the_upload(
+    client, services, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(get_settings(), "converter_url", "off")
+    project = create_project(client)
+    xls, ods = older_and_open(tmp_path)
+    result = upload(client, project["id"], xls, ods)
+    assert result["documents"] == []
+    assert {r["filename"]: r["reason"] for r in result["rejected"]} == {
+        "deliveries.xls": NEEDS_CONVERTER,
+        "prices.ods": NEEDS_CONVERTER,
+    }
+
+
+def test_a_converter_gone_out_or_refusing_says_what_to_do(
+    client, services, converting, monkeypatch, tmp_path
+):
+    project = create_project(client)
+    xls, ods = older_and_open(tmp_path)
+    away, unread = upload(client, project["id"], xls, ods)["documents"]
+    # What a deployment's members are told, which the stage writes as it fails.
+    monkeypatch.setattr(get_settings(), "environment", "production")
+
+    # Out of reach is a passing problem, which the worker asks again later.
+    converting.refusal = ConvertError("The converter could not be reached.", transient=True)
+    (failure,) = process_document(away["id"], services)
+    assert (failure.stage, failure.transient) == ("parse", True)
+    assert client.get(f"/api/documents/{away['id']}").json()["error"] == CONVERTER_WAITING
+
+    # A file LibreOffice could not read is the member's to save again; a deployment that took
+    # the converter away since the upload is the operator's to set up again.
+    converting.refusal = ConvertError("LibreOffice could not read the file.")
+    (failure,) = process_document(unread["id"], services)
+    assert (failure.stage, failure.transient) == ("parse", False)
+    assert client.get(f"/api/documents/{unread['id']}").json()["error"] == SHEET_UNREAD
+    services.converter = None
+    (failure,) = process_document(unread["id"], services)
+    assert (failure.stage, failure.transient, failure.message) == ("parse", False, NO_CONVERTER)
+
+
+def test_a_macro_enabled_workbook_is_read_as_a_workbook(client, services, tmp_path):
+    project = create_project(client)
+    macros = tmp_path / "budget.xlsm"
+    macros.write_bytes(workbook(tmp_path / "budget.xlsx").read_bytes())
+    (document,) = upload(client, project["id"], macros)["documents"]
+    assert document["mime_type"] == "application/vnd.ms-excel.sheet.macroEnabled.12"
+    assert process_document(document["id"], services) == []
+    grid = client.get(f"/api/documents/{document['id']}/sheets").json()
+    assert grid["sheets"][0]["rows"][1][1][1] == "1,234.50 €"

@@ -1,0 +1,24 @@
+{
+  "title": null,
+  "language": "en",
+  "page_count": null,
+  "page_sizes": [],
+  "ocr_pages": [],
+  "blocks": [
+    {"kind": "heading", "level": 1, "page": null, "bbox": null, "text": "Deliveries"},
+    {"kind": "table", "level": null, "page": null, "bbox": null, "text": "| Date | Item | Pallets | Price |\n| --- | --- | --- | --- |\n| 2026-03-04 | Hex bolts M10 | 12 | 185 |\n| 2026-03-09 | Washers M10 | 4 | 62.5 |\n| Two deliveries in March |  |  |  |"},
+    {"kind": "heading", "level": 1, "page": null, "bbox": null, "text": "Notes"},
+    {"kind": "table", "level": null, "page": null, "bbox": null, "text": "| Checked against the contract |\n| --- |"}
+  ],
+  "outline": {
+    "title": "deliveries",
+    "sections": [
+      {"title": "Deliveries", "level": 1, "parent": null, "blocks": [0, 2], "pages": [null, null]},
+      {"title": "Notes", "level": 1, "parent": null, "blocks": [2, 4], "pages": [null, null]}
+    ],
+    "passages": [
+      {"section": 0, "blocks": [1, 2], "pages": [null, null], "text": "| Date | Item | Pallets | Price |\n| --- | --- | --- | --- |\n| 2026-03-04 | Hex bolts M10 | 12 | 185 |\n| 2026-03-09 | Washers M10 | 4 | 62.5 |\n| Two deliveries in March |  |  |  |"},
+      {"section": 1, "blocks": [3, 4], "pages": [null, null], "text": "| Checked against the contract |\n| --- |"}
+    ]
+  }
+}

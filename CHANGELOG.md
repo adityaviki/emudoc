@@ -17,6 +17,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Older Excel workbooks (.xls), macro-enabled ones (.xlsm) and OpenDocument spreadsheets (.ods)
+  can be uploaded, and open as a grid as an .xlsx does; a macro is never run. An .xls or .ods file
+  is read where your deployment runs its converter, and refused elsewhere with a sentence asking
+  for an .xlsx.
 - A spreadsheet opens as a grid of its cells, as Excel shows it: its sheets as tabs, the column
   letters and row numbers, dates, amounts and percentages written as the file formats them, and
   its column widths, merged cells and frozen header rows. Drag across cells or Shift+click to
@@ -80,6 +84,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- The converter now also reads .xls and .ods uploads: it saves each as an .xlsx with the values
+  it was saved with, at the start of the parse, the original kept as it was. Without a converter
+  those uploads are refused; an Excel 5.0 or 95 workbook is refused either way. A converter that
+  does not answer holds their parse in its retries, as it holds a view.
 - Workbooks no longer go through the converter to be shown: Emudoc draws their grid itself, so
   they show as they look without the office profile too. The converter still works out the
   formulas of the workbooks the agent writes. A workbook indexed before shows its tables until

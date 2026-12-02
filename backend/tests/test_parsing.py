@@ -702,7 +702,7 @@ def test_bytes_that_are_not_what_the_extension_says_are_named(
     with zipfile.ZipFile(plain_zip, "w") as archive:
         archive.writestr("readme.txt", "Not an Office package.")
     # A macro-enabled workbook declares another main part than a workbook, so it is not what
-    # the name says even though openpyxl might read it.
+    # the name says even though openpyxl reads it: it is under its own name, .xlsm.
     macros = tmp_path / "macros.zip"
     with zipfile.ZipFile(macros, "w") as archive:
         archive.writestr(
@@ -730,6 +730,21 @@ def test_bytes_that_are_not_what_the_extension_says_are_named(
     assert wrong_type(plain_zip, ".pptx") == f"Not a PowerPoint presentation. {RENAME}"
     assert wrong_type(macros, ".xlsx") == f"Not an Excel workbook. {RENAME}"
     assert wrong_type(text, ".xlsx") == f"Not an Excel workbook. {RENAME}"
+    assert wrong_type(macros, ".xlsm") is None
+    assert wrong_type(sample_xlsx, ".xlsm") is None
+    assert wrong_type(sample_docx, ".xlsm") == f"Not an Excel workbook. {RENAME}"
+    # An OpenDocument file names its kind in its first part; a text document is not a sheet.
+    spreadsheet, document = tmp_path / "sheet.ods", tmp_path / "letter.odt"
+    for path, kind in ((spreadsheet, "spreadsheet"), (document, "text")):
+        with zipfile.ZipFile(path, "w") as package:
+            package.writestr("mimetype", f"application/vnd.oasis.opendocument.{kind}")
+            package.writestr("content.xml", "<office:document-content/>")
+    assert wrong_type(spreadsheet, ".ods") is None
+    assert wrong_type(document, ".ods") == f"Not an OpenDocument spreadsheet. {RENAME}"
+    assert wrong_type(plain_zip, ".ods") == f"Not an OpenDocument spreadsheet. {RENAME}"
+    assert wrong_type(sample_xlsx, ".ods") == f"Not an OpenDocument spreadsheet. {RENAME}"
+    assert wrong_type(text, ".xls") == f"Not an Excel workbook. {RENAME}"
+    assert wrong_type(sample_xlsx, ".xls") == f"Not an Excel workbook. {RENAME}"
     assert wrong_type(png, ".jpg") == f"Not a JPEG image. {RENAME}"
     assert wrong_type(png, ".webp") == f"Not a WebP image. {RENAME}"
     assert wrong_type(sample_pdf, ".png") == f"Not a PNG image. {RENAME}"
@@ -771,10 +786,23 @@ def test_office_files_in_the_older_container_say_how_to_make_them_pass(tmp_path)
     assert wrong_type(locked_workbook, ".xlsx") == password
     assert wrong_type(locked_slides, ".pptx") == password
     older_word = "An older Word document (.doc). Save it as .docx and upload that."
-    older_excel = "An older Excel workbook (.xls). Save it as .xlsx and upload that."
+    older_excel = (
+        "An older Excel workbook (.xls). Rename it to .xls, or save it as .xlsx, and upload that."
+    )
     assert wrong_type(document, ".docx") == older_word
     assert wrong_type(workbook, ".xlsx") == older_excel
     assert wrong_type(excel5, ".xlsx") == older_excel
+    assert wrong_type(workbook, ".xlsm") == older_excel
+    assert wrong_type(locked_workbook, ".xlsm") == password
+    # Under its own name an older workbook is taken, read as the .xlsx the converter saves it
+    # as; Excel 5's and 95's format is not, nor a newer workbook locked with a password.
+    assert wrong_type(workbook, ".xls") is None
+    assert wrong_type(excel5, ".xls") == (
+        "An Excel 5.0 or 95 workbook, which is not read. Save it as .xlsx and upload that."
+    )
+    assert wrong_type(locked_workbook, ".xls") == password
+    assert wrong_type(document, ".xls") == f"Not an Excel workbook. {RENAME}"
+    assert wrong_type(message, ".xls") == f"Not an Excel workbook. {RENAME}"
     older_slides = "An older PowerPoint presentation (.ppt). Save it as .pptx and upload that."
     assert wrong_type(slides, ".pptx") == older_slides
     assert wrong_type(slides, ".docx") == f"Not a Word document. {RENAME}"

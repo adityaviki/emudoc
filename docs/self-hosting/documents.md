@@ -54,8 +54,10 @@ To run it some other way:
 ## The converter
 
 The converter shows Word files, presentations, RTF and HTML files as they look, page by page.
-Without it, they are shown by their text. Spreadsheets need no converter: Emudoc shows their
-cells as a grid itself.
+Without it, they are shown by their text. Spreadsheets need no converter to be shown: Emudoc
+shows their cells as a grid itself. But it reads older Excel workbooks (.xls, Excel 97 to 2003)
+and OpenDocument spreadsheets (.ods) only through the converter: without one, an upload of
+either is refused with a sentence asking for an .xlsx.
 
 With the compose file, add `office` to `COMPOSE_PROFILES` and uncomment the line beside it:
 
@@ -76,6 +78,12 @@ of the app's settings. In a checkout, `docker compose --profile converter up -d 
   of indexing, and nothing fails without it.
 - A document uploaded while no converter answered gets its view when a member first opens it.
 - A small Word file takes about half a second.
+- An .xls or .ods upload is sent to the converter at the start of the parse stage, which saves
+  it as an .xlsx with the values it was saved with. That .xlsx is read and then dropped: the
+  original stays what was uploaded, and is what a download gives. A frozen header row does not
+  survive the conversion. A converter that does not answer is asked again with the stage's
+  retries; a file LibreOffice cannot read fails, and the member is asked to save it as .xlsx.
+  An Excel 5.0 or 95 workbook is refused at the upload.
 - It also works out the formulas of the Excel workbooks the agent writes in My files. A formula
   that fetches (`WEBSERVICE`, `IMAGE` and the like) or names another workbook is not allowed, and
   the agent does not edit a workbook whose formulas do. Without a converter, the workbook keeps

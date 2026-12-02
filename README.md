@@ -18,8 +18,9 @@ provider you choose.
   documents, reads their outlines, searches the passages by their words and their meaning, reads
   what it found, and cites what it used. Chats stay private until you share them with the
   project; an answer or a whole chat downloads as Word, PDF or Markdown.
-- **Read almost anything**: PDF, Word, Excel, PowerPoint, RTF, HTML, CSV, text and Markdown,
-  photos and scans, emails with their attachments, and ZIP archives.
+- **Read almost anything**: PDF, Word, Excel (with .xls and OpenDocument spreadsheets where the
+  converter runs), PowerPoint, RTF, HTML, CSV, text and Markdown, photos and scans, emails with
+  their attachments, and ZIP archives.
 - **Compare**: as each document is indexed, its parties, identifiers, dates, amounts and terms
   are read, each with the words it came from. Ask "which invoices are over 5,000 EUR?", or to
   check an invoice against its purchase order, the contract and the price list: the agent
@@ -180,7 +181,7 @@ only the two cookies it needs and loads nothing from other sites.
 | A model's key | Parsing, outlines from headings, search, the viewer | Summaries, facts, scans and photos, the Ask tab |
 | The embeddings server | Keyword search, everything else | Search by meaning |
 | ClamAV (`scan`) | Everything; each document says it was not scanned | Malware scanning of uploads |
-| The converter (`office`) | Everything; Office files are shown by their text | Word and PowerPoint files shown as they look |
+| The converter (`office`) | Everything but .xls and .ods files; Office files are shown by their text | Word and PowerPoint files shown as they look; .xls and .ods files read |
 | A mail relay | Everything; admins hand invitation and password links on, notices stay in the app | Mail |
 
 The Ask tab says when the model is out of reach, and a search when it matched keywords only.

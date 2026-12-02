@@ -73,7 +73,7 @@ def test_upload_queues_documents_and_rejects_what_it_cannot_take(client, sample_
     assert {r["filename"]: r["reason"] for r in result["rejected"]} == {
         "setup.exe": (
             "Unsupported type. Use .csv, .docx, .eml, .heic, .heif, .htm, .html, .jpeg, .jpg, .md, "
-            ".pdf, .png, .pptx, .rtf, .tif, .tiff, .txt, .webp, .xlsx, .zip."
+            ".ods, .pdf, .png, .pptx, .rtf, .tif, .tiff, .txt, .webp, .xls, .xlsm, .xlsx, .zip."
         ),
         "empty.txt": "Empty file.",
     }

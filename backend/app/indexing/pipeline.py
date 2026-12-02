@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import SimpleQueue
+from tempfile import TemporaryDirectory
 
 from pgvector import Vector
 from sqlalchemy import ColumnElement, and_, delete, or_, select, update
@@ -22,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.audit import audit_event
 from app.config import get_settings
-from app.conversion import Converter, queue_view
+from app.conversion import Converter, ConvertError, queue_view
 from app.db import SessionLocal, connection_lost
 from app.details import hold_details, retitle, root_of, settle_details
 from app.embeddings import Embedder
@@ -46,7 +47,9 @@ from app.mail import Mailer
 from app.metrics import DOCUMENT_READY, INDEX_RUNS, PARSES, STAGE_RUNS, STAGE_SECONDS
 from app.models import STAGES, Block, Document, Fact, Passage, Section
 from app.parsing import (
+    CONVERTED_SHEETS,
     IMAGE_TYPES,
+    NEEDS_CONVERTER,
     PAGE_TYPES,
     SCAN_TYPES,
     FileTooLarge,
@@ -102,6 +105,20 @@ EMBED_CHUNK = 512
 WRITE_CHUNK = 500
 MISSING_ORIGINAL = (
     "The uploaded file is missing from the storage. Delete this document and upload it again."
+)
+# A spreadsheet of a format the parsers do not read (CONVERTED_SHEETS), which the converter
+# saves as an .xlsx first: without one, while it cannot be asked, and when it could not read it.
+NO_CONVERTER = (
+    "Reading an .xls or .ods file needs the converter, and CONVERTER_URL names none "
+    '(docs/self-hosting/documents.md, "The converter").'
+)
+CONVERTER_WAITING = (
+    "The service that reads this kind of spreadsheet is unavailable just now. It is read once "
+    "the service is back."
+)
+SHEET_UNREAD = (
+    "This spreadsheet could not be read. Open it in Excel or LibreOffice, save it as .xlsx and "
+    "upload that."
 )
 # What a deployment's members read of a stage that raised something the app did not expect,
 # where the stage's error names the exception's kind for the operator, whose log has the rest.
@@ -605,10 +622,13 @@ def _parse(session: Session, document: Document, services: Services, meter: Mete
         raise PipelineError(MISSING_ORIGINAL)
     # The parsers and the page renderer open files by path, so a remote original is copied to
     # this machine for the stage; the local storage hands out the file itself.
-    with services.storage.localize(document.storage_key) as path:
+    with (
+        services.storage.localize(document.storage_key) as path,
+        _readable(session, path, document.filename, services.converter) as (read, name),
+    ):
         parsed = parse_within_limits(
-            path,
-            document.filename,
+            read,
+            name,
             _parse_limits(),
             document.id,
             slot=PARSING.held,
@@ -673,6 +693,33 @@ def _parse(session: Session, document: Document, services: Services, meter: Mete
     # (app/conversion.py); one made already for this file is kept.
     queue_view(session, document, services.converter)
     return f"{len(blocks)} blocks{note}"
+
+
+@contextmanager
+def _readable(
+    session: Session, path: Path, filename: str, converter: Converter | None
+) -> Iterator[tuple[Path, str]]:
+    """The file the parsers read and the name they read it by: the original, or for a spreadsheet
+    of a format they do not read (CONVERTED_SHEETS) the .xlsx the converter saves it as, kept for
+    the parse alone; a new parse converts it again. The original stays what the member uploaded,
+    and is what a download gives."""
+    kind = CONVERTED_SHEETS.get(Path(filename).suffix.lower())
+    if kind is None:
+        yield path, filename
+        return
+    if converter is None:
+        raise PipelineError(NO_CONVERTER, members=NEEDS_CONVERTER)
+    # The conversion is a wait of up to minutes, which holds no transaction.
+    _done_reading(session)
+    with TemporaryDirectory(prefix="emudoc-sheet-") as directory:
+        workbook = Path(directory) / "workbook.xlsx"
+        try:
+            converter.workbook_of(path, kind, workbook)
+        except ConvertError as error:
+            members = CONVERTER_WAITING if error.transient else SHEET_UNREAD
+            raise PipelineError(str(error), transient=error.transient, members=members) from error
+        # Named for the parser that reads it, never by the member's file name.
+        yield workbook, workbook.name
 
 
 def _keep_grid(storage: Storage, document: Document, grid: Grid | None) -> None:

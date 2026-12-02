@@ -130,6 +130,18 @@ class Converter:
     def convert(self, source: Path, kind: str, into: Path) -> None:
         """Write the PDF the converter makes of `source`, a file of `kind` (CONVERTIBLE), to
         `into`. Raises `ConvertError`."""
+        self._made(source, kind, into, "pdf")
+
+    def workbook_of(self, source: Path, kind: str, into: Path) -> None:
+        """Write the .xlsx the converter saves `source` as, a workbook of `kind` (xls or ods,
+        CONVERTED_SHEETS in app/parsing), to `into`, with the values it was saved with. Raises
+        `ConvertError`."""
+        self._made(source, kind, into, "xlsx")
+
+    def _made(self, source: Path, kind: str, into: Path, to: str) -> None:
+        """Stream `source` to the converter and what it makes of it, a file of `to`, into `into`,
+        within MAX_VIEW_BYTES, checked by the start such a file has."""
+        what, header = ("PDF", PDF_HEADER) if to == "pdf" else ("workbook", WORKBOOK_HEADER)
         size = source.stat().st_size
         try:
             with (
@@ -137,7 +149,7 @@ class Converter:
                 self._client.stream(
                     "POST",
                     "/convert",
-                    params={"type": kind},
+                    params={"type": kind} if to == "pdf" else {"type": kind, "to": to},
                     content=file,
                     headers={
                         "Content-Type": "application/octet-stream",
@@ -154,15 +166,17 @@ class Converter:
                         written += len(chunk)
                         if written > MAX_VIEW_BYTES:
                             raise ConvertError(
-                                f"The PDF the converter made of a {kind} file was larger than "
+                                f"The {what} the converter made of a {kind} file was larger than "
                                 f"{MAX_VIEW_BYTES // (1024 * 1024)} MB, so it was not kept."
                             )
                         out.write(chunk)
         except httpx.TransportError as error:
             raise self._unreachable(error) from error
         with into.open("rb") as made:
-            if made.read(len(PDF_HEADER)) != PDF_HEADER:
-                raise ConvertError(f"The converter at {self.url} answered with what is not a PDF.")
+            if made.read(len(header)) != header:
+                raise ConvertError(
+                    f"The converter at {self.url} answered with what is not a {what}."
+                )
 
     def calculate(self, workbook: bytes) -> bytes:
         """The workbook saved again by the converter (app/converter.py, `?to=xlsx`), where every

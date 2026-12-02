@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 
 from app.api.help import NO_MAIL, NOBODY_ELSE
 from app.config import ROOT_DIR, Settings, get_settings
-from app.help import ARTICLES, articles
+from app.help import ARTICLES, articles, formats
 from app.models import AuditEvent, Job
 from app.parsing import SUPPORTED_EXTENSIONS
 from app.ratelimit import FEEDBACK
@@ -302,10 +302,13 @@ def test_the_help_pages_are_a_members_filled_in_from_what_the_deployment_does(
     assert by["documents"]["summary"] == dict(ARTICLES)["documents"]
     documents = said(by["documents"]["text"])
     assert (
-        "PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), RTF, HTML, CSV, plain text, "
-        "Markdown files, and images (PNG, JPEG, WebP, TIFF, HEIC). A file may be up to 100 MB, "
-        "and a PDF, a TIFF or a presentation up to 5,000 pages."
+        "PDF, Word (.docx), Excel (.xlsx, .xlsm), Excel 97 to 2003 (.xls), OpenDocument "
+        "spreadsheets (.ods), PowerPoint (.pptx), RTF, HTML, CSV, plain text, Markdown files, and "
+        "images (PNG, JPEG, WebP, TIFF, HEIC). A file may be up to 100 MB, and a PDF, a TIFF or a "
+        "presentation up to 5,000 pages."
     ) in documents
+    # The spreadsheets the converter reads are named where there is one.
+    assert formats(False).startswith("PDF, Word (.docx), Excel (.xlsx, .xlsm), PowerPoint")
     assert "A larger upload is sent 100 files or 500 MB at a time" in documents
     assert "in the trash for 30 days" in documents
     assert "The invitation lasts 7 days" in said(by["settings"]["text"])

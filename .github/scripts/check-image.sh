@@ -159,6 +159,28 @@ assert "B2 =6*7 → 42" in read and "B3 =TEXTJOIN(\"+\",TRUE,A1:A2) → \"Item+B
   echo "The converter did not work out the formulas of a workbook for the worker." >&2
   exit 1
 }
+# An older and an OpenDocument workbook, which LibreOffice saved (.github/scripts/sheets), saved
+# as an .xlsx by the converter and read by the worker's parser, as the parse stage does
+# (app/indexing/pipeline.py, `_readable`): their cells as they were formatted.
+legacy='
+import sys, tempfile, urllib.request
+from pathlib import Path
+from app.parsing.limits import ParseLimits, parse_within_limits
+kind = sys.argv[2]
+request = urllib.request.Request(sys.argv[1] + "/convert?type=" + kind + "&to=xlsx", data=sys.stdin.buffer.read(), method="POST")
+with tempfile.TemporaryDirectory() as directory:
+    workbook = Path(directory) / "workbook.xlsx"
+    workbook.write_bytes(urllib.request.urlopen(request, timeout=300).read())
+    parsed = parse_within_limits(workbook, workbook.name, ParseLimits())
+rows = parsed.grid.sheets[0].rows
+assert rows[1][1] == ["04/03/2026", "Hex bolts M10", "12", "185.00 €"], rows
+'
+for kind in xls ods; do
+  "${compose[@]}" exec -T worker python -c "$legacy" http://converter:8080 "$kind" <"$root/.github/scripts/sheets/deliveries.$kind" || {
+    echo "The converter did not save an $kind workbook as an .xlsx the worker reads." >&2
+    exit 1
+  }
+done
 # The metrics, on the port of their own the image listens on (METRICS_ADDRESS), which nothing
 # publishes: the API's requests, and the worker's figures of the database.
 metrics() {
@@ -234,4 +256,4 @@ validate=(
 }
 
 passed=true
-echo "The image $image ($version) runs deploy/compose.yml in production: it migrates, serves the page, its ${#files[@]} files and the probes beside the embeddings server, runs the worker, both serve their metrics, its converter turns a Word file into a PDF and works out a workbook's formulas for the worker, and a backup restores into an empty database with its $held originals."
+echo "The image $image ($version) runs deploy/compose.yml in production: it migrates, serves the page, its ${#files[@]} files and the probes beside the embeddings server, runs the worker, both serve their metrics, its converter turns a Word file into a PDF, works out a workbook's formulas and saves an .xls and an .ods workbook as an .xlsx for the worker, and a backup restores into an empty database with its $held originals."
