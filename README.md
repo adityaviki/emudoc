@@ -95,7 +95,7 @@ two cores serve a small team.
      ([Models](#models));
    - `COMPOSE_PROFILES`, the services to run beside the app: `tls` for Caddy to answer on 80
      and 443 with a certificate from Let's Encrypt (left out behind a proxy of your own), `scan`
-     for ClamAV to scan every upload, and `office` for Word, PowerPoint and Excel files shown as
+     for ClamAV to scan every upload, and `office` for Word and PowerPoint files shown as
      they look, such as `COMPOSE_PROFILES=tls,scan,office`, each with the line its comment in
      `.env` names.
 3. Start it:
@@ -180,7 +180,7 @@ only the two cookies it needs and loads nothing from other sites.
 | A model's key | Parsing, outlines from headings, search, the viewer | Summaries, facts, scans and photos, the Ask tab |
 | The embeddings server | Keyword search, everything else | Search by meaning |
 | ClamAV (`scan`) | Everything; each document says it was not scanned | Malware scanning of uploads |
-| The converter (`office`) | Everything; Office files are shown by their text | Word, PowerPoint and Excel files shown as they look |
+| The converter (`office`) | Everything; Office files are shown by their text | Word and PowerPoint files shown as they look |
 | A mail relay | Everything; admins hand invitation and password links on, notices stay in the app | Mail |
 
 The Ask tab says when the model is out of reach, and a search when it matched keywords only.

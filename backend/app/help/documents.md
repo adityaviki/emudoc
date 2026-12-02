@@ -56,6 +56,12 @@ of tabs scroll; point at a tab to read its whole name. Closing tabs one after an
 mouse leaves the others as wide as they were while the mouse stays on the row, so that the next
 tab's cross comes under it.$views
 
+A workbook or a CSV file opens as a grid of its cells, written as the spreadsheet shows them,
+with a tab for each sheet. Click a cell and drag, or Shift and click, to choose cells, then copy
+them with Ctrl+C (⌘+C on a Mac) to paste them into a spreadsheet; Ctrl+A chooses the whole sheet.
+"Find in the sheet" above the grid finds a cell by its text. A passage an answer cites is marked
+on its rows.
+
 Drag a tab to put it elsewhere among them, or use Move left and Move right in its menu, or
 Ctrl+Shift and an arrow (⌘+Shift on a Mac) while it has the focus. Pin a tab from its menu to
 keep it before the others: it shows a pin instead of its cross, and Close others and Close all

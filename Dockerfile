@@ -39,8 +39,8 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev
 
 FROM base
 # LibreOffice without its windows or Java, for the converter (app/converter.py): this image run
-# as a container of its own that turns a Word, PowerPoint or Excel file into the PDF the
-# document pane shows it by (deploy/compose.yml, `converter`). With the fonts documents name
+# as a container of its own that turns a Word or PowerPoint file into the PDF the document pane
+# shows it by, and works out an agent's workbook's formulas (deploy/compose.yml, `converter`). With the fonts documents name
 # most, so a page breaks where it did where it was written: Carlito and Caladea measure as
 # Calibri and Cambria, Liberation as Arial, Times New Roman and Courier New, and Noto draws the
 # other scripts, Chinese, Japanese and Korean among them. Debian's security updates reach it as

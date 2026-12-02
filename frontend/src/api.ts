@@ -1,5 +1,7 @@
 // Types mirror the backend's response schemas (backend/app/schemas.py).
 
+import type { Grid } from './sheets.ts'
+
 // The pipeline's stages in order (backend/app/models.py): the malware scan comes first.
 export type StageName = 'scan' | 'parse' | 'structure' | 'enrich' | 'embed'
 export const STAGES: StageName[] = ['scan', 'parse', 'structure', 'enrich', 'embed']
@@ -180,7 +182,7 @@ export interface Document {
   created_at: string
   /** Which version of the document its file is, from 1 (backend/app/versions.py). */
   version: number
-  /** Its view, the PDF of a Word, PowerPoint, Excel, RTF or HTML file that shows it as it looks (backend/app/conversion.py): being made, made, or failed with the sentence why in `view_error`; null for none. */
+  /** Its view, the PDF of a Word, PowerPoint, RTF or HTML file that shows it as it looks (backend/app/conversion.py): being made, made, or failed with the sentence why in `view_error`; null for none. */
   view_state: ViewState | null
   view_error: string | null
   /** Whether it is the reader's own, in their My files (backend/app/private_documents.py): nobody else is ever shown one. */
@@ -603,7 +605,7 @@ export interface SystemStatus {
   /** The currency the costs on usage are in, an ISO 4217 code. */
   currency: string
   uploads: UploadLimits
-  /** Whether Word, PowerPoint, Excel, RTF and HTML documents are shown as they look (backend/app/conversion.py); without, by their text. */
+  /** Whether Word, PowerPoint, RTF and HTML documents are shown as they look (backend/app/conversion.py); without, by their text. */
   views: boolean
   /** Whether projects may take mail at an address of their own (INBOUND_DOMAIN, backend/app/inbound.py), and whether a folder may be connected from a service the deployment has an OAuth client for (backend/app/connectors/): the page offers neither without. */
   email_in: boolean
@@ -2119,6 +2121,8 @@ export const api = {
   content: (id: number) => request<DocumentContent>(`/documents/${id}/content`),
   /** A drawn page's text, by its path (`pageTextPath`, `sharedPageTextPath`): a 404 for a page with none to draw. */
   pageText: (path: string) => request<PageText>(path),
+  /** A spreadsheet's grid, by its path (`sheetsPath`, `sharedSheetsPath`): a 404 for a document without one. */
+  sheets: (path: string) => request<Grid>(path),
   versions: (id: number) => request<DocumentVersion[]>(`/documents/${id}/versions`),
   /** Give the document a new file, which it reads in the earlier one's place. */
   uploadVersion: (id: number, file: File) => {
@@ -2196,6 +2200,8 @@ export const sharedPageUrl = (linkId: number, page: number) => `/api/shared/${li
 /** Where `api.pageText` asks for a page's text: a member's document's, and a share link's. */
 export const pageTextPath = (documentId: number, page: number) => `/documents/${documentId}/pages/${page}/text`
 export const sharedPageTextPath = (linkId: number, page: number) => `/shared/${linkId}/pages/${page}/text`
+export const sheetsPath = (documentId: number) => `/documents/${documentId}/sheets`
+export const sharedSheetsPath = (linkId: number) => `/shared/${linkId}/sheets`
 
 /**
  * The file types the backend indexes (backend/app/parsing/__init__.py), for upload inputs, and the files the page's upload
@@ -2214,13 +2220,13 @@ export const hasPages = (document: Pick<Document, 'mime_type'>) => isPdf(documen
 /** An image the browser shows as it is. */
 export const isImage = (document: Pick<Document, 'mime_type'>) =>
   document.mime_type.startsWith('image/') && !SCAN_TYPES.includes(document.mime_type)
+/** A workbook or a CSV file, which shows its cells in a grid (components/SheetGrid.tsx). */
 export const isSheet = (document: Pick<Document, 'mime_type'>) =>
   document.mime_type === 'text/csv' || document.mime_type.endsWith('spreadsheetml.sheet')
 /** The types shown as they look by a view, the PDF the converter makes of them (CONVERTIBLE in backend/app/conversion.py). */
 const VIEW_TYPES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/rtf',
   'text/html',
 ])

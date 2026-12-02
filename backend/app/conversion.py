@@ -1,4 +1,4 @@
-"""Showing a Word, PowerPoint, Excel, RTF or HTML document as it looks: its file converted to a PDF
+"""Showing a Word, PowerPoint, RTF or HTML document as it looks: its file converted to a PDF
 by the converter (app/converter.py, the image run as a container of its own, which CONVERTER_URL
 names), kept beside the original as its view (`Document.view_key`), and drawn page by page as a
 PDF's own pages are (`page_response` in app/api/documents.py) for the document pane, the library's
@@ -46,11 +46,12 @@ from app.storage import Storage, StorageError
 log = logging.getLogger(__name__)
 
 # The types that are converted, by MIME type (MIME_TYPES in app/parsing/__init__.py), each with
-# the name the converter takes it by (TYPES in app/converter.py).
+# the name the converter takes it by (TYPES in app/converter.py). A workbook is not: its cells
+# are drawn as a grid (app/parsing/sheet.py), where a PDF of it cut the columns to a page's
+# width (until 2026-12-02); the converter still works out an agent's workbook (`calculate`).
 CONVERTIBLE = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
     "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
     "application/rtf": "rtf",
     "text/html": "html",
 }
@@ -215,7 +216,7 @@ def check_converter(converter: Converter | None) -> None:
     are shown by their text meanwhile, so the process starts either way."""
     if converter is None:
         log.info(
-            "No converter is configured (CONVERTER_URL), so Word, PowerPoint and Excel files are "
+            "No converter is configured (CONVERTER_URL), so Word and PowerPoint files are "
             "shown by their text"
         )
         return
@@ -225,7 +226,7 @@ def check_converter(converter: Converter | None) -> None:
         log.warning("%s Their documents are shown by their text until it answers.", error)
         return
     log.info(
-        "Word, PowerPoint and Excel files are shown as they look by %s at %s",
+        "Word and PowerPoint files are shown as they look by %s at %s",
         version,
         converter.url,
     )

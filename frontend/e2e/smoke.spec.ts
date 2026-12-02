@@ -140,6 +140,13 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.getByRole('treeitem', { name: 'price-list.csv' }).click()
     const csvTab = page.getByRole('tab', { name: /^price-list\.csv/ })
     await expect(csvTab).toHaveAttribute('aria-selected', 'true')
+    // A CSV file shows its cells in a grid, as a spreadsheet does; a cell and the one below it are chosen by Shift
+    // and an arrow.
+    const cells = page.getByRole('grid', { name: 'Cells of price-list.csv' })
+    await cells.getByRole('gridcell', { name: '185.00', exact: true }).click()
+    await page.keyboard.press('Shift+ArrowDown')
+    await expect(cells.locator('[aria-selected="true"]')).toHaveText(['185.00', '62.50'])
+    await expectAccessible(page, 'a spreadsheet’s grid')
     const tabs = page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab')
     await expect(tabs).toHaveText(['acme-service-contract.pdf', 'price-list.csv'])
     await csvTab.dragTo(pdfTab, { targetPosition: { x: 4, y: 8 } })

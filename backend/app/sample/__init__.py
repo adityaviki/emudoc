@@ -5,12 +5,12 @@ the contract, the price list and the delivery log, with three questions to ask a
 Nothing is indexed at the setup. The files in `files/` were indexed once by the pipeline, as an
 upload is (`build_sample`, the `build-sample` maintenance command, which a developer runs with a
 model), and `index.json` holds what it made of them: each document's blocks, outline, passages,
-summaries and facts. A new organisation gets a copy (`add_sample`): the files put into the
-storage under the new documents' keys and the rows written with new ids, in the setup's
-transaction, so that the first answer with a citation waits for no upload and no model. Only
-the vectors are left out, since they are the deployment's embedding model's: each document's
-index job runs the embed stage alone, a few seconds, and a search finds the passages by their
-words meanwhile.
+summaries and facts, and a spreadsheet's grid. A new organisation gets a copy (`add_sample`):
+the files and grids put into the storage under the new documents' keys and the rows written
+with new ids, in the setup's transaction, so that the first answer with a citation waits for no
+upload and no model. Only the vectors are left out, since they are the deployment's embedding
+model's: each document's index job runs the embed stage alone, a few seconds, and a search
+finds the passages by their words meanwhile.
 
 The sample is the app's own: the usage page leaves its project and documents out of what the
 workspace holds (app/usage.py), and nothing more is uploaded into it (app/api/documents.py).
@@ -236,6 +236,9 @@ def _copy_document(
     if storage.holds(document.storage_prefix):
         raise StorageError(place_taken(document.id, document.storage_prefix))
     storage.put(document.storage_key, file.data, document.mime_type)
+    if entry["grid"] is not None:
+        grid = json.dumps(entry["grid"], ensure_ascii=False, separators=(",", ":"))
+        storage.put(document.sheets_key, grid.encode(), "application/json")
 
     owned = {"document_id": document.id, "project_id": project.id}
     session.add_all(
@@ -289,11 +292,13 @@ def _date(value: str | None) -> date | None:
 
 def build_sample(settings: Settings, llm: LLM | None = None) -> dict[str, Any]:
     """What `index.json` holds: the sample's files indexed by `llm` or the models the settings
-    name (`indexed_sample`). Refused with `RuntimeError` without a model, or when a stage did not
+    name (`indexed_files`). Refused with `RuntimeError` without a model, or when a stage did not
     do its work."""
-    with indexed_sample(settings, llm, "Sample build") as (org_id, ids):
+    with indexed_files(settings, llm, "Sample build", {NAME: _files()}) as (services, org_id, ids):
         with SessionLocal() as session:
-            documents = [_indexed(session, session.get(Document, id_)) for id_ in ids]
+            documents = [
+                _indexed(session, services.storage, session.get(Document, id_)) for id_ in ids
+            ]
             models = session.scalars(
                 select(UsageEvent.model)
                 .where(UsageEvent.org_id == org_id, UsageEvent.model.is_not(None))
@@ -393,9 +398,10 @@ def _upload(session: Session, project: Project, storage: Storage, path: Path) ->
     return document.id
 
 
-def _indexed(session: Session, document: Document) -> dict[str, Any]:
-    """A document's entry of `index.json`: its own fields, and its rows by ordinal, which name
-    one another by their place in the lists rather than by id."""
+def _indexed(session: Session, storage: Storage, document: Document) -> dict[str, Any]:
+    """A document's entry of `index.json`: its own fields, a spreadsheet's grid as its parse
+    kept it, and its rows by ordinal, which name one another by their place in the lists rather
+    than by id."""
     for name in COPIED_STAGES:
         stage = document.stages.get(name, {})
         if stage.get("status") != "done":
@@ -422,6 +428,11 @@ def _indexed(session: Session, document: Document) -> dict[str, Any]:
         "summary": document.summary,
         "page_count": document.page_count,
         "page_sizes": document.page_sizes,
+        "grid": (
+            json.loads(storage.get(document.sheets_key))
+            if storage.exists(document.sheets_key)
+            else None
+        ),
         "stages": {name: document.stages[name] for name in COPIED_STAGES},
         "blocks": [
             {

@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, History, Link2, ListChecks, ListTree, Lock, PenLine, Printer, StickyNote, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, fileUrl, hasPages, hasView, isImage, isSheet, mayChange, pageImageUrl, pageLabel, pageTextPath, sectionPath } from '../api.ts'
+import { api, fileUrl, hasPages, hasView, isImage, isSheet, mayChange, pageImageUrl, pageLabel, pageTextPath, sectionPath, sheetsPath } from '../api.ts'
 import type { Document, Section } from '../api.ts'
 import { useMe } from '../auth.ts'
 import { noteKey } from '../details.ts'
-import { ImagePreview, PagesView, Scrolled, SheetView, TextView } from '../components/DocumentViews.tsx'
+import { ImagePreview, PagesView, Scrolled, TextView } from '../components/DocumentViews.tsx'
+import { SheetPane } from '../components/SheetGrid.tsx'
 import type { BlockFocus } from '../components/DocumentViews.tsx'
 import { IndexingStatus } from '../components/IndexingStatus.tsx'
 import { Button, Chip, IconButton, Loading, Notice, Segmented, Spinner } from '../components/ui.tsx'
@@ -35,7 +36,7 @@ interface DocumentTabProps {
 
 /**
  * One open document: a PDF's rendered pages, or anything else's extracted text with the outline beside it;
- * a Word, PowerPoint, Excel, RTF or HTML file's pages as it looks too, where the deployment converts
+ * a Word, PowerPoint, RTF or HTML file's pages as it looks too, where the deployment converts
  * files (backend/app/conversion.py), with a switch to its text.
  * Printed, it is the document alone (data-print, index.css): a PDF its pages, anything else its
  * heading and text, and none of the controls.
@@ -74,7 +75,7 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
     queryFn: () => api.content(document.id),
     enabled: indexed,
   })
-  // A Word, PowerPoint, Excel, RTF or HTML file is shown as it looks by the pages of its view, where the
+  // A Word, PowerPoint, RTF or HTML file is shown as it looks by the pages of its view, where the
   // deployment converts files; its text, where a cited passage is marked, is a switch away.
   const health = useStatus()
   const queryClient = useQueryClient()
@@ -317,7 +318,7 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
             <TextView blocks={content.data.blocks} focus={blockFocus} />
           </Scrolled>
         ) : isSheet(document) ? (
-          <SheetView label={`Rows of ${document.filename}`} blocks={content.data.blocks} focus={blockFocus} />
+          <SheetPane path={sheetsPath(document.id)} version={`${status}:${document.version}`} label={`Cells of ${document.filename}`} blocks={content.data.blocks} focus={blockFocus} />
         ) : (
           <div className="flex min-h-0 flex-1 print:block">
             {outlineOpen && outline.data && outline.data.length > 0 && (

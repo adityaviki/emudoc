@@ -28,7 +28,12 @@ from app.api.deps import (
     get_editor,
     refuse_past,
 )
-from app.api.documents import original_response, page_response, page_text_response
+from app.api.documents import (
+    original_response,
+    page_response,
+    page_text_response,
+    sheets_response,
+)
 from app.audit import audit, audit_event
 from app.auth import now, verify_password
 from app.models import Block, ChatMessage, Document, Project, ShareLink, User
@@ -404,6 +409,12 @@ async def shared_page_text(
 ) -> dict:
     """A page's text where it is drawn, as the members' pane is given it."""
     return await page_text_response(request, session, services.storage, shared.document, page)
+
+
+@public.get("/shared/{link_id}/sheets")
+def shared_sheets(shared: ViewingDep, services: ServicesDep) -> Response:
+    """The grid of the spreadsheet the link shows, as the members' `get_sheets` sends it."""
+    return sheets_response(services.storage, shared.document)
 
 
 @public.get("/shared/{link_id}/file")

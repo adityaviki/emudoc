@@ -64,7 +64,7 @@ SCANNER_URL_FORMS = (
 )
 SCANNER_OFF = "off"
 CONVERTER_URL_FORM = (
-    "CONVERTER_URL names the converter that shows Word, PowerPoint and Excel files as they look "
+    "CONVERTER_URL names the converter that shows Word and PowerPoint files as they look "
     "as http://converter:8080, its address in the compose file; empty or `off` converts nothing"
 )
 # A host name of labels joined by dots, the last of letters or an IDN's punycode, as
@@ -263,7 +263,7 @@ class Settings(BaseSettings):
     # start warns.
     scanner_url: str = ""
     # The converter (app/converter.py, the image run as a container of its own) that turns a
-    # Word, PowerPoint, Excel, RTF or HTML upload into the PDF the document pane shows it by,
+    # Word, PowerPoint, RTF or HTML upload into the PDF the document pane shows it by,
     # page by page, as it looks (app/conversion.py): http://converter:8080 in the compose file.
     # Empty or `off`, nothing is converted, and the pane shows those documents by their text.
     converter_url: str = ""
@@ -917,7 +917,7 @@ class Settings(BaseSettings):
         if problem := plain_http_problem(
             "CONVERTER_URL",
             self.converter_url,
-            "every Word, PowerPoint, Excel, RTF and HTML upload and the PDF made of it",
+            "every Word, PowerPoint, RTF and HTML upload and the PDF made of it",
         ):
             problems.append(problem)
         if problem := plain_http_problem(

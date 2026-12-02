@@ -1,6 +1,7 @@
 """The indexing pipeline. Each stage stores its output, so any stage can be re-run alone."""
 
 import io
+import json
 import logging
 import re
 import threading
@@ -9,7 +10,7 @@ from collections import defaultdict, deque
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import copy_context
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from queue import SimpleQueue
@@ -54,7 +55,7 @@ from app.parsing import (
 )
 from app.parsing.images import open_image
 from app.parsing.limits import ParseLimits, PartsRead, parse_within_limits
-from app.parsing.types import ParsedDocument, clean_text
+from app.parsing.types import Grid, ParsedDocument, clean_text
 from app.private_documents import ownerless
 from app.rendering import FOR_OCR, RenderError, renderer
 from app.scanning import NOT_SCANNED, UNSCANNED, Scanner, quarantine_message
@@ -168,7 +169,7 @@ class Services:
     # What the worker's mail lane sends the posted mail through (app/postbox.py), and the
     # worker's own reports; None in a process built for something else, which sends none.
     mailer: Mailer | None = None
-    # What makes the views of Word, PowerPoint and Excel files (app/conversion.py); None when
+    # What makes the views of Word and PowerPoint files (app/conversion.py); None when
     # CONVERTER_URL names none, and they are shown by their text.
     converter: Converter | None = None
 
@@ -644,6 +645,7 @@ def _parse(session: Session, document: Document, services: Services, meter: Mete
     if not blocks:
         raise PipelineError("No text could be extracted from this file.")
 
+    _keep_grid(services.storage, document, parsed.grid)
     _delete_derived(session, document.id, Fact, Passage, Section, Block)
     session.add_all(
         Block(
@@ -667,10 +669,18 @@ def _parse(session: Session, document: Document, services: Services, meter: Mete
     document.read_language, document.read_language_code = detected or (None, None)
     settle_details(document)
     _queue_drawing_ahead(session, document)
-    # A Word, PowerPoint or Excel file's pages as they look, made beside the indexing
+    # A Word or PowerPoint file's pages as they look, made beside the indexing
     # (app/conversion.py); one made already for this file is kept.
     queue_view(session, document, services.converter)
     return f"{len(blocks)} blocks{note}"
+
+
+def _keep_grid(storage: Storage, document: Document, grid: Grid | None) -> None:
+    """A spreadsheet's grid beside its file (`Document.sheets_key`), which the document tab
+    draws in the place of its tables (app/parsing/sheet.py); another file makes none."""
+    if grid is not None:
+        text = json.dumps(asdict(grid), ensure_ascii=False, separators=(",", ":"))
+        storage.put(document.sheets_key, text.encode(), "application/json")
 
 
 def _pages_counted(document: Document) -> bool:

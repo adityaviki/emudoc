@@ -1279,7 +1279,7 @@ class Document(Base):
     page_count: Mapped[int | None] = mapped_column(Integer)
     # [[width, height], ...] in PDF points, one per page; empty for formats without pages.
     page_sizes: Mapped[list] = mapped_column(JSONB, default=list)
-    # Its view (app/conversion.py): the PDF the converter made of a Word, PowerPoint, Excel, RTF
+    # Its view (app/conversion.py): the PDF the converter made of a Word, PowerPoint, RTF
     # or HTML file, kept at `view_key`, whose pages the document pane shows it by. One of
     # VIEW_STATES, or null for none; the size of each of its pages as `page_sizes` holds a
     # PDF's, empty until it is ready; and while it failed, the sentence a member is told why.
@@ -1361,6 +1361,12 @@ class Document(Base):
         """Where the current version's view is kept, the PDF its pages are drawn from in the
         place of the original's (app/conversion.py)."""
         return f"{self.version_prefix}view.pdf"
+
+    @property
+    def sheets_key(self) -> str:
+        """Where the current version's grid is kept, a spreadsheet's cells as it shows them,
+        which its parse writes and the document tab draws (app/parsing/sheet.py)."""
+        return f"{self.version_prefix}sheets.json"
 
 
 class DocumentVersion(Base):

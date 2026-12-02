@@ -36,6 +36,39 @@ class ParsedBlock:
 
 
 @dataclass
+class SheetGrid:
+    """One sheet as the grid shows it (app/parsing/sheet.py): its rows and columns where they
+    stand in the sheet, counted from 0, each cell as the spreadsheet writes it."""
+
+    name: str
+    hidden: bool
+    columns: int
+    # Each column's width in Excel's characters, 0 for a hidden one, None for the sheet's
+    # default; `default_width` likewise.
+    widths: list[float | None]
+    default_width: float | None
+    # The rows frozen at the top of the sheet, which stay in sight as it scrolls.
+    frozen: int
+    # Cells merged into one: first row, first column, last row, last column.
+    merges: list[tuple[int, int, int, int]]
+    hidden_rows: list[int]
+    # The rows that hold a cell: the row's number, its cells' text from column 0 to its last
+    # filled one, and their styles, a letter a cell (`style_code` in app/parsing/sheet.py),
+    # empty when every one is plain.
+    rows: list[tuple[int, list[str], str]]
+
+
+@dataclass
+class Grid:
+    """A workbook's or a CSV file's sheets, and where each of the document's blocks sits in
+    them: block ordinal, sheet, first row and last row (`spans`), so that a cited passage is
+    marked in the grid."""
+
+    sheets: list[SheetGrid]
+    spans: list[tuple[int, int, int, int]]
+
+
+@dataclass
 class ParsedDocument:
     blocks: list[ParsedBlock]
     page_count: int | None = None
@@ -43,6 +76,8 @@ class ParsedDocument:
     title: str | None = None
     # Pages with no text layer (scans, images); the pipeline sends these to OCR.
     ocr_pages: list[int] = field(default_factory=list)
+    # A spreadsheet's cells as it shows them, which the document tab draws as a grid.
+    grid: Grid | None = None
 
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")

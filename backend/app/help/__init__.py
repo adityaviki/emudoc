@@ -138,8 +138,8 @@ def _values(settings: Settings) -> dict[str, str]:
             else ""
         ),
         "views": (
-            " A Word file, a presentation, a spreadsheet, an RTF or an HTML file opens as it "
-            "looks, page by page; Original and Text above it switch to its text, with its outline "
+            " A Word file, a presentation, an RTF or an HTML file opens as it looks, page by "
+            "page; Original and Text above it switch to its text, with its outline "
             "beside it, where a passage an answer cites is marked: a citation opens there."
             if parse_converter_url(settings.converter_url)
             else ""
