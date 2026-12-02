@@ -4,6 +4,7 @@
 
 import type { Outsider } from '../api.ts'
 import { useSignOut } from '../auth.ts'
+import { Logo } from '../components/Logo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { Button } from '../components/ui.tsx'
 import { AuthCard } from './shared.tsx'
@@ -18,7 +19,7 @@ export function NoAccess({ me }: { me: Outsider }) {
       </div>
       <main className="flex flex-1 flex-col items-center px-4 pt-6 pb-16 sm:pt-12">
         <div className="mb-6 flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-7" />
+          <Logo className="size-7" />
           Emudoc
         </div>
         <AuthCard

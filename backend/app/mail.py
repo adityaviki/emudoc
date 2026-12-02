@@ -128,10 +128,10 @@ def _line(block: Block) -> str:
     return block.url if isinstance(block, Link) else block
 
 
-# Ink on Paper, the button in Beak (emudoc-logo-kit); tables and inline styles, since mail
-# programs drop a style sheet and many ignore anything else.
+# Ink on Paper (emudoc-logo-kit), the button in the screens' Blue; tables and inline styles,
+# since mail programs drop a style sheet and many ignore anything else.
 _INK = "#14161C"
-_BEAK = "#3A4BE0"
+_BLUE = "#3A4BE0"
 _PAPER = "#F4F3EF"
 _MUTED = "#5A5D66"
 _PARAGRAPH = "margin:0 0 16px;"
@@ -161,13 +161,13 @@ def _html(block: Block, small: bool = False) -> str:
         return f'<p style="{_SMALL if small else _PARAGRAPH}">{text}</p>'
     url, label = html.escape(block.url), html.escape(block.label)
     if small:
-        return f'<p style="{_SMALL}"><a href="{url}" style="color:{_BEAK};">{label}</a></p>'
+        return f'<p style="{_SMALL}"><a href="{url}" style="color:{_BLUE};">{label}</a></p>'
     return (
         f'<p style="margin:8px 0 12px;"><a href="{url}" style="display:inline-block;'
-        f"background:{_BEAK};color:#FFFFFF;text-decoration:none;padding:12px 20px;"
+        f"background:{_BLUE};color:#FFFFFF;text-decoration:none;padding:12px 20px;"
         f'border-radius:6px;font-weight:600;">{label}</a></p>'
         f'<p style="{_SMALL}word-break:break-all;">Or copy this address into your browser: '
-        f'<a href="{url}" style="color:{_BEAK};">{url}</a></p>'
+        f'<a href="{url}" style="color:{_BLUE};">{url}</a></p>'
     )
 
 

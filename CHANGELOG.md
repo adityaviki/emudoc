@@ -16,6 +16,9 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Emudoc shows its logo, the emu with an orange beak, in the browser's tab, the top bar, the
+  sign-in pages and a share link's page, where a plain document icon stood. In the dark theme the
+  emu turns light.
 - "Who sees it" on a project's card now opens in a dialog over the page, rather than in a panel
   at the top of the projects, out of sight of the card you clicked. Escape or Cancel closes it,
   and a long list of members scrolls inside it.

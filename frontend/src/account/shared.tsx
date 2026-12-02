@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, Outlet } from 'react-router'
 import { oauthStartUrl } from '../api.ts'
+import { Logo } from '../components/Logo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { InputField } from '../components/ui.tsx'
 import type { InputFieldProps } from '../components/ui.tsx'
@@ -20,7 +21,7 @@ export function AuthLayout() {
       </div>
       <main className="flex flex-1 flex-col items-center px-4 pt-6 pb-10 sm:pt-12">
         <Link to="/" className="mb-6 flex items-center gap-2 rounded-md text-lg font-semibold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-7" />
+          <Logo className="size-7" />
           Emudoc
         </Link>
         <Outlet />
