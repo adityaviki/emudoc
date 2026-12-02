@@ -69,11 +69,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
-- The self-hosting guide moved from `deploying.md` to
-  [`docs/self-hosting/`](docs/self-hosting/README.md), and was rewritten to be shorter and
-  easier to follow: a page per topic (the install, the models, the proxy, sign-in, mail,
-  backups, logs, metrics and alerts, the runbooks), and every setting on a page of its own. The
-  docs for working on Emudoc moved to `docs/development/`.
+- The self-hosting guide moved from `deploying.md` to `docs/self-hosting/`, and was rewritten
+  to be shorter and easier to follow: a page per topic (the install, the models, the proxy,
+  sign-in, mail, backups, logs, metrics and alerts, the runbooks), and every setting on a page
+  of its own. The docs for working on Emudoc moved to `docs/development/`.
 - The page's own routes for My files went: a member's own files and folders are changed through
   the routes the project's documents and folders take (`/api/documents/…`, `/api/folders/…`),
   which a viewer may use on their own alone. What stays of `/api/my-files` (an upload into My
