@@ -47,8 +47,11 @@ reference, mode, compose = sys.argv[1], sys.argv[2], sys.argv[3:]
 # The same file on a CPU embeds the same text to 0.99999 or closer from one build to another
 # (nomic-embed-text v1.5's on llama.cpp and on Ollama agreed to 0.999999), and EmbeddingGemma at
 # 8 bits here and at 16 in Ollama to 0.9992; a changed tokenizer, pooling, projection or
-# normalisation is far below.
-MIN_COSINE = 0.9999
+# normalisation is far below. The same build on GitHub's runners of another CPU, whose
+# instructions llama.cpp picks its kernels by, came to 0.9995 (2026-11-14, 11-27 and 12-02,
+# a pull request's run red and main's of the same commit at 1.0), as close as the stored vectors
+# need: search ranks by them alone.
+MIN_COSINE = 0.999
 TOO_LONG = "exceed_context_size_error"
 
 
