@@ -16,11 +16,11 @@
 # does; Dependabot proposes the new digest when the tag is rebuilt (.github/dependabot.yml), and
 # the Audit workflow builds the image every day and fails on a fixed vulnerability in it. One
 # Python for the two stages below, since the environment one builds runs on the other's.
-FROM python:3.13-slim-trixie@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS base
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
 
 # The frontend's build is the same files on every platform, so it runs on the builder's own
 # (BUILDPLATFORM), never emulated, when the image is built for amd64 and arm64 together.
-FROM --platform=$BUILDPLATFORM node:24-slim@sha256:01d566e8d94d8c619591d78652babfccd3c6992a3dffa9ed5ab39e11cf6c70e9 AS frontend
+FROM --platform=$BUILDPLATFORM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS frontend
 RUN npm install --global pnpm@11.2.2
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
