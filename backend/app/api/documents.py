@@ -74,7 +74,7 @@ from app.models import (
 )
 from app.my_files import KINDS, audit_own, delete_file
 from app.notices import NOT_INDEXED, record_upload, settle_upload
-from app.parsing import IMAGE_TYPES, PAGE_TYPES, FileTooLarge
+from app.parsing import IMAGE_TYPES, PAGE_TYPES, SCAN_TYPES, FileTooLarge
 from app.parsing.images import open_image
 from app.ratelimit import UPLOADS
 from app.recents import RECENT
@@ -91,6 +91,7 @@ from app.schemas import (
     DocumentsReprocessIn,
     DocumentsReprocessOut,
     FactOut,
+    PageTextOut,
     PassageOut,
     SectionOut,
     SortOrder,
@@ -841,6 +842,35 @@ async def page_response(
     return storage.response(key, media_type="image/png")
 
 
+@router.get("/documents/{document_id}/pages/{page}/text", response_model=PageTextOut)
+async def page_text(
+    document: DocumentDep, page: int, request: Request, services: ServicesDep, session: SessionDep
+) -> dict:
+    """A drawn page's text where it is drawn, for the pane to lay over the page's image: the
+    PDF's own text, or the text of the view of a document shown as it looks; none for a scan,
+    whose file holds no text, which the pane covers with the text its reading found."""
+    return await page_text_response(request, session, services.storage, document, page)
+
+
+async def page_text_response(
+    request: Request, session: Session, storage: Storage, document: Document, page: int
+) -> dict:
+    """A page's text as `page_text` sends it; a share link's pages too (app/api/share_links.py).
+    Read again each time, which takes a child a few milliseconds, rather than kept: nothing to
+    sweep, and nothing to drop with a version's drawings. Charged to nobody, as nothing is
+    drawn."""
+    drawn = drawn_from(document)
+    if drawn is None:
+        raise HTTPException(404, NO_PAGES)
+    source, pages = drawn
+    if not 1 <= page <= pages:
+        raise HTTPException(404, "No such page")
+    _scanned(document)
+    if document.mime_type in SCAN_TYPES.values():
+        return {"size": None, "runs": []}
+    return await _drawn(request, session, partial(_read_text, storage, source, page))
+
+
 def drawn_from(document: Document) -> tuple[str, int] | None:
     """The file a document's pages are drawn from, by its key, and how many pages it has: a
     PDF's or a scan's own, or the view of a Word, PowerPoint or Excel file once it is made
@@ -895,10 +925,11 @@ async def thumbnail(
     return storage.response(document.thumbnail_key, media_type="image/png")
 
 
-async def _drawn(request: Request, session: Session, draw: Callable[[], None]) -> None:
-    """Run `draw`, which draws an image and keeps it, in one of the threads the API keeps for
-    drawing (`app.state.drawing`, RENDER_PROCESSES of them), so that the requests waiting for a
-    page hold none of the threads every other route runs in.
+async def _drawn[T](request: Request, session: Session, draw: Callable[[], T]) -> T:
+    """Run `draw`, which draws an image and keeps it or reads a page's text, in one of the
+    threads the API keeps for drawing (`app.state.drawing`, RENDER_PROCESSES of them), so that
+    the requests waiting for a page hold none of the threads every other route runs in, and
+    return what it returns.
 
     The request's session gives its connection back first: a member scrolling through a long
     scan asks for more pages than are drawn at once, and each request waiting for its turn held
@@ -907,7 +938,7 @@ async def _drawn(request: Request, session: Session, draw: Callable[[], None]) -
     """
     await to_thread.run_sync(session.commit)
     try:
-        await to_thread.run_sync(draw, limiter=request.app.state.drawing)
+        return await to_thread.run_sync(draw, limiter=request.app.state.drawing)
     except FileNotFoundError:
         raise HTTPException(404, MISSING_FILE) from None
     except RenderError as error:
@@ -921,6 +952,12 @@ def _draw_page(storage: Storage, source: str, page: int, key: str) -> None:
     # each page would otherwise download the whole original again.
     with storage.kept(source) as original:
         storage.put(key, renderer().render(original, page, purpose=FOR_PANE), "image/png")
+
+
+def _read_text(storage: Storage, source: str, page: int) -> dict:
+    # Kept, as a page's drawing is: its image is asked for beside it.
+    with storage.kept(source) as original:
+        return renderer().text(original, page)
 
 
 def _draw_thumbnail(storage: Storage, document: Document) -> None:

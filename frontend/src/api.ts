@@ -395,6 +395,20 @@ export interface DocumentContent {
   view_page_sizes: [number, number][]
 }
 
+/** One run of a page's text: [x0, top, x1, bottom, text, eol], in points from the drawn page's top left. */
+export type TextRun = [number, number, number, number, string, boolean]
+
+/**
+ * A drawn page's text where it is drawn (backend/app/parsing/render.py, `text`), laid over its image so that it
+ * selects and copies as it reads (src/pageText.ts): the page's size, which the runs are placed in, null for a scan,
+ * whose file holds no text; each run upright characters of one line, cut at a wide gap, and whether the line ends
+ * after it.
+ */
+export interface PageText {
+  size: [number, number] | null
+  runs: TextRun[]
+}
+
 export interface Passage {
   id: number
   document_id: number
@@ -2103,6 +2117,8 @@ export const api = {
     request<DocumentsReprocessed>(`/projects/${projectId}/documents/reprocess`, json('POST', { document_ids: documentIds, from_stage: fromStage })),
   outline: (id: number) => request<Section[]>(`/documents/${id}/outline`),
   content: (id: number) => request<DocumentContent>(`/documents/${id}/content`),
+  /** A drawn page's text, by its path (`pageTextPath`, `sharedPageTextPath`): a 404 for a page with none to draw. */
+  pageText: (path: string) => request<PageText>(path),
   versions: (id: number) => request<DocumentVersion[]>(`/documents/${id}/versions`),
   /** Give the document a new file, which it reads in the earlier one's place. */
   uploadVersion: (id: number, file: File) => {
@@ -2177,6 +2193,9 @@ export const pageImageUrl = (documentId: number, page: number) =>
 /** A share link's file and pages, which its view's cookie reaches. */
 export const sharedFileUrl = (linkId: number) => `/api/shared/${linkId}/file`
 export const sharedPageUrl = (linkId: number, page: number) => `/api/shared/${linkId}/pages/${page}.png`
+/** Where `api.pageText` asks for a page's text: a member's document's, and a share link's. */
+export const pageTextPath = (documentId: number, page: number) => `/documents/${documentId}/pages/${page}/text`
+export const sharedPageTextPath = (linkId: number, page: number) => `/shared/${linkId}/pages/${page}/text`
 
 /**
  * The file types the backend indexes (backend/app/parsing/__init__.py), for upload inputs, and the files the page's upload

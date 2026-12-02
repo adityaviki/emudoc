@@ -470,6 +470,18 @@ class DocumentContent(BaseModel):
     view_page_sizes: list[list[float]] = []
 
 
+class PageTextOut(BaseModel):
+    """A drawn page's text where it is drawn (`text` in app/parsing/render.py), which the pane
+    lays over the page's image so that it selects and copies as it reads."""
+
+    # The drawn page's [width, height] in points, which the runs are placed in; null for a scan,
+    # whose file holds no text.
+    size: tuple[float, float] | None
+    # [x0, top, x1, bottom, text, eol] each, in points from the page's top left: the upright
+    # characters of one line, cut at a wide gap, and whether the line ends after them.
+    runs: list[tuple[float, float, float, float, str, bool]]
+
+
 class PassageOut(BaseModel):
     id: int
     document_id: int

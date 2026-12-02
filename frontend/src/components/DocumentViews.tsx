@@ -2,10 +2,13 @@
 // over them, a spreadsheet's sheets, and an image. The document tab shows a member's (workspace/DocumentTab.tsx), and
 // a share link's page its visitor's (shared/SharedPage.tsx), each giving where its files are.
 
-import { Fragment, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { api } from '../api.ts'
 import type { Block, DocumentContent } from '../api.ts'
 import { parsePipeTable } from '../format.ts'
+import { canvasMeasure, layRuns } from '../pageText.ts'
 import { PipeTable } from './Markdown.tsx'
 
 /** The blocks to highlight and scroll to; `end` is exclusive. */
@@ -80,64 +83,140 @@ function BlockBody({ block }: { block: Block }) {
 interface PagesViewProps {
   /** Where the image of a page is, by its number from 1. */
   pageUrl: (page: number) => string
+  /** Where `api.pageText` asks for a page's text, by its number; without it, the blocks' text alone lies over the pages. */
+  textPath?: (page: number) => string
   content: DocumentContent
   focus: BlockFocus | null
 }
 
 /**
- * The rendered pages. Each block's text lies invisibly over its place on the page, so the text
- * can be selected, copied and found; the focused blocks are marked where they sit. Printed, each
- * page is a sheet of its own, as large as the sheet holds it.
+ * The rendered pages. Each page's own text lies invisibly over it where it is drawn (src/pageText.ts), a span a line,
+ * so that it can be selected, copied and found as it reads; until a page's text comes, and on a page whose file holds
+ * none (a scan), each block's text lies over its place instead. The focused blocks are marked where they sit. Printed,
+ * each page is a sheet of its own, as large as the sheet holds it.
  */
-export function PagesView({ pageUrl, content, focus }: PagesViewProps) {
+export function PagesView({ pageUrl, textPath, content, focus }: PagesViewProps) {
   return (
     <div className="space-y-5 bg-sunken p-5 print:space-y-0 print:bg-transparent print:p-0">
       {content.page_sizes.map(([width, height], index) => {
         const page = index + 1
-        const placed = content.blocks.filter((block) => block.page === page && block.bbox)
         return (
-          <div
+          <Page
             key={page}
-            id={`page-${page}`}
-            // Printed, no wider than the sheet's width or than its height allows: vh is the sheet's in print.
-            className="relative mx-auto max-w-3xl overflow-hidden rounded-md bg-white shadow-md shadow-ink/8 ring-1 ring-ink/8 @container print:w-[min(100%,100vh*var(--page-ratio))] print:break-inside-avoid print:break-after-page print:rounded-none print:shadow-none print:ring-0 print:last:break-after-auto"
-            style={{ aspectRatio: `${width} / ${height}`, '--page-ratio': width / height } as CSSProperties}
-          >
-            <img
-              src={pageUrl(page)}
-              alt={`Page ${page}`}
-              loading="lazy"
-              draggable={false}
-              className="size-full select-none"
-            />
-            {placed.map((block) => {
-              const [x0, top, x1, bottom] = block.bbox!
-              const box = {
-                left: `${(x0 / width) * 100}%`,
-                top: `${(top / height) * 100}%`,
-                width: `${((x1 - x0) / width) * 100}%`,
-                height: `${((bottom - top) / height) * 100}%`,
-              }
-              return (
-                <Fragment key={block.ordinal}>
-                  <span
-                    className="page-text"
-                    // Sized in container units so the text scales with the page.
-                    style={{ ...box, fontSize: `${(fitFontSize(block.text, x1 - x0, bottom - top) / width) * 100}cqw` }}
-                  >
-                    {block.text}
-                  </span>
-                  {inFocus(block, focus) && (
-                    <div className="pointer-events-none absolute rounded-sm bg-amber-300/45 mix-blend-multiply print-exact" style={box} />
-                  )}
-                </Fragment>
-              )
-            })}
-          </div>
+            page={page}
+            width={width}
+            height={height}
+            src={pageUrl(page)}
+            textPath={textPath?.(page)}
+            placed={content.blocks.filter((block) => block.page === page && block.bbox)}
+            focus={focus}
+          />
         )
       })}
     </div>
   )
+}
+
+interface PageProps {
+  page: number
+  width: number
+  height: number
+  src: string
+  textPath: string | undefined
+  /** The blocks with a place on this page. */
+  placed: Block[]
+  focus: BlockFocus | null
+}
+
+function Page({ page, width, height, src, textPath, placed, focus }: PageProps) {
+  const ref = useRef<HTMLDivElement>(null)
+  const near = useNear(ref)
+  const text = useQuery({
+    // The page's size tells a new version's page from the last one's, whose path is the same.
+    queryKey: ['page-text', textPath, width, height],
+    queryFn: () => api.pageText(textPath!),
+    enabled: near && textPath != null,
+    staleTime: Infinity,
+  })
+  const runs = useMemo(() => (text.data ? layRuns(text.data, canvasMeasure) : []), [text.data])
+  const boxOf = ([x0, top, x1, bottom]: number[]) => ({
+    left: `${(x0 / width) * 100}%`,
+    top: `${(top / height) * 100}%`,
+    width: `${((x1 - x0) / width) * 100}%`,
+    height: `${((bottom - top) / height) * 100}%`,
+  })
+  return (
+    <div
+      ref={ref}
+      id={`page-${page}`}
+      // Printed, no wider than the sheet's width or than its height allows: vh is the sheet's in print.
+      className="relative mx-auto max-w-3xl overflow-hidden rounded-md bg-white shadow-md shadow-ink/8 ring-1 ring-ink/8 @container print:w-[min(100%,100vh*var(--page-ratio))] print:break-inside-avoid print:break-after-page print:rounded-none print:shadow-none print:ring-0 print:last:break-after-auto"
+      style={{ aspectRatio: `${width} / ${height}`, '--page-ratio': width / height } as CSSProperties}
+    >
+      <img src={src} alt={`Page ${page}`} loading="lazy" draggable={false} className="size-full select-none" />
+      {runs.length > 0 ? (
+        <div className="page-runs absolute inset-0">
+          {runs.map((run, index) => (
+            <Fragment key={index}>
+              <span
+                // Sized in container units so the text scales with the page; stretched to the run's width.
+                style={{ left: `${run.left}%`, top: `${run.top}%`, fontSize: `${run.fontSize}cqw`, transform: `scaleX(${run.stretch})` }}
+              >
+                {run.eol ? run.text : `${run.text} `}
+              </span>
+              {run.eol && <br />}
+            </Fragment>
+          ))}
+        </div>
+      ) : (
+        placed.map((block) => {
+          const [x0, top, x1, bottom] = block.bbox!
+          return (
+            <span
+              key={block.ordinal}
+              className="page-text"
+              style={{ ...boxOf(block.bbox!), fontSize: `${(fitFontSize(block.text, x1 - x0, bottom - top) / width) * 100}cqw` }}
+            >
+              {block.text}
+            </span>
+          )
+        })
+      )}
+      {placed
+        .filter((block) => inFocus(block, focus))
+        .map((block) => (
+          <div key={block.ordinal} className="pointer-events-none absolute rounded-sm bg-amber-300/45 mix-blend-multiply print-exact" style={boxOf(block.bbox!)} />
+        ))}
+    </div>
+  )
+}
+
+/**
+ * Whether the element has come near its scrolling parent's view, within a few screens ahead, and stays so once it has:
+ * a page's text is asked for as the page comes, not every page's at once. Where the browser has no observer, at once.
+ */
+function useNear(ref: RefObject<HTMLElement | null>): boolean {
+  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const element = ref.current
+    if (near || !element) return
+    // The pane's own scroller, whose edges clip what the window would see; the window where the page itself scrolls.
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setNear(true)
+    }, { root: scrollingParent(element), rootMargin: '200% 0px' })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [near, ref])
+  return near
+}
+
+function scrollingParent(element: HTMLElement): HTMLElement | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent
+  }
+  return null
 }
 
 /**

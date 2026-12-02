@@ -129,6 +129,9 @@ sources the image's files name.
 
 The API and the worker each keep `RENDER_PROCESSES` child processes that draw one page at a time.
 A page of text takes about 50 ms. A member scrolling through a long PDF slows no other request.
+The same children read each page's text where it is drawn, which the pane lays over the image so
+that it selects and copies as it reads: a few milliseconds a page, kept nowhere, and counted by
+no metric.
 
 | Setting | Default | What |
 | --- | --- | --- |

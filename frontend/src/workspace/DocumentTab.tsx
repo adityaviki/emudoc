@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, History, Link2, ListChecks, ListTree, Lock, PenLine, Printer, StickyNote, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { api, fileUrl, hasPages, hasView, isImage, isSheet, mayChange, pageImageUrl, pageLabel, sectionPath } from '../api.ts'
+import { api, fileUrl, hasPages, hasView, isImage, isSheet, mayChange, pageImageUrl, pageLabel, pageTextPath, sectionPath } from '../api.ts'
 import type { Document, Section } from '../api.ts'
 import { useMe } from '../auth.ts'
 import { noteKey } from '../details.ts'
@@ -305,11 +305,11 @@ export function DocumentTab({ document, focus, onClearFocus }: DocumentTabProps)
           </div>
         ) : viewShown ? (
           <Scrolled label={`Pages of ${document.filename}`} className="min-h-0 flex-1 overflow-y-auto">
-            <PagesView pageUrl={(page) => pageImageUrl(document.id, page)} content={viewContent(viewPages)} focus={null} />
+            <PagesView pageUrl={(page) => pageImageUrl(document.id, page)} textPath={(page) => pageTextPath(document.id, page)} content={viewContent(viewPages)} focus={null} />
           </Scrolled>
         ) : pages ? (
           <Scrolled label={`Pages of ${document.filename}`} className="min-h-0 flex-1 overflow-y-auto">
-            <PagesView pageUrl={(page) => pageImageUrl(document.id, page)} content={content.data} focus={blockFocus} />
+            <PagesView pageUrl={(page) => pageImageUrl(document.id, page)} textPath={(page) => pageTextPath(document.id, page)} content={content.data} focus={blockFocus} />
           </Scrolled>
         ) : isImage(document) ? (
           <Scrolled label={`Text of ${document.filename}`} className="min-h-0 flex-1 overflow-y-auto">

@@ -79,7 +79,10 @@ without them is "Partly indexed": found by its words, finished later by "Index t
 parser runs in a child process with a time and a memory limit, so a hostile or huge file stops
 that process alone; a long PDF is read in parts. Scanned pages and images are transcribed by the
 indexing model. Pages are drawn by pdfium in child processes of their own
-(`backend/app/rendering.py`), a few ahead and the rest as they are opened.
+(`backend/app/rendering.py`), a few ahead and the rest as they are opened. The same children read
+a page's text where it is drawn, a run a line (`text` in `backend/app/parsing/render.py`), which
+the document pane lays over the page's image so that it selects and copies as it reads
+(`frontend/src/pageText.ts`).
 
 The stages build three indexes:
 

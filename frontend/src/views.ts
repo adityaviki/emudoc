@@ -13,5 +13,5 @@ export const SHOWN_CHOICES: { value: Shown; label: string; icon: LucideIcon }[] 
   { value: 'text', label: 'Text', icon: AlignLeft },
 ]
 
-/** What the pages view is given of a document's view: its pages' sizes, and no text, which has no place on them. */
+/** What the pages view is given of a document's view: its pages' sizes, and no blocks, which have no place on them; each page's own text comes as it is drawn. */
 export const viewContent = (sizes: [number, number][]): DocumentContent => ({ blocks: [], page_sizes: sizes, view_page_sizes: [] })

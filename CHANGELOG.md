@@ -17,6 +17,11 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- Text on a PDF's pages selects and copies as it reads: the highlight follows the words on the
+  page, a copy keeps its lines and a table's cells apart, and the browser's find lands on the
+  words. The pages of a Word or PowerPoint file shown as it looks select and copy the same way,
+  where nothing on them could be selected before. A scanned page keeps the text its reading
+  found.
 - Emudoc shows its logo, the emu with an orange beak, in the browser's tab, the top bar, the
   sign-in pages and a share link's page, where a plain document icon stood. In the dark theme the
   emu turns light.

@@ -175,6 +175,7 @@ def reads(w: World) -> list[Route]:
         ("GET", f"/api/documents/{w.document_id}", {}),
         ("GET", f"/api/documents/{w.document_id}/file", {}),
         ("GET", f"/api/documents/{w.document_id}/pages/1.png", {}),
+        ("GET", f"/api/documents/{w.document_id}/pages/1/text", {}),
         ("GET", f"/api/documents/{w.document_id}/thumbnail.png", {}),
         ("GET", f"/api/documents/{w.document_id}/outline", {}),
         ("GET", f"/api/documents/{w.document_id}/content", {}),

@@ -21,22 +21,28 @@ parent writes one request a line on stdin, as JSON (`path`, `page`, `scale`, `ed
 this process. A request with `measure` (and `path` and `seconds`) asks for the size of each of
 a PDF's pages instead, `{"sizes": [[width, height], …]}` in points with no bytes after it: the
 pages of the PDF the converter made of an Office file (app/conversion.py), which the parent
-must not open with pdfium itself. It ends when stdin ends, which it does when the parent closes
+must not open with pdfium itself. A request with `text` (and `path`, `page` and `seconds`) asks
+for the text of one page where it is drawn, `{"size": [width, height], "runs": […]}` with no
+bytes after it (`text`), which the document pane lays over the page's image so that it selects
+and copies as it reads. It ends when stdin ends, which it does when the parent closes
 it or is gone, and with OUT_OF_MEMORY when a page needs more than the cap. The file's path comes
 in a request, never on the command line, which every user of the machine can read.
 """
 
 import argparse
+import ctypes
 import io
 import json
 import math
 import os
 import resource
 import sys
+import unicodedata
 import warnings
 from pathlib import Path
 
 import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_c
 
 from app.errors import described
 from app.parsing.images import check_pixels, open_image
@@ -66,6 +72,23 @@ UNDRAWABLE_SCAN = (
 
 # What a PDF whose pages cannot be counted is told by.
 UNMEASURABLE = "The PDF could not be read: it is damaged in a way the viewer cannot read past."
+
+# A page's text, as `text` gives it: runs of characters on one line, each where it is drawn.
+# A gap between two characters of a line wider than this many times the line's height starts a
+# run of its own (a table's columns, a date set right of a heading), so that a run's glyphs can
+# be stretched to its width without drifting off the ones drawn.
+RUN_GAP = 1.0
+# How far a character's direction may turn from the page's horizontal, as dy over dx, and still
+# be read as upright; text turned further (a label up a chart's axis) is left out.
+UPRIGHT = 0.1
+# The points of the page are mapped to where they are drawn through pdfium at this many device
+# units a point, since it answers in whole units.
+DEVICE_SCALE = 64
+# Characters a font draws as one glyph, written out as the letters they join, as a copy wants
+# them.
+LIGATURES = {chr(code): unicodedata.normalize("NFKC", chr(code)) for code in range(0xFB00, 0xFB07)}
+# pdfium's mark for a hyphen at the end of a line, which the page draws as one.
+LINE_END_HYPHEN = 0x02
 
 
 class NoSuchPage(Exception):
@@ -122,6 +145,128 @@ def measure(path: Path) -> list[list[float]]:
         pdf.close()
 
 
+def text(path: Path, page_number: int) -> dict:
+    """The text of page `page_number` (1-based) where it is drawn: `{"size": [width, height],
+    "runs": [[x0, top, x1, bottom, text, eol], …]}`, in points from the drawn page's top left,
+    its rotation and crop box applied as `draw` applies them, rounded to 2. A run is upright
+    characters of one line in the order the page holds them, cut where pdfium ends a line or a
+    gap is wider than RUN_GAP lines, its text trimmed; `eol` is true when its line ends after
+    it. A file that is not a PDF is a scan, whose text no file holds: no size and no runs."""
+    with path.open("rb") as file:
+        if b"%PDF-" not in file.read(PDF_HEADER_WINDOW):
+            return {"size": None, "runs": []}
+    pdf = pdfium.PdfDocument(str(path))
+    try:
+        if not 1 <= page_number <= len(pdf):
+            raise NoSuchPage(f"This PDF has no page {page_number}.")
+        page = pdf[page_number - 1]
+        try:
+            width, height = page.get_size()
+            textpage = page.get_textpage()
+            try:
+                runs = _runs(textpage, _shown(page, width, height))
+            finally:
+                textpage.close()
+        finally:
+            page.close()
+    finally:
+        pdf.close()
+    return {"size": [round(width, 2), round(height, 2)], "runs": runs}
+
+
+def _shown(page: pdfium.PdfPage, width: float, height: float) -> tuple[float, ...]:
+    """The affine map (a, b, c, d, e, f) from the page's own space to where `draw` draws it, in
+    points from the top left: x' = a·x + c·y + e, y' = b·x + d·y + f. pdfium's own, read off
+    three points, so that the rotation and the crop box are its."""
+    size_x, size_y = round(width * DEVICE_SCALE), round(height * DEVICE_SCALE)
+    device_x, device_y = ctypes.c_int(), ctypes.c_int()
+
+    def mapped(x: float, y: float) -> tuple[float, float]:
+        pdfium_c.FPDF_PageToDevice(page.raw, 0, 0, size_x, size_y, 0, x, y, device_x, device_y)
+        return device_x.value / DEVICE_SCALE, device_y.value / DEVICE_SCALE
+
+    span = 1000.0
+    e, f = mapped(0, 0)
+    right, down = mapped(span, 0), mapped(0, span)
+    return (
+        (right[0] - e) / span,
+        (right[1] - f) / span,
+        (down[0] - e) / span,
+        (down[1] - f) / span,
+        e,
+        f,
+    )
+
+
+def _runs(textpage: pdfium.PdfTextPage, shown: tuple[float, ...]) -> list[list]:
+    """The runs of `text`, from the characters of `textpage` and their loose boxes (the font's
+    ascent to its descent, the same height for every letter of a line, where the tight ones
+    would cut a line at each quote mark), mapped by `shown`."""
+    a, b, c, d, e, f = shown
+    raw = textpage.raw
+    box = pdfium_c.FS_RECTF()
+    matrix = pdfium_c.FS_MATRIX()
+    runs: list[list] = []
+    run: list | None = None  # x0, top, x1, bottom, characters
+    spaced = False
+
+    def close(eol: bool) -> None:
+        nonlocal run
+        if run is not None:
+            words = "".join(run[4]).strip()
+            if words:
+                runs.append([*(round(value, 2) for value in run[:4]), words, eol])
+            elif eol and runs:
+                runs[-1][5] = True
+        elif eol and runs:
+            runs[-1][5] = True
+        run = None
+
+    for index in range(textpage.count_chars()):
+        code = pdfium_c.FPDFText_GetUnicode(raw, index)
+        if code in (0x0D, 0x0A):
+            close(eol=True)
+            spaced = False
+            continue
+        if code == LINE_END_HYPHEN:
+            char = "-"
+        elif code < 0x20 or code in (0xFFFE, 0xFFFF) or chr(code).isspace():
+            spaced = run is not None
+            continue
+        else:
+            char = LIGATURES.get(chr(code), chr(code))
+        if not pdfium_c.FPDFText_GetLooseCharBox(raw, index, box):
+            continue
+        pdfium_c.FPDFText_GetMatrix(raw, index, matrix)
+        across = a * matrix.a + c * matrix.b
+        down = b * matrix.a + d * matrix.b
+        if across <= 0 or abs(down) > UPRIGHT * across:
+            close(eol=False)
+            spaced = False
+            continue
+        xs = (a * box.left + c * box.bottom + e, a * box.right + c * box.top + e)
+        ys = (b * box.left + d * box.bottom + f, b * box.right + d * box.top + f)
+        x0, x1, top, bottom = min(xs), max(xs), min(ys), max(ys)
+        if run is not None:
+            line = max(run[3] - run[1], bottom - top, 0.1)
+            overlap = min(run[3], bottom) - max(run[1], top)
+            beside = overlap >= 0.5 * min(run[3] - run[1], bottom - top)
+            if not beside or x0 < run[2] - 0.5 * line or x0 - run[2] > RUN_GAP * line:
+                close(eol=not beside)
+                spaced = False
+        if run is None:
+            run = [x0, top, x1, bottom, [char]]
+        else:
+            if spaced:
+                run[4].append(" ")
+            run[4].append(char)
+            run[0], run[1] = min(run[0], x0), min(run[1], top)
+            run[2], run[3] = max(run[2], x1), max(run[3], bottom)
+        spaced = False
+    close(eol=True)
+    return runs
+
+
 def draw_scan(path: Path, page_number: int, edge: int) -> bytes:
     """Frame `page_number` (1-based) of a TIFF or a HEIC as a PNG, upright, at its own size or
     shrunk to `edge` pixels on its longer side. Raises `FileTooLarge` for a frame over the
@@ -168,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             if measuring:
                 reply: dict = {"sizes": measure(Path(request["path"]))}
+            elif request.get("text"):
+                reply = text(Path(request["path"]), request["page"])
             else:
                 path = Path(request["path"])
                 body = draw(path, request["page"], request["scale"], request["edge"])
