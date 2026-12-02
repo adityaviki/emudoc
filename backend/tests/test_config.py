@@ -504,7 +504,7 @@ def test_production_sends_nothing_off_its_own_network_unencrypted(
         "EMBEDDING_BASE_URL sends every passage as it is indexed and every search to " in lines[2]
     )
     assert (
-        "CONVERTER_URL sends every Word, PowerPoint, Excel, RTF and HTML upload and the PDF made "
+        "CONVERTER_URL sends every Word, PowerPoint, RTF and HTML upload and the PDF made "
         "of it to converter.example.com over plain HTTP" in lines[3]
     )
     assert (

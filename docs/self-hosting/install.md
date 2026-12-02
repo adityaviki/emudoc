@@ -42,7 +42,7 @@ each release publishes.
      - `tls`: Caddy answers on ports 80 and 443 with a certificate from Let's Encrypt. Leave it
        out if you run your own proxy ([TLS and the reverse proxy](proxy.md)).
      - `scan`: ClamAV scans every upload.
-     - `office`: Word, PowerPoint and Excel files are shown as they look.
+     - `office`: Word and PowerPoint files are shown as they look.
 
 3. Start it:
 

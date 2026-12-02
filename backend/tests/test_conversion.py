@@ -1,4 +1,4 @@
-"""Word, PowerPoint and Excel files shown as they look: the converter (app/converter.py) with a
+"""Word and PowerPoint files shown as they look: the converter (app/converter.py) with a
 stand-in for LibreOffice, the app's client against it, and the views a document gets
 (app/conversion.py) with a fake converter, as the document pane, the thumbnail and a share link
 ask for their pages."""

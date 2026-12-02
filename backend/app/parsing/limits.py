@@ -62,7 +62,7 @@ from app.parsing import (
     parse_file,
     within_text,
 )
-from app.parsing.types import too_much_text
+from app.parsing.types import Grid, SheetGrid, too_much_text
 
 log = logging.getLogger(__name__)
 
@@ -315,11 +315,47 @@ def _decode(data: dict) -> ParsedDocument:
             page_sizes=[(width, height) for width, height in data["page_sizes"]],
             title=data["title"],
             ocr_pages=list(data["ocr_pages"]),
+            grid=_grid(data.get("grid")),
         )
     except (ValueError, KeyError, TypeError) as error:
         raise ParseError(
             "The parser's reply could not be read. Ask support about this file."
         ) from error
+
+
+def _grid(data: dict | None) -> Grid | None:
+    """A spreadsheet's grid as the child replied it, held to its shape: what the page draws
+    comes from the file, never from the reply's own say."""
+    if data is None:
+        return None
+    return Grid(
+        sheets=[
+            SheetGrid(
+                name=str(sheet["name"]),
+                hidden=bool(sheet["hidden"]),
+                columns=int(sheet["columns"]),
+                widths=[None if width is None else float(width) for width in sheet["widths"]],
+                default_width=None
+                if sheet["default_width"] is None
+                else float(sheet["default_width"]),
+                frozen=int(sheet["frozen"]),
+                merges=[_ints(merge, 4) for merge in sheet["merges"]],
+                hidden_rows=[int(row) for row in sheet["hidden_rows"]],
+                rows=[
+                    (int(number), [str(cell) for cell in cells], str(styles))
+                    for number, cells, styles in sheet["rows"]
+                ],
+            )
+            for sheet in data["sheets"]
+        ],
+        spans=[_ints(span, 4) for span in data["spans"]],
+    )
+
+
+def _ints(values: list, count: int) -> tuple[int, ...]:
+    if len(values) != count:
+        raise ValueError(f"{count} numbers were expected")
+    return tuple(int(value) for value in values)
 
 
 def _log_failure(file: str, code: int | None, err: bytes) -> None:

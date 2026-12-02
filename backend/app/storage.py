@@ -21,7 +21,7 @@ derive from it (`Document.version_prefix`, `Document.storage_prefix`).
 The pages and the thumbnail are a cache: rendered from the original the first time they are
 asked for (a PDF's first pages once it is parsed, app/rendering.py), and removed again once they
 are older than PAGE_IMAGE_DAYS (`sweep_storage` in app/maintenance.py), since a 500-page PDF
-would otherwise stay 500 pictures of a few megabytes each for good. A Word, PowerPoint or Excel
+would otherwise stay 500 pictures of a few megabytes each for good. A Word or PowerPoint
 file's view, the PDF its pages are drawn from (app/conversion.py), is no cache: it stays with
 its version, as the original does. `is_rendered` tells the drawings' keys apart; a listing
 carries each object's age for it. The same walk finds what a delete left behind when the storage

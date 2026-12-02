@@ -53,8 +53,9 @@ To run it some other way:
 
 ## The converter
 
-The converter shows Word files, presentations, spreadsheets, RTF and HTML files as they look,
-page by page. Without it, they are shown by their text.
+The converter shows Word files, presentations, RTF and HTML files as they look, page by page.
+Without it, they are shown by their text. Spreadsheets need no converter: Emudoc shows their
+cells as a grid itself.
 
 With the compose file, add `office` to `COMPOSE_PROFILES` and uncomment the line beside it:
 

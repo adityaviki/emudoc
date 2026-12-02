@@ -10,6 +10,7 @@ from pydantic_ai.messages import TextPart
 from sqlalchemy import select, update
 
 from app.answers import answer
+from app.api.documents import NO_SHEETS
 from app.config import get_settings
 from app.encrypted import CONNECTOR_TOKENS, encrypt
 from app.indexing.pipeline import process_document
@@ -324,6 +325,13 @@ def shows(w: World) -> list[Route]:
     return [("POST", f"/api/documents/{w.document_id}/view", {})]
 
 
+def grids(w: World) -> list[Route]:
+    """A spreadsheet's grid (app/parsing/sheet.py), which is reading too, and which the world's
+    contract, a PDF, has none of: whoever may read it is told so (NO_SHEETS), anyone else that
+    there is no such document."""
+    return [("GET", f"/api/documents/{w.document_id}/sheets", {})]
+
+
 def exports(w: World) -> list[Route]:
     """A project's exports, each its member's alone (test_exports.py): asking for one, which a
     viewer may not, the member's list, and the file."""
@@ -438,6 +446,7 @@ def scoped(w: World) -> list[Route]:
         + chat_trash(w)
         + starts(w)
         + shows(w)
+        + grids(w)
         + exports(w)
         + invitations(w)
         + keys(w)
@@ -589,6 +598,9 @@ def test_a_viewer_can_read_but_not_change(client, world, account, make_account, 
     # nothing (tests/test_conversion.py).
     shown = statuses(client, shows(world))
     assert set(shown.values()) == {409}, shown
+    # And reading a spreadsheet's grid, which the contract has none of.
+    for _, path, _ in grids(world):
+        assert client.get(path).json()["detail"] == NO_SHEETS
 
 
 def test_a_member_can_change_things(client, world, account, make_account, act_as):

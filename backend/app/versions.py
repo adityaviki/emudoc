@@ -298,12 +298,12 @@ def _give(
 
 
 def _discard_drawings(storage: Storage, prefix: str) -> None:
-    """Delete the pages, the thumbnail and the view drawn or made from the earlier file
-    (app/conversion.py), which nothing serves any more. A storage that fails here leaves the
-    drawings for the walk that removes old ones (app/maintenance.py), and the view with the
-    document, whose prefix holds it."""
+    """Delete the pages, the thumbnail, the view and the grid drawn or made from the earlier
+    file (app/conversion.py, app/parsing/sheet.py), which nothing serves any more. A storage
+    that fails here leaves the drawings for the walk that removes old ones (app/maintenance.py),
+    and the view and the grid with the document, whose prefix holds them."""
     try:
         storage.delete_prefix(f"{prefix}pages/")
-        storage.delete([f"{prefix}thumbnail.png", f"{prefix}view.pdf"])
+        storage.delete([f"{prefix}thumbnail.png", f"{prefix}view.pdf", f"{prefix}sheets.json"])
     except StorageError as error:
         log.warning("Could not delete the drawings under %s: %s", prefix, error)

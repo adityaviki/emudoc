@@ -17,6 +17,12 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Users
 
+- A spreadsheet opens as a grid of its cells, as Excel shows it: its sheets as tabs, the column
+  letters and row numbers, dates, amounts and percentages written as the file formats them, and
+  its column widths, merged cells and frozen header rows. Drag across cells or Shift+click to
+  choose them, and Ctrl+C copies them to paste into a spreadsheet as cells. "Find in the sheet"
+  goes to a cell by its text, and the rows of a cited passage are marked. A CSV file opens the
+  same way. A workbook indexed before shows its tables until it is indexed again.
 - Text on a PDF's pages selects and copies as it reads: the highlight follows the words on the
   page, a copy keeps its lines and a table's cells apart, and the browser's find lands on the
   words. The pages of a Word or PowerPoint file shown as it looks select and copy the same way,
@@ -74,6 +80,10 @@ renames Unreleased to its version and day, and a new Unreleased starts above it.
 
 ### Admins
 
+- Workbooks no longer go through the converter to be shown: Emudoc draws their grid itself, so
+  they show as they look without the office profile too. The converter still works out the
+  formulas of the workbooks the agent writes. A workbook indexed before shows its tables until
+  "Index again" reads it once more.
 - Caddy's image waits for its rebuild with Alpine's fixes to BusyBox and OpenSSL; until then
   `deploy/.trivyignore.yaml` says why Caddy reaches neither.
 - The self-hosting guide moved from `deploying.md` to `docs/self-hosting/`, and was rewritten

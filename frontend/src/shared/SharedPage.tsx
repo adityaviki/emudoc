@@ -10,10 +10,11 @@ import { Download, Printer } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLocation } from 'react-router'
-import { ApiError, api, hasPages, isImage, isSheet, sharedFileUrl, sharedPageTextPath, sharedPageUrl, sourceLabel } from '../api.ts'
+import { ApiError, api, hasPages, isImage, isSheet, sharedFileUrl, sharedPageTextPath, sharedPageUrl, sharedSheetsPath, sourceLabel } from '../api.ts'
 import type { SharedAnswer, SharedDocument, Source } from '../api.ts'
 import { AuthCard, PasswordField } from '../account/shared.tsx'
-import { ImagePreview, PagesView, SheetView, TextView } from '../components/DocumentViews.tsx'
+import { ImagePreview, PagesView, TextView } from '../components/DocumentViews.tsx'
+import { SheetPane } from '../components/SheetGrid.tsx'
 import { Logo } from '../components/Logo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { Button, ButtonLink, Chip, Notice, Segmented, Spinner } from '../components/ui.tsx'
@@ -131,10 +132,11 @@ interface SharedViewProps {
 function SharedView({ shared, ended, opening, onOpenAgain }: SharedViewProps) {
   const { link_id: linkId, content } = shared
   usePrintTitle(shared.title || shared.filename)
-  // A Word, PowerPoint or Excel file whose view was made is shown as it looks, with a switch to its text
+  // A Word or PowerPoint file whose view was made is shown as it looks, with a switch to its text
   // (backend/app/conversion.py).
   const [shown, setShown] = useState<Shown>('original')
-  const viewReady = content.view_page_sizes.length > 0
+  // A workbook shows its grid, even one whose view was made before workbooks had one.
+  const viewReady = content.view_page_sizes.length > 0 && !isSheet(shared)
   const viewShown = viewReady && shown === 'original'
   let view
   if (viewShown) {
@@ -149,7 +151,7 @@ function SharedView({ shared, ended, opening, onOpenAgain }: SharedViewProps) {
       </>
     )
   } else if (isSheet(shared)) {
-    view = <SheetView label={`Rows of ${shared.filename}`} blocks={content.blocks} focus={null} />
+    view = <SheetPane path={sharedSheetsPath(linkId)} version={0} label={`Cells of ${shared.filename}`} blocks={content.blocks} focus={null} />
   } else {
     view = <TextView blocks={content.blocks} focus={null} />
   }

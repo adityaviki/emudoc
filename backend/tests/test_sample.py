@@ -84,6 +84,11 @@ def test_the_index_describes_the_files_beside_it_and_holds_together():
                 passage = entry["passages"][fact["passage"]]
                 assert passage["block_start"] <= fact["block_ordinal"] < passage["block_end"]
         assert entry["title"] and entry["doc_type"] and entry["summary"]
+        # A spreadsheet's grid names the rows of each of its blocks; another file has none.
+        if file.name.endswith((".csv", ".xlsx")):
+            assert [span[0] for span in entry["grid"]["spans"]] == list(range(len(blocks)))
+        else:
+            assert entry["grid"] is None
 
 
 def test_a_sign_up_starts_with_the_sample_ready_to_ask_about(
@@ -115,6 +120,12 @@ def test_a_sign_up_starts_with_the_sample_ready_to_ask_about(
         # The file is served, as an upload's is once scanned.
         served = client.get(f"/api/documents/{document['id']}/file")
         assert served.status_code == 200 and served.content == by_name[document["filename"]].data
+        # And a spreadsheet's grid, as its parse kept it.
+        grid = client.get(f"/api/documents/{document['id']}/sheets")
+        if entry["grid"] is None:
+            assert grid.status_code == 404
+        else:
+            assert grid.status_code == 200 and grid.json() == entry["grid"]
 
     contract = documents[0]
     outline = client.get(f"/api/documents/{contract['id']}/outline").json()
@@ -289,6 +300,8 @@ def test_the_builder_writes_the_index_from_the_pipelines_rows(session, monkeypat
         assert entry["sha256"] == shipped[name]["sha256"]
         assert {stage["status"] for stage in entry["stages"].values()} == {"done"}
         assert entry["blocks"] and entry["passages"]
+        # The grid the parse kept, which the parser reads the same from the same file.
+        assert entry["grid"] == shipped[name]["grid"]
         assert all(
             section["summary"].startswith("Summary of section ") for section in entry["sections"]
         )

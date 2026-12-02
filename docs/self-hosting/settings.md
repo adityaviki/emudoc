@@ -102,7 +102,7 @@ A team may run without these. The app starts, and warns about each one at every 
 | `MAX_UPLOAD_FILES` | `100` | | The most files one upload request may carry |
 | `MAX_UPLOAD_REQUEST_MB` | `500` | | The most MB one request's files may add up to |
 | `SCANNER_URL` | none | a warning without, `off` alike | The ClamAV daemon that scans every upload ([Scanning uploads](documents.md#scanning-uploads)) |
-| `CONVERTER_URL` | none | `http://converter:8080` beside the app | The converter that shows Word, PowerPoint, Excel, RTF and HTML documents as they look. Without it they are shown as text ([The converter](documents.md#the-converter)) |
+| `CONVERTER_URL` | none | `http://converter:8080` beside the app | The converter that shows Word, PowerPoint, RTF and HTML documents as they look. Without it they are shown as text ([The converter](documents.md#the-converter)) |
 | `PARSE_TIMEOUT` | `300` | | Seconds a parse may take |
 | `PARSE_MEMORY_MB` | `2048` | | The memory a parse may use, in MB |
 | `PARSE_MAX_PAGES` | `5000` | | The most pages of a PDF or a TIFF, or slides of a presentation |

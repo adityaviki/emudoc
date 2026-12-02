@@ -247,7 +247,8 @@ def test_a_file_is_found_and_read_by_its_member_as_the_projects_documents_are(
 
 def test_a_file_is_shown_as_it_looks(client, session, services, project, sample_pdf):
     services.converter = FakeConverter(sample_pdf)
-    file = kept(client, project["id"], "Budget.xlsx", workbook(("Item", "Cost"), ("Pallets", 40)))
+    # A Word file; a workbook shows its grid instead (tests/test_sheets.py).
+    file = kept(client, project["id"], "Budget.docx", word("Pallets cost 40 euros."))
     page = f"/api/documents/{file['id']}/pages/1.png"
     assert client.get(page).status_code == 404  # no view yet
 
@@ -255,7 +256,7 @@ def test_a_file_is_shown_as_it_looks(client, session, services, project, sample_
     run_conversion(services)
     document = shown(client, file["id"])
     assert document["view_state"] == "ready"
-    assert services.converter.converted == ["xlsx"]
+    assert services.converter.converted == ["docx"]
     drawn = client.get(page)
     assert drawn.status_code == 200
     assert drawn.headers["content-type"] == "image/png"
@@ -268,12 +269,12 @@ def test_a_file_is_shown_as_it_looks(client, session, services, project, sample_
     assert pages == 1  # drawn once, served again from the storage
 
     # A file the converter refused says so, and "Try again" asks again, whatever the role.
-    services.converter.refusal = ConvertError("Not a workbook.", members="Not a workbook.")
-    again = kept(client, project["id"], "Broken.xlsx", workbook(("x",)))
+    services.converter.refusal = ConvertError("Not a document.", members="Not a document.")
+    again = kept(client, project["id"], "Broken.docx", word("x"))
     process_document(again["id"], services)
     run_conversion(services)
     document = shown(client, again["id"])
-    assert (document["view_state"], document["view_error"]) == ("failed", "Not a workbook.")
+    assert (document["view_state"], document["view_error"]) == ("failed", "Not a document.")
     services.converter.refusal = None
     retried = client.post(f"/api/documents/{again['id']}/view")
     assert (retried.status_code, retried.json()["view_state"]) == (200, "queued")

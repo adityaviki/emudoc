@@ -101,7 +101,7 @@ from app.schemas import (
     UploadStatusOut,
 )
 from app.selection import NOT_CHOSEN, chosen_documents
-from app.storage import Storage
+from app.storage import NOT_KEPT, Storage
 from app.trash import trash_document
 from app.uploads import Incoming, take_files
 from app.usage import DOCUMENT, RENDER, record, size_label
@@ -117,6 +117,11 @@ MISSING_FILE = "The original file is missing from the storage"
 NO_PAGES = (
     "Only PDF documents, scans and the documents shown as they look have page images; this one "
     "is shown by its text."
+)
+# Why a document has no grid: another type, or a spreadsheet indexed before grids were kept.
+NO_SHEETS = (
+    "This document has no grid of cells: it is not a spreadsheet, or it was indexed before "
+    'grids were kept. Use "Index again" to see a spreadsheet\'s cells as a grid.'
 )
 NO_THUMBNAIL = (
     "Only PDF documents, scans, images and the documents shown as they look have thumbnails."
@@ -873,7 +878,7 @@ async def page_text_response(
 
 def drawn_from(document: Document) -> tuple[str, int] | None:
     """The file a document's pages are drawn from, by its key, and how many pages it has: a
-    PDF's or a scan's own, or the view of a Word, PowerPoint or Excel file once it is made
+    PDF's or a scan's own, or the view of a Word or PowerPoint file once it is made
     (app/conversion.py), which has no pages of its own; None for a document with none to draw."""
     if document.mime_type in PAGE_TYPES:
         return document.storage_key, document.page_count or 0
@@ -1036,6 +1041,26 @@ def get_content(document: DocumentDep, session: SessionDep):
         page_sizes=document.page_sizes or [],
         view_page_sizes=_view_pages(document),
     )
+
+
+@router.get("/documents/{document_id}/sheets")
+def get_sheets(document: DocumentDep, services: ServicesDep) -> Response:
+    """A spreadsheet's grid: its sheets with each cell as the spreadsheet shows it, and the rows
+    each block came from (app/parsing/sheet.py), which its parse kept beside the file. 404 for
+    a document with none, whose tab shows its tables."""
+    return sheets_response(services.storage, document)
+
+
+def sheets_response(storage: Storage, document: Document) -> Response:
+    """The document's grid as `get_sheets` sends it; a share link's too (app/api/share_links.py).
+    It comes from here rather than from a signed URL, since the page reads it by `fetch`, which
+    a storage of another origin would refuse it."""
+    _scanned(document)
+    try:
+        grid = storage.get(document.sheets_key)
+    except FileNotFoundError:
+        raise HTTPException(404, NO_SHEETS) from None
+    return Response(grid, media_type="application/json", headers=NOT_KEPT)
 
 
 def _view_pages(document: Document) -> list[list[float]]:

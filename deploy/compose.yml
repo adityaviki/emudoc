@@ -27,7 +27,7 @@
 # The profiles, named in COMPOSE_PROFILES in .env or with --profile:
 #   scan     ClamAV, which scans every upload; with SCANNER_URL=clamd://clamav:3310 in .env
 #            (never without the profile: a scanner named and not running holds every upload)
-#   office   the converter, which shows Word, PowerPoint, Excel, RTF and HTML files as they look;
+#   office   the converter, which shows Word, PowerPoint, RTF and HTML files as they look;
 #            with CONVERTER_URL=http://converter:8080
 #   tls      Caddy, which answers on 80 and 443 for APP_URL's name with a certificate from Let's
 #            Encrypt; without it, a proxy of the server's own forwards to 127.0.0.1:8000
@@ -222,8 +222,8 @@ services:
     restart: "no"
 
   # The converter (docs/self-hosting/documents.md, "The converter"), with the office profile: the
-  # image run as a container of its own with LibreOffice, which turns a Word, PowerPoint, Excel, RTF
-  # or HTML upload into the PDF the document pane shows it by. LibreOffice reads every such upload,
+  # image run as a container of its own with LibreOffice, which turns a Word, PowerPoint, RTF or
+  # HTML upload into the PDF the document pane shows it by. LibreOffice reads every such upload,
   # and a document can name files and addresses for it to fetch, so it is given no settings (no
   # env_file), no volume and no network but `converter`, which the worker alone shares and which
   # leads nowhere else. Its limits: --timeout seconds a file, --concurrency at once, --max-mb as

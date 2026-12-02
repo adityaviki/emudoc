@@ -568,7 +568,7 @@ def test_a_sheet_stops_at_the_row_past_the_text_it_may_hold():
     def rows():
         for number in range(1000):
             read.append(number)
-            yield [f"row {number}", "x" * 10]
+            yield sheet._text_row(number, [f"row {number}", "x" * 10])
 
     with pytest.raises(FileTooLarge) as caught:
         sheet._trim(rows(), 0, "This file", max_chars=100)
@@ -577,7 +577,7 @@ def test_a_sheet_stops_at_the_row_past_the_text_it_may_hold():
     assert len(read) == 7
     # The sheets before it count, at the length of their tables.
     with pytest.raises(FileTooLarge):
-        sheet._trim(iter([["a", "b"]]), 0, "This file", max_chars=100, held=99)
+        sheet._trim(iter([sheet._text_row(0, ["a", "b"])]), 0, "This file", max_chars=100, held=99)
 
 
 def test_a_damaged_file_fails_with_the_parsers_error(tmp_path):
