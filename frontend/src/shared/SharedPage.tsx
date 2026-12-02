@@ -14,6 +14,7 @@ import { ApiError, api, hasPages, isImage, isSheet, sharedFileUrl, sharedPageUrl
 import type { SharedAnswer, SharedDocument, Source } from '../api.ts'
 import { AuthCard, PasswordField } from '../account/shared.tsx'
 import { ImagePreview, PagesView, SheetView, TextView } from '../components/DocumentViews.tsx'
+import { Logo } from '../components/Logo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { Button, ButtonLink, Chip, Notice, Segmented, Spinner } from '../components/ui.tsx'
 import { formatDate } from '../format.ts'
@@ -101,7 +102,7 @@ export function SharedPage() {
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5">
         <span className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-5" />
+          <Logo className="size-5" />
           Emudoc
         </span>
         <ThemeToggle />

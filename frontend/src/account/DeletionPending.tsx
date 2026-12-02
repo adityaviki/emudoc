@@ -6,6 +6,7 @@ import { Download } from 'lucide-react'
 import { ACCOUNT_EXPORT_URL, auth } from '../api.ts'
 import type { Me } from '../api.ts'
 import { setSignedIn, useSignOut } from '../auth.ts'
+import { Logo } from '../components/Logo.tsx'
 import { ThemeToggle } from '../components/ThemeToggle.tsx'
 import { Button, ButtonLink, Notice } from '../components/ui.tsx'
 import { formatDate } from '../format.ts'
@@ -27,7 +28,7 @@ export function DeletionPending({ me }: { me: Me }) {
       </div>
       <main className="flex flex-1 flex-col items-center px-4 pt-6 pb-16 sm:pt-12">
         <div className="mb-6 flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-7" />
+          <Logo className="size-7" />
           Emudoc
         </div>
         <AuthCard

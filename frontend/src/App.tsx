@@ -23,6 +23,7 @@ import type { Me } from './api.ts'
 import { ME_KEY, MeContext, forgetUser, loginPath, useMeQuery } from './auth.ts'
 import { describeConnection } from './connection.ts'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
+import { Logo } from './components/Logo.tsx'
 import { Floating, Menu } from './components/Menu.tsx'
 import type { MenuItem } from './components/Menu.tsx'
 import { ThemeToggle } from './components/ThemeToggle.tsx'
@@ -143,7 +144,7 @@ function Shell() {
         <div className="flex h-12 items-center gap-2 px-4 sm:gap-3">
           <div className="flex min-w-0 shrink items-center gap-1.5">
             <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md px-1 text-[15px] font-semibold tracking-tight">
-              <img src="/favicon.svg" alt="" className="size-5" />
+              <Logo className="size-5" />
               {/* A narrow screen keeps the mark, and room for the project's switcher; the link keeps its name. */}
               <span className="sr-only sm:not-sr-only">Emudoc</span>
             </Link>
