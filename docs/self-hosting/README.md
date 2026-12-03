@@ -28,6 +28,22 @@ file beside it. In production the app refuses to start with a setting that would
 would not be safe, and names it; it warns at every start about what it runs without, such as a
 mail relay or a scanner. [Settings](settings.md) lists every variable.
 
+## What works without what
+
+| Missing | Still works | Does not work |
+| --- | --- | --- |
+| A model's key | Parsing, outlines from headings, search, the viewer | Summaries, facts, scans and photos, the Ask tab |
+| The embeddings server | Keyword search, everything else | Search by meaning |
+| ClamAV (`scan`) | Everything; each document says it was not scanned | Malware scanning of uploads |
+| The converter (`office`) | Everything but .xls and .ods files; Office files are shown by their text | Word and PowerPoint files shown as they look; .xls and .ods files read |
+| A mail relay | Everything; admins hand invitation and password links on, notices stay in the app | Mail |
+
+The Ask tab says when the model is out of reach, and a search says when it matched keywords
+only. Members are told only what they cannot do for now; the reason is in the log, the metrics
+and the alerts. After you add a key, restart and press "Index the rest" in the library to finish
+what was indexed without it. In production the app refuses to start without a model or the
+embeddings server, and warns about the rest.
+
 ## The guide
 
 Getting started:
