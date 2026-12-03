@@ -7,8 +7,8 @@ the full SHA of the commit it was built from, which CI passes and the image's ta
 checkout has none: its files may be any commit's, edited or not, so it says `development` rather
 than guess.
 
-The AGPL's section 13 has the app offer whoever uses it the source of the version that runs:
-the help menu links to `source_url`, the public repository at the release's tag or the commit,
+The help menu offers whoever uses the app the source of the version that runs: it links to
+`source_url`, the public repository at the release's tag or the commit,
 unless SOURCE_URL names a team's own copy (app/config.py).
 """
 

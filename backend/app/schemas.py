@@ -1727,8 +1727,8 @@ class HelpOut(BaseModel):
     names one (SUPPORT_EMAIL; without it the help menu's messages go to the workspace's owners
     and admins), the status page, where it has one, whether the install mails anything
     (`relay_set` in app/mail.py): without, the menu offers no way to write, its links alone; and
-    where the running code's source is, which the AGPL has the app offer (SOURCE_URL, else the
-    public repository at the running release: `source_url` in app/version.py)."""
+    where the running code's source is (SOURCE_URL, else the public repository at the running
+    release: `source_url` in app/version.py)."""
 
     support_email: str | None
     # The public status page (STATUS_PAGE_URL), outside the deployment.

@@ -207,7 +207,7 @@ Other providers that Pydantic AI supports read their own variables (`MISTRAL_API
 | --- | --- | --- | --- |
 | `SUPPORT_EMAIL` | none | | Where members' messages from the help menu go, instead of to the team's owners and admins ([Support](support.md)). The mail sent to an account's former address names it too |
 | `STATUS_PAGE_URL` | none | | A status page outside the deployment, linked from the help menu ([The status page](support.md#the-status-page)) |
-| `SOURCE_URL` | none | | Where the source of the running code is. The help menu's "Source code" offers it to every member, as the AGPL asks. Unset, it is the public repository at the running release's tag ([The source code](support.md#the-source-code)) |
+| `SOURCE_URL` | none | | Where the source of the running code is. The help menu's "Source code" offers it to every member. Unset, it is the public repository at the running release's tag ([The source code](support.md#the-source-code)) |
 | `BACKUP_DAYS` | none | | How long backups are kept: `backup` removes older ones, and the bucket keeps earlier versions of files for as long ([Backups](backups.md)) |
 
 ## Read by the compose file

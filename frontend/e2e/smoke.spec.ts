@@ -703,7 +703,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     // This run names no relay, so the menu sends nothing and offers no way to write: its links alone.
     await grace.getByRole('button', { name: 'Help', exact: true }).click()
     const help = grace.getByRole('dialog', { name: 'Help' })
-    // The code's source, which the AGPL has the deployment offer: a checkout's is the public repository. It shows once
+    // The code's source, which the deployment offers: a checkout's is the public repository. It shows once
     // the menu knows what the server offers, and so whether it mails.
     await expect(help.getByRole('link', { name: 'Source code', exact: true })).toHaveAttribute('href', 'https://github.com/adityaviki/emudoc')
     await expect(help.getByText('Write to your admins', { exact: true })).toHaveCount(0)

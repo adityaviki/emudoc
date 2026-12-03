@@ -7,7 +7,7 @@ the documents, compares the facts read from each of them, and answers with every
 citation opens the document at the passage it came from. Ask for the letter that follows, and it
 writes it as a Word document into your own files.
 
-It is free software (AGPL-3.0) that your team runs on its own server, with the AI models of the
+It is free software (MIT) that your team runs on its own server, with the AI models of the
 provider you choose.
 
 ![A project in Emudoc: the library on the left, a contract open in the middle, the chat on the right](docs/images/screenshot.png)
@@ -82,8 +82,8 @@ two cores serve a small team.
 
    ```bash
    mkdir emudoc && cd emudoc
-   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/compose.yml
-   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/.env.example
+   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.1.0/deploy/compose.yml
+   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.1.0/deploy/.env.example
    chmod 600 .env && sed -i "s|^POSTGRES_PASSWORD=$|&$(openssl rand -hex 24)|; s|^ENCRYPTION_KEYS=$|&$(openssl rand -base64 32)|" .env
    ```
 
@@ -206,9 +206,7 @@ and warns about the rest.
 
 ## Licence
 
-Emudoc is free software under the GNU Affero General Public License, version 3 only
-([`LICENSE`](LICENSE)); [`NOTICE`](NOTICE) names the other projects' software it uses. The help
-menu's "Source code" offers the running version's source to whoever uses an install, as the
-licence asks. Contributors sign the contributor licence agreement ([`CLA.md`](CLA.md)), which
-`CONTRIBUTING.md` explains. The name and the logo are not covered by the licence:
+Emudoc is free software under the MIT License ([`LICENSE`](LICENSE)); [`NOTICE`](NOTICE) names
+the other projects' software it uses. Contributors sign the contributor licence agreement
+([`CLA.md`](CLA.md)), which `CONTRIBUTING.md` explains. The name and the logo are not covered by the licence:
 [`TRADEMARKS.md`](TRADEMARKS.md) says how they may be used.
