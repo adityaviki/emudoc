@@ -23,7 +23,7 @@ load test take fixed ports, so they run in one checkout at a time.
 In development the backend runs the worker's threads in its own process (`RUN_WORKER`), so one
 process indexes what it serves. `LOCAL_ACCOUNT=true` in `.env` skips signing in: every request
 acts as a local owner. Without a model key the app still parses, searches and shows documents,
-and says what it cannot do (the README's "What works without what").
+and says what it cannot do ([What works without what](../self-hosting/README.md#what-works-without-what)).
 
 For search by meaning, run [Ollama](https://ollama.com) with `ollama pull embeddinggemma`, at
 the `EMBEDDING_BASE_URL` `.env.example` names; its vectors are those of the llama.cpp server a

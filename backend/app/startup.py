@@ -177,9 +177,10 @@ def check_model(settings: Settings, llm: LLM) -> None:
     """In production, refuse to start without a usable model, unless it was switched off, and
     say which models do the work and which take it over.
 
-    Development runs without one, with summaries, facts and the Ask tab off (README, "What
-    works without what"). A deployment that silently offered that much less is misconfigured,
-    not degraded, so it stops at once with the key to set; a fallback that cannot be set up is
+    Development runs without one, with summaries, facts and the Ask tab off
+    (docs/self-hosting/README.md, "What works without what"). A deployment that silently
+    offered that much less is misconfigured, not degraded, so it stops at once with the key to
+    set; a fallback that cannot be set up is
     refused as its primary would be, since it would be found out at the first outage. A model
     whose provider the operator switched off (DISABLED_PROVIDERS, app/llm.py) is the one
     exception: the switch exists to stop the spending while the app keeps serving, so the
