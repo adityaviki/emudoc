@@ -17,13 +17,13 @@ On your first pull request, CLA Assistant asks you to sign the project's contrib
 agreement ([`CLA.md`](CLA.md)), in a click from the pull request. It is signed once and covers
 your later contributions. A pull request cannot be merged until it is signed.
 
-Why: Emudoc is licensed under the AGPL-3.0, and its owner holds the copyright in all of it. The
-agreement keeps it that way for what others write: you keep the copyright in your contribution
-and give the owner a licence to it, including the right to license it under other terms. That
-lets the owner keep offering Emudoc under the AGPL, change how it is licensed later, or run it
-as a hosted service with private changes, without having to find and ask every contributor. It
-follows the Apache Software Foundation's individual agreement, which many open-source projects
-use.
+Why: Emudoc is licensed under the MIT License, and its owner holds the copyright in all of it.
+The agreement keeps that clear for what others write: you keep the copyright in your
+contribution and give the owner a licence to it, including a licence to any of your patents it
+needs, and you confirm that the contribution is yours to give. That lets the owner keep offering
+Emudoc under its licence, or change how it is licensed later, without having to find and ask
+every contributor. It follows the Apache Software Foundation's individual agreement, which many
+open-source projects use.
 
 ## Setting up
 

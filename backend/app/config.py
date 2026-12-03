@@ -392,7 +392,7 @@ class Settings(BaseSettings):
     # that cannot reach its server link to it. Empty links to none.
     status_page_url: str = ""
     # Where the source of the code this deployment runs is, which the help menu offers every
-    # member as the AGPL asks (app/version.py, `source_url`). Empty is the public repository at
+    # member (app/version.py, `source_url`). Empty is the public repository at
     # the running release; a team that runs code of its own changes points it at its copy.
     source_url: str = ""
     # How many days the deployment keeps the backups of its database and bucket, zero for

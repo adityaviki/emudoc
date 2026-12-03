@@ -22,8 +22,8 @@ each release publishes.
 
    ```bash
    mkdir emudoc && cd emudoc
-   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/compose.yml
-   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.3.0/deploy/.env.example
+   curl -fsSLO https://raw.githubusercontent.com/adityaviki/emudoc/v0.1.0/deploy/compose.yml
+   curl -fsSL -o .env https://raw.githubusercontent.com/adityaviki/emudoc/v0.1.0/deploy/.env.example
    chmod 600 .env && sed -i "s|^POSTGRES_PASSWORD=$|&$(openssl rand -hex 24)|; s|^ENCRYPTION_KEYS=$|&$(openssl rand -base64 32)|" .env
    ```
 
@@ -93,7 +93,7 @@ variable, and the repository's `.env.example` gives each one with its default.
 ## Upgrades
 
 Each release is a new image, and its [changelog](../../CHANGELOG.md) entry says what it changes.
-`EMUDOC_TAG` in `.env` picks the version: `0.3.0` for that release, `0.3` for that line's fixes
+`EMUDOC_TAG` in `.env` picks the version: `0.1.0` for that release, `0.1` for that line's fixes
 only, or `latest` for every release.
 
 Take a backup first, then pull the new image, run the migrations on their own (this stops if a
@@ -101,7 +101,7 @@ migration fails), and start the rest:
 
 ```bash
 docker compose run --rm backup
-sed -i 's/^EMUDOC_TAG=.*/EMUDOC_TAG=0.3.0/' .env
+sed -i 's/^EMUDOC_TAG=.*/EMUDOC_TAG=0.1.0/' .env
 docker compose pull && \
   docker compose run --rm migrate && \
   docker compose up -d --wait embeddings && \
