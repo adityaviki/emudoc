@@ -8,8 +8,8 @@ the clause, compare it with the invoice, copy the figures into a spreadsheet. Em
 reading for you. Put your files into a project, ask a question in your own words, and get an
 answer that links to the passages it came from.
 
-Emudoc is free, open-source software (MIT). Your team runs it on its own server, with the AI
-provider it chooses.
+Emudoc is free, open-source software (AGPL-3.0). Your team runs it on its own server, with the
+AI provider it chooses.
 
 ![A project in Emudoc: the library on the left, a contract open in the middle, the chat on the right](docs/images/screenshot.png)
 
@@ -137,6 +137,7 @@ Contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how, and cont
 [SECURITY.md](SECURITY.md). Everyone taking part follows the
 [code of conduct](CODE_OF_CONDUCT.md).
 
-Emudoc is under the MIT License ([LICENSE](LICENSE)); [NOTICE](NOTICE) lists the other projects'
-software it uses. The name and the logo are not covered by the licence:
-[TRADEMARKS.md](TRADEMARKS.md) says how they may be used.
+Emudoc is under the GNU Affero General Public License, version 3 only ([LICENSE](LICENSE));
+[NOTICE](NOTICE) lists the other projects' software it uses. The help menu's "Source code" offers
+the running version's source to whoever uses an install, as the licence asks. The name and the
+logo are not covered by the licence: [TRADEMARKS.md](TRADEMARKS.md) says how they may be used.

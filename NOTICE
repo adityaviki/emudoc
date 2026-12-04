@@ -1,12 +1,19 @@
 Emudoc
 Copyright (C) 2026 adityaviki
 
-Emudoc is free software under the MIT License (SPDX: MIT): you may use, copy, change and
-share it, as long as the copyright notice and the licence travel with it. It comes without any
-warranty. See LICENSE for the licence's text.
+Emudoc is free software: you can redistribute it and/or modify it under the terms of the GNU
+Affero General Public License as published by the Free Software Foundation, version 3 of the
+License only (SPDX: AGPL-3.0-only). It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See LICENSE for the licence's text.
 
-The name Emudoc and its logo are not licensed by the MIT License: TRADEMARKS.md says how they
-may be used.
+Section 13 of the licence asks whoever runs a modified version for people to use over a network
+to offer them its source. The help menu's "Source code" link does so: it opens the public
+repository at the running release, or SOURCE_URL where a deployment names its own copy
+(docs/self-hosting/support.md, "The source code").
+
+The name Emudoc and its logo are not licensed by the AGPL: TRADEMARKS.md says how they may be
+used.
 
 
 Other projects' software
@@ -15,9 +22,9 @@ Other projects' software
 Emudoc uses other projects' software, each under its own licence, which travels with it: the
 Python packages in backend/uv.lock, the JavaScript packages in frontend/pnpm-lock.yaml, the
 Debian packages the Dockerfile installs, and the images deploy/compose.yml runs beside the app.
-Every one was checked on 2026-11-13 (`pnpm licenses list`, and each Python package's metadata).
-Most are under the MIT, ISC, BSD or Apache-2.0 licences. Those under other terms, which keep
-their own conditions whatever Emudoc's licence:
+Every one was checked against the AGPL-3.0 on 2026-11-13 (`pnpm licenses list`, and each Python
+package's metadata) and none is incompatible with it. Most are under the MIT, ISC, BSD or
+Apache-2.0 licences. Those under other terms:
 
 - psycopg and psycopg-binary, the PostgreSQL driver: LGPL-3.0-only.
 - pi-heif, which reads HEIC photos: BSD-3-Clause, its wheels bundling libheif and libde265,
