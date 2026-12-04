@@ -1,6 +1,6 @@
 # Emudoc
 
-**An AI-powered platform for any document workflow.** Emudoc reads all of your team's documents,
+**Self-hosted AI-powered platform for any document workflow.** Emudoc reads all of your team's documents,
 so finding, checking, summarizing and writing from them takes seconds instead of hours.
 
 Most teams keep their documents in shared folders and check them by hand: open the contract, find
