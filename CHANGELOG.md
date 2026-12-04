@@ -10,6 +10,15 @@ A change that users or admins would notice adds its line under Unreleased in the
 written for them, as Markdown. The file keeps one shape, which the suite holds it to
 (`backend/tests/test_changelog.py`): `## Unreleased
 
+## Unreleased
+
+### Admins
+
+- Emudoc is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0), in
+  place of the MIT License that 0.1.0 was released under. If you change the code and run your
+  change for people to use over a network, offer them its source: publish your copy and point
+  `SOURCE_URL` at it ([The source code](docs/self-hosting/support.md#the-source-code)).
+
 ## 0.1.0 (2026-12-03)
 
 ### Users

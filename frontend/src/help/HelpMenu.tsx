@@ -83,8 +83,9 @@ export function HelpMenu() {
 
 /**
  * The help pages, in the app, which the menu closes behind; then the deployment's links: the status page, where it
- * names one, which says whether Emudoc is up from outside it, and the source of the code it runs (SOURCE_URL,
- * docs/self-hosting/support.md, "The source code").
+ * names one, which says whether Emudoc is up from outside it, and the source of the code it runs, which the AGPL's
+ * section 13 has it offer whoever uses it (SOURCE_URL, docs/self-hosting/support.md, "The source
+ * code").
  */
 function HelpLinks({ onClose }: { onClose: () => void }) {
   const help = useHelp()

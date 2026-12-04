@@ -1,6 +1,7 @@
 # Trademarks
 
-Emudoc's code is free software under the MIT License ([`LICENSE`](LICENSE)). The licence covers the code. It does not cover the name "Emudoc™" or
+Emudoc's code is free software under the GNU Affero General Public License, version 3 only
+([`LICENSE`](LICENSE)). The licence covers the code. It does not cover the name "Emudoc™" or
 the logo (the emu in `frontend/public/favicon.svg`, and the brand's other artwork), which stay
 adityaviki's.
 

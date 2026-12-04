@@ -242,7 +242,7 @@ def test_a_status_page_and_the_source_are_web_addresses(url, setting):
 
 
 def test_the_source_is_the_running_release_s_unless_the_team_names_its_own(client, monkeypatch):
-    # Whoever uses the deployment is offered the source of what it runs.
+    # The AGPL's section 13: whoever uses the deployment is offered the source of what it runs.
     assert source_url(version="0.1.0") == f"{REPOSITORY}/tree/v0.1.0"
     commit = "0123456789abcdef0123456789abcdef01234567"
     assert source_url(version=commit) == f"{REPOSITORY}/tree/{commit}"

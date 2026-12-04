@@ -61,13 +61,16 @@ app loads nothing from it.
 
 ## The source code
 
-Emudoc is free software under the MIT License ([LICENSE](../../LICENSE)). The help menu's
-"Source code" shows every member the code the deployment runs. Unset, `SOURCE_URL` is the public
+Emudoc is licensed under the AGPL-3.0 ([LICENSE](../../LICENSE)). Its section 13 asks a
+deployment that people use over a network to offer them the source of the code it runs.
+
+The help menu's "Source code" does this for every member. Unset, `SOURCE_URL` is the public
 repository at the running release's tag (`/tree/v0.1.0`; for an image built from a commit, at
 that commit). That is right while the deployment runs a release unchanged.
 
-If you change the code and run your change, point `SOURCE_URL` at your own copy if you want
-members to see it. `GET /api/help` names the link too, and reads no database.
+If you change the code and run your change, offer your own source: publish your copy where your
+members can reach it, and point `SOURCE_URL` there. `GET /api/help` names the link too, and reads
+no database.
 
 ## The Administration page
 
