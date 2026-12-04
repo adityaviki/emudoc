@@ -1,6 +1,6 @@
 # Emudoc
 
-**Self-Hosted AI-Powered Document Workflow Platform.** Emudoc reads all of your team's documents,
+**Self-Hosted AI-Powered Document Workflow Platform.** Emudoc reads all of your documents,
 so finding, checking, summarizing and writing from them takes seconds instead of hours.
 
 Checkout [emudoc.ai](https://emudoc.ai).
