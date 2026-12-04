@@ -5,10 +5,11 @@ so finding, checking, summarizing and writing from them takes seconds instead of
 
 Checkout [emudoc.ai](https://emudoc.ai).
 
-Most teams keep their documents in shared folders and check them by hand: open the contract, find
-the clause, compare it with the invoice, copy the figures into a spreadsheet. Emudoc does the
-reading for you. Put your files into a project, ask a question in your own words, and get an
-answer that links to the passages it came from.
+Emudoc is designed to make working with large volumes of documents as effortless as possible.
+Instead of forcing users into rigid, predefined workflows, it combines an intuitive user experience
+with AI capabilities that users can drive themselves. The goal is to reduce manual work while
+preserving the flexibility of existing workflows, letting AI adapt to the way people work rather
+than the other way around.
 
 Emudoc is free, open-source software (AGPL-3.0). Your team runs it on its own server, with the
 AI provider it chooses.
