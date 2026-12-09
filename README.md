@@ -3,7 +3,7 @@
 **Self-Hosted AI-Powered Document Workflow Platform.** Emudoc reads all of your documents,
 so finding, checking, summarizing and writing from them takes seconds instead of hours.
 
-Checkout [emudoc.ai](https://emudoc.ai).
+Check out [emudoc.ai](https://emudoc.ai).
 
 Emudoc is designed to make working with large volumes of documents as effortless as possible.
 Instead of forcing users into rigid, predefined workflows, it combines an intuitive user experience
