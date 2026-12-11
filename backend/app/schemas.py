@@ -2377,11 +2377,26 @@ class ProviderKeyIn(BaseModel):
     paid_tier: bool = False
 
 
+class AvailableModelOut(BaseModel):
+    """A model a provider lists, with what the app's table of models says of it
+    (app/catalogue.py) and its price."""
+
+    name: str
+    # Its name as its maker writes it, and the tokens it reads at once; None where the table
+    # does not say.
+    label: str | None
+    context: int | None
+    # What it costs per million tokens in and out, in PRICE_CURRENCY; None without a price.
+    price: str | None
+    # The kinds of work (index, agent) the table says it cannot do, each with why.
+    unfit: dict[str, str]
+
+
 class AvailableModelsOut(BaseModel):
     """The models a provider lists, to choose from, with what stops the list when it cannot be
     read (a key rejected, the provider out of reach)."""
 
-    models: list[str]
+    models: list[AvailableModelOut]
     error: str | None
 
 

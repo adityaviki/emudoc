@@ -198,6 +198,7 @@ from pydantic_ai.messages import (  # noqa: E402
 from pydantic_ai.usage import RequestUsage, RunUsage  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
+import app.catalogue  # noqa: E402
 import app.prices  # noqa: E402
 from app import config as app_config  # noqa: E402
 from app.accounts import Account, local_account  # noqa: E402
@@ -235,6 +236,9 @@ app_config.ENV_FILE = STORAGE_ROOT / "no.env"
 # No model has a price the app ships with either (app/prices.py): the suite's models are in its
 # table, and every usage row would carry a cost. tests/test_prices.py puts the table back.
 app.prices.TABLE = STORAGE_ROOT / "no-prices.json"
+# Nor does it know what any model can do (app/catalogue.py), so that a release's new reading of
+# models.dev changes no test; tests/test_catalogue.py writes tables of its own.
+app.catalogue.TABLE = STORAGE_ROOT / "no-catalogue.json"
 
 # The standard test string every scanner flags, in two halves so that this file itself is not
 # flagged by one; a test writes it whole into a file to have that file quarantined.

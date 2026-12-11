@@ -29,6 +29,7 @@ from app.startup import check_model
 from app.switches import SWITCH_SECONDS
 from app.trial import trial_llm
 from tests.test_audit import rows as audit_rows
+from tests.test_catalogue import ABLE, catalogue_of
 from tests.test_llm import CLIENT_FACTORY, Recorder, gemini
 from tests.test_trial import PRIMARY, answerer, both, scripted
 
@@ -251,10 +252,44 @@ def test_an_admin_gives_a_providers_key_which_the_log_keeps_without_it(
     assert client.put(f"{KEYS}/mistral/key", json={"api_key": "x"}).status_code == 422
 
 
-def test_the_view_lists_a_providers_models_to_choose_from(client, services):
-    services.llm.listing = (["google:gemini-3.5-flash-lite"], None)
+def test_the_view_lists_a_providers_models_with_the_work_each_cannot_do(
+    client, services, tmp_path, monkeypatch
+):
+    catalogue_of(
+        tmp_path,
+        monkeypatch,
+        {"google:able": ABLE, "google:reader": ABLE._replace(tools=False, label="Reader")},
+    )
+    monkeypatch.setattr(get_settings(), "model_prices", "google:able=0.3/2.5")
+    services.llm.listing = (["google:able", "google:reader", "google:new"], None)
     listed = client.get(f"{MODELS}/available", params={"provider": "google"})
-    assert listed.json() == {"models": ["google:gemini-3.5-flash-lite"], "error": None}
+    # The page offers a model for the work it is not ruled out of, by its name, price and
+    # context; one the table does not know, for both.
+    assert listed.json() == {
+        "models": [
+            {
+                "name": "google:able",
+                "label": "Able",
+                "context": 1_000_000,
+                "price": "0.3/2.5",
+                "unfit": {},
+            },
+            {
+                "name": "google:reader",
+                "label": "Reader",
+                "context": 1_000_000,
+                "price": None,
+                "unfit": {
+                    "agent": "calls no tools, so it would answer without reading the documents"
+                },
+            },
+            {"name": "google:new", "label": None, "context": None, "price": None, "unfit": {}},
+        ],
+        "error": None,
+    }
+    services.llm.listing = ([], "Its key was refused.")
+    listed = client.get(f"{MODELS}/available", params={"provider": "google"})
+    assert listed.json() == {"models": [], "error": "Its key was refused."}
 
 
 def test_a_choice_changed_shows_at_once_in_the_view_and_the_services(

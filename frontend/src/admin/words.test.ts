@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Cost, Job, Worker } from '../api.ts'
 import {
+  contextWords,
   modelWork,
+  offeredWords,
+  ruledOutWords,
   splitModel,
   ago,
   amount,
@@ -96,6 +99,23 @@ describe('time', () => {
   it('names the work of each model setting', () => {
     expect(modelWork({ role: 'index', fallback: false })).toBe('Reading the documents')
     expect(modelWork({ role: 'agent', fallback: true })).toBe('Answering, when that model cannot')
+  })
+
+  it('words how much a model reads at once as a person says it', () => {
+    expect(contextWords(1_048_576)).toBe('1M tokens')
+    expect(contextWords(1_500_000)).toBe('1.5M tokens')
+    expect(contextWords(262_144)).toBe('262k tokens')
+    expect(contextWords(512)).toBe('512 tokens')
+  })
+
+  it("words a model the list offers by its maker's name, price and context, and nothing where none is known", () => {
+    const opus = { name: 'anthropic:claude-opus-5-5', label: 'Claude Opus 5.5', context: 1_000_000, price: '4/20', unfit: {} }
+    expect(offeredWords(opus, 'USD')).toBe('Claude Opus 5.5 · USD 4/20 per million tokens · 1M tokens of context')
+    expect(offeredWords({ ...opus, price: null, context: null }, 'USD')).toBe('Claude Opus 5.5')
+    expect(offeredWords({ ...opus, label: null, price: null, context: null }, 'USD')).toBeUndefined()
+    expect(ruledOutWords('calls no tools, so it would answer without reading the documents')).toBe(
+      "By the app's table of models, read from models.dev, this model calls no tools, so it would answer without reading the documents. Trying it shows whether it can.",
+    )
   })
 
   it("splits a model's name at its provider, a model of OpenRouter or Ollama keeping its own slashes and colons", () => {

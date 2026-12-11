@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.accounts import Account
 from app.api.deps import AccountDep, ServicesDep, SessionDep
 from app.audit import audit
+from app.catalogue import known, unfit
 from app.choices import (
     choices,
     choose_model,
@@ -75,6 +76,7 @@ from app.schemas import (
     AdminProviderOut,
     AdminServicesOut,
     AdminWorkerOut,
+    AvailableModelOut,
     AvailableModelsOut,
     ConcernOut,
     CostOut,
@@ -391,9 +393,24 @@ def models_chosen(services: ServicesDep, session: SessionDep):
 
 @router.get("/models/available", response_model=AvailableModelsOut)
 def available_models(services: ServicesDep, provider: str = Query(max_length=40, pattern=PROVIDER)):
-    """The models `provider` lists, to choose from, asked with its key."""
+    """The models `provider` lists, to choose from, asked with its key, each with what the app's
+    table of models says it cannot do, so that the page offers each kind of work the others."""
     names, error = services.llm.listed(provider)
-    return AvailableModelsOut(models=names, error=error)
+    prices = services.llm.settings.prices
+    models = []
+    for name in names:
+        abilities = known(name)
+        price = prices.get(name)
+        models.append(
+            AvailableModelOut(
+                name=name,
+                label=abilities.label if abilities else None,
+                context=abilities.context if abilities else None,
+                price=written(price) if price else None,
+                unfit={role: why for role in (INDEX, AGENT) if (why := unfit(name, role))},
+            )
+        )
+    return AvailableModelsOut(models=models, error=error)
 
 
 @router.put("/models/{variable}", response_model=AdminModelsOut)

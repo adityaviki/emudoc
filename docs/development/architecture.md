@@ -124,7 +124,9 @@ which falls back to another provider's model when the first cannot answer, count
 their cost (`usage.py`, `costs.py`, the prices from `prices.py`'s table or `MODEL_PRICES`), and
 stops at the day's spending cap (`spending.py`). Which models it asks are the settings', or
 where those leave them, what the owners and admins chose on the Administration page
-(`choices.py`), which every process reads again within seconds.
+(`choices.py`), which every process reads again within seconds. The page offers each kind of
+work the models that can do it, and the start warns of a model named for work it cannot do, by
+what models.dev says each model can do (`catalogue.py`'s table, read with the prices).
 
 ## Who may do what
 

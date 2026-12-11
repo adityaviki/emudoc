@@ -42,6 +42,13 @@ wins, and shows there as locked.
 - The page keeps keys for `google:`, `anthropic:`, `openai:` and `openrouter:`. Vertex AI's
   service account and a server's address stay in the environment.
 - A model chosen on the page follows the same rules as a setting, and is tried before it is kept.
+- The page's list offers each kind of work the models that can do it, with each model's price
+  and how many tokens it reads at once. A model that answers must call tools, and one that
+  reads documents must read images. The app knows this from its
+  [table of models](../../backend/app/catalogue.json), read from models.dev with each release.
+  A model the table does not hold, such as one on your own machines, is offered for both. The
+  start warns of a model the settings name for work it cannot do
+  ([At every start](#at-every-start)).
 
 ### Name the version
 
@@ -112,8 +119,9 @@ and document, on the usage page and on the Administration page. `python -m app.m
 prints it by kind of work and model.
 
 The app ships a [table of prices](../../backend/app/prices.json) in USD for Gemini's API, Vertex
-AI, Anthropic, OpenAI and OpenRouter, read from LiteLLM's table and OpenRouter's list. At start,
-the log names the prices it took and the day they were read:
+AI, Anthropic, OpenAI and OpenRouter, read from LiteLLM's table and OpenRouter's list, and from
+models.dev for a model neither holds. At start, the log names the prices it took and the day they
+were read:
 
 ```text
 Priced by the app's table, read on 2026-11-29, in USD per million tokens in/out: google:gemini-3.5-flash-lite 0.3/2.5; …
@@ -157,6 +165,14 @@ When its fallback is served, or it is the fallback, the start goes on and warns:
 
 ```text
 INDEX_MODEL google:gemini-3.5-flsh cannot be used: … INDEX_FALLBACK_MODEL anthropic:claude-haiku-5-5 does its work until it is fixed.
+```
+
+The start also warns of a model named for work that the app's table of models says it cannot
+do. The model still runs, since the table is only what models.dev says. [Ask
+it](#ask-each-model) to know:
+
+```text
+AGENT_MODEL openrouter:x/y calls no tools, so it would answer without reading the documents, by the app's table of models, read from models.dev on 2026-12-11; `python -m app.maintenance models` tries it as the app asks.
 ```
 
 A provider out of reach leaves the model to its first request, with a log line. None of this asks

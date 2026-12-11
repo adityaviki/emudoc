@@ -1,5 +1,6 @@
-"""The models' prices the app ships with (app/prices.py): read from LiteLLM's table and
-OpenRouter's list, written as the settings name the models, and counted under MODEL_PRICES."""
+"""The models' prices the app ships with (app/prices.py): read from LiteLLM's table, OpenRouter's
+list and models.dev's catalogue, written as the settings name the models, and counted under
+MODEL_PRICES."""
 
 import json
 import re
@@ -10,10 +11,18 @@ import pytest
 
 import app.prices
 from app.config import get_settings, load_settings
-from app.prices import ModelPrice, from_litellm, from_openrouter, read_table
+from app.prices import (
+    ModelPrice,
+    differences,
+    from_litellm,
+    from_models_dev,
+    from_openrouter,
+    read_table,
+)
 from app.startup import check_model
 from app.usage import cost_of
 from tests.conftest import FakeLLM
+from tests.test_catalogue import MODELS_DEV
 
 # The table in the checkout, which the suite points away from (tests/conftest.py).
 SHIPPED = Path(app.prices.__file__).with_name("prices.json")
@@ -168,3 +177,18 @@ def test_the_table_is_written_from_both_sources_as_the_settings_name_models():
         "openrouter:google/gemini-2.5-flash-lite": "0.1/0.4",
         "openrouter:x/free:free": "0/0",
     }
+
+
+def test_models_dev_prices_the_chat_models_the_others_may_leave_out():
+    # Per million already; the voice and embedding models, OpenRouter's, priced by its own list,
+    # and a model without a price, left out.
+    assert from_models_dev(MODELS_DEV) == {
+        "google:gemini-3.5-flash-lite": "0.3/2.5",
+        "google-cloud:gemini-3.5-flash-lite": "0.3/2.5",
+        "anthropic:claude-opus-5-5": "4/20",
+    }
+    # Where LiteLLM's table prices a model too, its price is kept and the difference printed.
+    kept = {"anthropic:claude-opus-5-5": "5/25", "google:gemini-3.5-flash-lite": "0.3/2.5"}
+    assert differences(kept, from_models_dev(MODELS_DEV)) == [
+        "anthropic:claude-opus-5-5: 5/25 kept, 4/20 by models.dev"
+    ]
