@@ -19,6 +19,9 @@ written for them, as Markdown. The file keeps one shape, which the suite holds i
 
 ### Admins
 
+- `deploy/compose.yml` runs newer builds of ClamAV 1.5, llama.cpp's embeddings server and Caddy
+  2.11.9, which fix known vulnerabilities in the builds it ran before; `docker compose pull`
+  fetches them when you upgrade.
 - The Administration page's Models offers each kind of work only the models that can do it, with
   each model's price and how many tokens it reads at once: a model that answers must call tools,
   and one that reads documents must read images. The log warns at start of a model named for
