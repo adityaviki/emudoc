@@ -50,11 +50,12 @@ hold the same bytes: uploading one again says where it is.
 
 ## Tabs
 
-Each document you open gets a tab above it, and the tabs stay open until you close them. As more
-open, each shows less of its name, then only its icon and its cross, and only then does the row
-of tabs scroll; point at a tab to read its whole name. Closing tabs one after another with the
-mouse leaves the others as wide as they were while the mouse stays on the row, so that the next
-tab's cross comes under it.$views
+Each document you open gets a tab above it, and the tabs stay open until you close them. Each
+project keeps its tabs in your browser: when you come back to it, the document you were reading
+opens again, with the others beside it. As more tabs open, each shows less of its name, then only
+its icon and its cross, and only then does the row of tabs scroll; point at a tab to read its
+whole name. Closing tabs one after another with the mouse leaves the others as wide as they were
+while the mouse stays on the row, so that the next tab's cross comes under it.$views
 
 A workbook or a CSV file opens as a grid of its cells, written as the spreadsheet shows them,
 with a tab for each sheet. Click a cell and drag, or Shift and click, to choose cells, then copy

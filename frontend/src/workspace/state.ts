@@ -36,6 +36,8 @@ export function asDocuments(open: OpenTab[]): OpenTab[] {
 export interface TabsStore {
   v: 1
   open: OpenTab[]
+  /** The document of the tab shown last, shown again when the project is entered with no document named (`lastShown`). */
+  shown?: number
 }
 
 export const tabsStorageKey = (projectId: number) => `emudoc.tabs.${projectId}`
@@ -46,9 +48,18 @@ export function isTabsStore(value: unknown): value is TabsStore {
   const store = value as Partial<TabsStore>
   return (
     store.v === 1 &&
+    (store.shown === undefined || typeof store.shown === 'number') &&
     Array.isArray(store.open) &&
     store.open.every((tab) => typeof tab === 'object' && tab !== null && typeof tab.id === 'number' && (tab.myFile === undefined || tab.myFile === true))
   )
+}
+
+/**
+ * The tab shown as the project is entered with no document named: the one shown last while it is still open, else the last
+ * of the open tabs (a store written before the shown one was kept); undefined when none is open.
+ */
+export function lastShown(store: TabsStore): OpenTab | undefined {
+  return store.open.find((tab) => tab.id === store.shown) ?? store.open.at(-1)
 }
 
 /**
