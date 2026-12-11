@@ -17,7 +17,7 @@ import { WorkspaceShortcuts } from '../workspace/Shortcuts.tsx'
 import { SplitPanes } from '../workspace/SplitPane.tsx'
 import type { Pane as SplitPane } from '../workspace/SplitPane.tsx'
 import { DOCUMENT_PANEL, TAB_ID, TabStrip } from '../workspace/TabStrip.tsx'
-import { SPLIT_KEY, WorkspaceContext, asDocuments, documentTab, isTabsStore, moved, pinned, shownAfter, tabKey, tabsStorageKey, useWorkspace } from '../workspace/state.ts'
+import { SPLIT_KEY, WorkspaceContext, asDocuments, documentTab, isTabsStore, lastShown, moved, pinned, shownAfter, tabKey, tabsStorageKey, useWorkspace } from '../workspace/state.ts'
 import type { OpenTab, Pane, TabsStore, Workspace as WorkspaceState } from '../workspace/state.ts'
 import { buildWorkspaceUrl, sameFocus, useWorkspaceUrl, withSearch } from '../workspace/url.ts'
 import type { Go, WorkspaceUrl } from '../workspace/url.ts'
@@ -58,23 +58,36 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
 
   // A store written before 2026-12-01 marks a file of My files apart: it is a document now, of the same id.
   useEffect(() => {
-    if (tabs.open.some((tab) => tab.myFile)) setTabs((store) => ({ v: 1, open: asDocuments(store.open) }))
+    if (tabs.open.some((tab) => tab.myFile)) setTabs((store) => ({ ...store, open: asDocuments(store.open) }))
   }, [tabs.open, setTabs])
 
   // The URL is the active tab: make sure it is in the open list, and remember where a document's
-  // points so that coming back to it restores the highlight.
+  // points so that coming back to it restores the highlight, and that it was shown last.
   useEffect(() => {
     if (activeDocumentId == null) return
     setTabs((store) => {
       const entry = store.open.find((tab) => tab.id === activeDocumentId)
-      if (entry && sameFocus(entry.focus, activeFocus)) return store
+      if (entry && sameFocus(entry.focus, activeFocus) && store.shown === activeDocumentId) return store
       const updated: OpenTab = { ...entry, id: activeDocumentId, focus: activeFocus ?? undefined }
       return {
         v: 1,
         open: entry ? store.open.map((tab) => (tab.id === activeDocumentId ? updated : tab)) : [...store.open, updated],
+        shown: activeDocumentId,
       }
     })
   }, [activeDocumentId, activeFocus, setTabs])
+
+  // Entering the project with no document named shows the tab shown last, so that the tabs kept from before are in sight
+  // rather than coming back beside the next document opened. Once a mount, after an old URL's shape is rewritten (the
+  // rewrite, in Workspace's effect, runs after this one and would drop the document).
+  const entered = useRef(false)
+  useEffect(() => {
+    if (entered.current || !url.canonical) return
+    entered.current = true
+    if (url.document != null) return
+    const tab = lastShown(tabs)
+    if (tab) go(shownIn(tab), { replace: true })
+  }, [url.canonical, url.document, tabs, go])
 
   // A document opened in the middle pane is one of the member's recent ones (backend/app/recents.py);
   // the list shows it next time it is asked for, and a visit that does not reach the server is let go.
@@ -103,7 +116,7 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
   useEffect(() => {
     if (!goneKeys) return
     const closing = new Set(goneKeys.split(','))
-    setTabs((store) => ({ v: 1, open: store.open.filter((tab) => !closing.has(tabKey(tab))) }))
+    setTabs((store) => ({ ...store, open: store.open.filter((tab) => !closing.has(tabKey(tab))) }))
     if (activeTab != null && closing.has(activeTab)) go({ document: null }, { replace: true })
   }, [goneKeys, activeTab, setTabs, go])
 
@@ -124,25 +137,25 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
       openTabs,
       activeTab,
       openDocument(id, focus = null, options) {
-        setTabs((store) => (store.open.some((tab) => tab.id === id) ? store : { v: 1, open: [...store.open, { id }] }))
+        setTabs((store) => (store.open.some((tab) => tab.id === id) ? store : { ...store, open: [...store.open, { id }] }))
         setMobilePane('document')
         go({ document: { id, focus } }, options)
       },
       closeTabs(keys) {
         const closing = new Set(keys)
         if (activeTab != null && closing.has(activeTab)) go(shownIn(shownAfter(openTabs, activeTab, closing)), { replace: true })
-        setTabs((store) => ({ v: 1, open: store.open.filter((tab) => !closing.has(tabKey(tab))) }))
+        setTabs((store) => ({ ...store, open: store.open.filter((tab) => !closing.has(tabKey(tab))) }))
       },
       moveTab(key, index) {
         setTabs((store) => {
           const open = moved(store.open, key, index)
-          return open === store.open ? store : { v: 1, open }
+          return open === store.open ? store : { ...store, open }
         })
       },
       pinTab(key, pin) {
         setTabs((store) => {
           const open = pinned(store.open, key, pin)
-          return open === store.open ? store : { v: 1, open }
+          return open === store.open ? store : { ...store, open }
         })
       },
       clearFocus() {

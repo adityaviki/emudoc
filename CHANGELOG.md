@@ -12,6 +12,11 @@ written for them, as Markdown. The file keeps one shape, which the suite holds i
 
 ## Unreleased
 
+### Users
+
+- Coming back to a project opens the document you were reading, with the tabs you left open
+  beside it, instead of hiding them until you open another document.
+
 ### Admins
 
 - Emudoc is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0), in

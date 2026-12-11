@@ -972,6 +972,12 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   await test.step('ask in a chat for an Excel workbook, which the agent makes in My files, and open it from its step', async () => {
     await page.goto('/')
     await page.getByRole('link', { name: /^Supplier contracts/ }).click()
+    // The project opens at the tab shown last, the Word document's, its other tabs in sight beside it.
+    await expect(page.getByRole('tablist', { name: 'Open documents' }).getByRole('tab', { name: /^Notes on the invoice\.docx/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(page).toHaveURL(/\/documents\/\d+/)
     await expect(page).not.toHaveURL(/[?&]chat=/)
     const composer = page.getByPlaceholder('Ask a question about these documents')
     await composer.fill('Make an Excel workbook of the invoice.')
@@ -1596,8 +1602,10 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await expect(page).not.toHaveURL(/[?&]q=/)
     await expect(page.getByRole('treeitem', { name: 'Invoices', exact: true })).toBeVisible()
 
-    // Words no file's name holds find the passages alone.
-    const hit = (number: string) => page.getByRole('button', { name: new RegExp(`Invoice ${number}`) })
+    // Words no file's name holds find the passages alone. A hit is looked for among the passages, since the project opened
+    // again at invoice.md, whose outline holds a button of the same name.
+    const passages = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Passages', exact: true }) })
+    const hit = (number: string) => passages.getByRole('button', { name: new RegExp(`Invoice ${number}`) })
     await box.fill('total amount')
     await expect(page).toHaveURL(/[?&]q=total\+amount/)
     await expect(page.getByText('No project file’s name holds “total amount”.')).toBeVisible()

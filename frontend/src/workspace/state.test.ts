@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asDocuments, closedByMenu, documentTab as d, droppedAt, moved, pinned, shownAfter } from './state.ts'
+import { asDocuments, closedByMenu, documentTab as d, droppedAt, isTabsStore, lastShown, moved, pinned, shownAfter } from './state.ts'
 import type { OpenTab } from './state.ts'
 
 const tabs = (...ids: number[]): OpenTab[] => ids.map((id) => ({ id }))
@@ -109,5 +109,36 @@ describe('droppedAt', () => {
   it('moves a tab dropped after the last to the end', () => {
     const open = tabs(1, 2, 3)
     expect(ids(moved(open, d(1), droppedAt(0, open.length)))).toEqual([2, 3, 1])
+  })
+})
+
+describe('lastShown', () => {
+  it('is the tab shown last while it is open', () => {
+    expect(lastShown({ v: 1, open: tabs(1, 2, 3), shown: 2 })).toEqual({ id: 2 })
+  })
+
+  it('keeps where the tab points, to mark it again', () => {
+    const open: OpenTab[] = [{ id: 1 }, { id: 2, focus: { passage: 7 } }]
+    expect(lastShown({ v: 1, open, shown: 2 })).toEqual({ id: 2, focus: { passage: 7 } })
+  })
+
+  it('is the last open tab once the one shown last is closed, or in a store from before it was kept', () => {
+    expect(lastShown({ v: 1, open: tabs(1, 3), shown: 2 })).toEqual({ id: 3 })
+    expect(lastShown({ v: 1, open: tabs(1, 3) })).toEqual({ id: 3 })
+  })
+
+  it('is none when no tab is open', () => {
+    expect(lastShown({ v: 1, open: [], shown: 2 })).toBeUndefined()
+  })
+})
+
+describe('isTabsStore', () => {
+  it('takes a store with the tab shown last, and one from before it was kept', () => {
+    expect(isTabsStore({ v: 1, open: tabs(1, 2), shown: 2 })).toBe(true)
+    expect(isTabsStore({ v: 1, open: tabs(1, 2) })).toBe(true)
+  })
+
+  it('refuses a shown tab that is not a document id', () => {
+    expect(isTabsStore({ v: 1, open: tabs(1), shown: 'd1' })).toBe(false)
   })
 })
