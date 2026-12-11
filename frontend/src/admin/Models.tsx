@@ -2,7 +2,9 @@
 // here where the server's settings leave them (backend/app/choices.py), every process taking a
 // change within seconds without a restart. A model is held to what production refuses and tried as
 // the `models` command tries it before it is kept (backend/app/api/admin.py); a setting the server
-// names wins and shows as locked. A key is kept encrypted and never shown again.
+// names wins and shows as locked. Each row's list offers the models the app's table of models does
+// not rule out of its work (backend/app/catalogue.py), and says so of one typed that it does. A key is
+// kept encrypted and never shown again.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
@@ -11,7 +13,7 @@ import type { ModelChoice, ModelsChosen, ProviderKey } from '../api.ts'
 import { Confirm } from '../components/Confirm.tsx'
 import { Button, Checkbox, Chip, InputField, Loading, Notice, Section, SelectField } from '../components/ui.tsx'
 import { formatDateTime } from '../format.ts'
-import { modelWork, splitModel } from './words.ts'
+import { modelWork, offeredWords, ruledOutWords, splitModel } from './words.ts'
 import { Heading } from './Table.tsx'
 
 export function ModelsView() {
@@ -81,6 +83,8 @@ function ModelRow({ choice, providers, currency }: { choice: ModelChoice; provid
     onSuccess: kept,
   })
   const name = model.trim() ? `${provider}:${model.trim().replace(new RegExp(`^${provider}:`), '')}` : ''
+  const offered = listed.data?.models.filter((each) => !each.unfit[choice.role]) ?? []
+  const ruledOut = listed.data?.models.find((each) => each.name === name)?.unfit[choice.role]
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
@@ -125,8 +129,8 @@ function ModelRow({ choice, providers, currency }: { choice: ModelChoice; provid
             className="min-w-56 flex-1"
           />
           <datalist id={listId}>
-            {listed.data?.models.map((each) => (
-              <option key={each} value={each.slice(provider.length + 1)} />
+            {offered.map((each) => (
+              <option key={each.name} value={each.name.slice(provider.length + 1)} label={offeredWords(each, currency)} />
             ))}
           </datalist>
           <Button type="submit" variant="primary" disabled={!name || name === choice.name || choose.isPending}>
@@ -140,6 +144,7 @@ function ModelRow({ choice, providers, currency }: { choice: ModelChoice; provid
         </form>
       )}
       {listed.data?.error && <p className="mt-1 text-xs text-muted">{listed.data.error}</p>}
+      {ruledOut && <p className="mt-1 text-xs text-muted">{ruledOutWords(ruledOut)}</p>}
       {choose.isError && (
         <div className="mt-2">
           <Notice tone="bad">{choose.error.message}</Notice>

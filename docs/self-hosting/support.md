@@ -116,7 +116,10 @@ Under Models, each of `AGENT_MODEL`, `INDEX_MODEL`, `AGENT_FALLBACK_MODEL` and
 `INDEX_FALLBACK_MODEL` shows the model doing the work, its price, and its source: the server's
 settings, which win and lock it, or the page, with who chose it and when.
 
-Where a setting is unset, pick a provider and a model, then "Try and keep". It checks the choice
+Where a setting is unset, pick a provider and a model, then "Try and keep". The model's list
+offers only the models that can do the row's work, by the app's table of models
+([In the settings, or on the Administration page](models.md#in-the-settings-or-on-the-administration-page)),
+and says so under one typed that cannot. "Try and keep" checks the choice
 as production checks a setting (a `provider:model` name, no moving alias, a fallback that is not
 its own primary, a price while `DAILY_SPEND_CAP` is set, no plain HTTP off the own network). Then
 it asks the model what `maintenance models` asks (a few thousand tokens) and keeps it only if it

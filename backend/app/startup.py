@@ -22,6 +22,8 @@ import tempfile
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
+from app.catalogue import shipped as shipped_catalogue
+from app.catalogue import unfit
 from app.choices import chosen
 from app.config import (
     AGENT,
@@ -219,6 +221,18 @@ def check_model(settings: Settings, llm: LLM) -> None:
             settings.price_currency,
             ", ".join(f"{name} {written(settings.prices[name])}" for name in from_table),
         )
+    for model in settings.models:
+        # A warning, never a refusal: the table is models.dev's word, and the trial is the
+        # model's own.
+        if model.name and (why := unfit(model.name, model.role)):
+            log.warning(
+                "%s %s %s, by the app's table of models, read from models.dev on %s; "
+                "`python -m app.maintenance models` tries it as the app asks.",
+                model.variable,
+                model.name,
+                why,
+                shipped_catalogue().read,
+            )
     if settings.environment != "production":
         return
     gemini = [model.variable for model in settings.models if model_provider(model.name) == "google"]

@@ -19,6 +19,11 @@ written for them, as Markdown. The file keeps one shape, which the suite holds i
 
 ### Admins
 
+- The Administration page's Models offers each kind of work only the models that can do it, with
+  each model's price and how many tokens it reads at once: a model that answers must call tools,
+  and one that reads documents must read images. The log warns at start of a model named for
+  work it cannot do. Both go by a table of models read from models.dev with each release
+  ([In the settings, or on the Administration page](docs/self-hosting/models.md#in-the-settings-or-on-the-administration-page)).
 - Emudoc is licensed under the GNU Affero General Public License, version 3 only (AGPL-3.0), in
   place of the MIT License that 0.1.0 was released under. If you change the code and run your
   change for people to use over a network, offer them its source: publish your copy and point

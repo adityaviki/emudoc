@@ -1890,9 +1890,22 @@ export interface ModelsChosen {
   model_problem: string | null
 }
 
-/** The models a provider lists to choose from, as provider:model, or why its list could not be read. */
+/**
+ * A model a provider lists, as provider:model, with what the app's table of models says of it
+ * (backend/app/catalogue.py): its maker's name and the tokens it reads at once, null where the table does
+ * not say, its price per million tokens in/out, and the kinds of work it cannot do, each with why.
+ */
+export interface AvailableModel {
+  name: string
+  label: string | null
+  context: number | null
+  price: string | null
+  unfit: Partial<Record<ModelChoice['role'], string>>
+}
+
+/** The models a provider lists to choose from, or why its list could not be read. */
 export interface AvailableModels {
-  models: string[]
+  models: AvailableModel[]
   error: string | null
 }
 

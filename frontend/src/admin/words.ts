@@ -1,7 +1,7 @@
 // How the Administration page words its figures, as the maintenance commands print them
 // (backend/app/maintenance.py): costs in the deployment's currency, spans of time, counts.
 
-import type { Cost, Job, ModelChoice, Worker } from '../api.ts'
+import type { AvailableModel, Cost, Job, ModelChoice, Worker } from '../api.ts'
 
 /** An amount of millionths of the currency: to the cent, or to four places below a cent, as a cheap model's answer costs a tenth of one. */
 export function amount(micros: number, currency: string): string {
@@ -64,6 +64,24 @@ export function workerStands(worker: Worker, takenAt: string): string {
 export function modelWork(choice: Pick<ModelChoice, 'role' | 'fallback'>): string {
   const work = choice.role === 'index' ? 'Reading the documents' : 'Answering'
   return choice.fallback ? `${work}, when that model cannot` : work
+}
+
+/** How many tokens a model reads at once, as a person says it: "1M tokens", "262k tokens". */
+export function contextWords(tokens: number): string {
+  if (tokens >= 1_000_000) return `${Number((tokens / 1_000_000).toFixed(1))}M tokens`
+  if (tokens >= 1000) return `${Math.round(tokens / 1000)}k tokens`
+  return `${tokens} tokens`
+}
+
+/** What the Models view's list shows beside a model's name: its maker's name, its price and how much it reads at once; nothing where none is known. */
+export function offeredWords(model: AvailableModel, currency: string): string | undefined {
+  const words = [model.label, model.price && `${currency} ${model.price} per million tokens`, model.context && `${contextWords(model.context)} of context`]
+  return words.filter(Boolean).join(' · ') || undefined
+}
+
+/** Why the Models view says, before it is tried, that the model typed cannot do its row's work. */
+export function ruledOutWords(why: string): string {
+  return `By the app's table of models, read from models.dev, this model ${why}. Trying it shows whether it can.`
 }
 
 /**
