@@ -82,7 +82,6 @@ variable, and the repository's `.env.example` gives each one with its default.
 | `SMTP_URL` or `RESEND_API_KEY`, with `MAIL_FROM` | Mail: invitations, password links and notices ([Mail](mail.md)) |
 | `SIGNUP_OPEN` | Anyone who reaches the install can sign up and join, not only those invited ([Sign-in](sign-in.md)) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_ID` and their secrets | Sign-in with Google or Microsoft ([Sign-in](sign-in.md#sign-in-with-google-or-microsoft)) |
-| `GOOGLE_DRIVE_CLIENT_ID`, `DROPBOX_APP_KEY`, `ONEDRIVE_CLIENT_ID` and their secrets | Folders connected to projects ([Connected folders](integrations.md#connected-folders)) |
 | `INBOUND_DOMAIN` and a provider | A project's email address ([Mail in](mail.md#mail-in)) |
 | `STORAGE_URL` with the `AWS_*` variables | Files in an S3-compatible bucket instead of a volume ([Settings](settings.md#files-and-uploads)) |
 | `SUPPORT_EMAIL`, `STATUS_PAGE_URL` | Where members write for help, and a status page ([Support](support.md)) |

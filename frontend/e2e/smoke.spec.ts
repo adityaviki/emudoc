@@ -29,8 +29,8 @@ import { STANDIN, heldTurns, holdNextTurn, hooksReceived, refuseEmbeddings, rele
 // delivery logged, and a second invoice of the same order, a Word
 // document and an Excel workbook the agent writes into My files when asked in a chat, and last
 // the project given an address, a supplier's domain listed, whose mail becomes documents and a
-// stranger's is turned away, as the page lists them, and a folder of the member's Google Drive
-// connected and synced, and last the invoice shared by a link with a password, which someone with
+// stranger's is turned away, as the page lists them, and a supplier's credit notes uploaded, one in a folder of its
+// own, and last the invoice shared by a link with a password, which someone with
 // no account opens and prints and its member revokes, and an answer about it shared, its citation leading the
 // visitor to the passage, and last a chat pinned to the top of the list and unpinned, the shortcuts listed, a new
 // chat started, its box reached and an answer stopped by the keyboard. The answer is the stand-in's (e2e/standin.py):
@@ -47,6 +47,9 @@ const SECOND_INVOICE = join(import.meta.dirname, 'fixtures', 'second-invoice.md'
 const THIRD_INVOICE = join(import.meta.dirname, 'fixtures', 'third-invoice.md')
 // A folder of two delivery notes, one of them in a folder of its own.
 const DELIVERIES = join(import.meta.dirname, 'fixtures', 'deliveries')
+// A supplier's credit note, and a folder of an older one, the only one against INV-2026-090, which a chat is about.
+const CREDIT_NOTE = join(import.meta.dirname, 'fixtures', 'credit-note-CN-12.md')
+const ARCHIVE = join(import.meta.dirname, 'fixtures', 'Archive')
 // A workbook of the member's own, uploaded into a folder of their My files.
 const PRICES = join(import.meta.dirname, 'fixtures', 'prices.xlsx')
 // The project the setup's organisation starts with (backend/app/sample).
@@ -61,7 +64,7 @@ async function newFolder(page: Page, name: string) {
 }
 
 test('a new member uploads a contract, finds it, asks about it and opens the cited passage', async ({ page, browser, request }) => {
-  // About 3.5 minutes on a machine of its own (2026-10-24, with the connected folder's step);
+  // About 3.5 minutes on a machine of its own (2026-10-24);
   // CI's runners once shared one, where it took 5 beside the backend suites and an image build,
   // and ran out of the 5 it had then.
   test.setTimeout(480_000)
@@ -1152,34 +1155,15 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
     await page.goto('/settings/audit')
     await page.getByLabel('What').selectOption('mailbox_changed')
     await expect(page.getByRole('listitem').filter({ hasText: 'Changed a project’s address' })).toContainText('from 1 sender and its members, 1 added')
+  })
 
-    // And a folder of the member's Google Drive, the stand-in's, kept in step with the project:
-    // its consent page sends the browser straight back, where the folder is chosen.
+  await test.step("upload a supplier's credit notes, one of them in a folder of its own", async () => {
     await page.goto('/')
     await page.getByRole('link', { name: /^Supplier contracts/ }).click()
-    await page.getByRole('button', { name: 'Connected folders' }).click()
-    await expect(page.getByRole('heading', { name: 'Connected folders' })).toBeVisible()
-    await expectAccessible(page, 'a project without connected folders')
-    await page.getByRole('button', { name: 'Connect Google Drive' }).click()
-    await expect(page.getByRole('list', { name: 'Where Google Drive starts' })).toBeVisible()
-    await page.getByRole('button', { name: 'My Drive' }).click()
-    await page.getByRole('list', { name: 'Folders in My Drive' }).getByRole('button', { name: 'Supplier files' }).click()
-    await expect(page.getByRole('list', { name: 'Folders in Supplier files' })).toContainText('Archive')
-    await expectAccessible(page, "the member's folders at the service")
-    await page.getByRole('button', { name: 'Sync Supplier files' }).click()
-    const connected = page.getByRole('region', { name: 'Google Drive: Supplier files' })
-    await expect(connected).toContainText('Synced ', { timeout: 30_000 })
-    await expect(connected).toContainText('2 documents in the project’s root, synced every 15 minutes.')
-    await expect(connected).toContainText('You connected it as member@drive.example.')
-    await expectAccessible(page, 'a connected folder')
-    await page.getByRole('button', { name: 'Back to the library' }).click()
-    await expect(page.getByRole('treeitem', { name: /credit-note-CN-12\.md/ })).toBeVisible()
+    await page.locator('input[name="folder"]').setInputFiles(ARCHIVE)
     await expect(page.getByRole('treeitem', { name: /^Archive/ })).toBeVisible()
-    await page.goto('/settings/audit')
-    await page.getByLabel('What').selectOption('connector_changed')
-    await expect(page.getByRole('listitem').filter({ hasText: 'Changed a connected folder' })).toContainText(
-      'Google Drive, Supplier files, into the project’s root',
-    )
+    await page.locator('input[name="files"]').setInputFiles(CREDIT_NOTE)
+    await expect(page.getByRole('treeitem', { name: /credit-note-CN-12\.md/ })).toHaveAccessibleDescription(/^Ready/, { timeout: 60_000 })
   })
 
   await test.step('share the invoice by a link with a password, which someone with no account opens, then revoke it, and share an answer about it', async () => {
@@ -1302,7 +1286,7 @@ test('a new member uploads a contract, finds it, asks about it and opens the cit
   await test.step("summarise a folder in a chat about it alone, write its answer again and edit its question, then compare two documents", async () => {
     await page.goto('/')
     await page.getByRole('link', { name: /^Supplier contracts/ }).click()
-    // The connected folder's Archive holds one credit note, the only one against INV-2026-090: the answer reads it alone.
+    // The folder Archive holds one credit note, the only one against INV-2026-090: the answer reads it alone.
     // The chat scrolls into place as it loads, and a menu closes when anything scrolls: the menu is opened and its
     // item clicked again until the click lands, which a click checks before it clicks.
     await expect(async () => {

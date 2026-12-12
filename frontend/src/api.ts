@@ -473,52 +473,6 @@ export interface Mailbox extends MailboxInput {
   messages: InboundMessage[]
 }
 
-/** A service folders can be connected from (backend/app/connectors/). */
-export type ConnectorProvider = 'google' | 'dropbox' | 'onedrive'
-
-/** A folder of a member's Google Drive, Dropbox or OneDrive that the project keeps in step with (ConnectorOut). */
-export interface Connector {
-  id: number
-  provider: ConnectorProvider
-  label: string
-  /** The account at the service it was connected from, and the member who connected it, by their name. */
-  account: string
-  member: string
-  /** Whether it is the reader's own: only its member chooses its folder or connects it again. */
-  mine: boolean
-  status: 'choosing' | 'active' | 'paused'
-  /** The folder's name at the service; null while it is being chosen. */
-  folder: string | null
-  target_folder_id: number | null
-  /** Where its files go, the folder's path; null for the project's root. */
-  target: string | null
-  /** Why the last sync did not finish, or why it is paused; empty when all went well. */
-  problem: string
-  synced_at: string | null
-  next_sync_at: string | null
-  syncing: boolean
-  /** The documents of its files in the library. */
-  kept: number
-  /** The files that are no document and why, the first of them, and how many in all. */
-  rejected: { path: string; reason: string }[]
-  rejected_count: number
-}
-
-/** The project's connected folders, and the services another may be connected from (ConnectorsOut). */
-export interface Connectors {
-  services: { provider: ConnectorProvider; label: string }[]
-  connectors: Connector[]
-  max_connectors: number
-  interval_minutes: number
-}
-
-/** A folder at the service, to browse into or choose; `choosable` is false for a place browsing passes through ("Shared with me"). */
-export interface RemoteFolder {
-  ref: string
-  name: string
-  choosable: boolean
-}
-
 /** The files a text citing passages downloads as: an answer, a chat (backend/app/draft_export.py, backend/app/chat_export.py). */
 export type TextFormat = 'docx' | 'pdf' | 'md'
 
@@ -607,9 +561,8 @@ export interface SystemStatus {
   uploads: UploadLimits
   /** Whether Word, PowerPoint, RTF and HTML documents are shown as they look (backend/app/conversion.py); without, by their text. */
   views: boolean
-  /** Whether projects may take mail at an address of their own (INBOUND_DOMAIN, backend/app/inbound.py), and whether a folder may be connected from a service the deployment has an OAuth client for (backend/app/connectors/): the page offers neither without. */
+  /** Whether projects may take mail at an address of their own (INBOUND_DOMAIN, backend/app/inbound.py): the page offers none without. */
   email_in: boolean
-  connectors: boolean
 }
 
 /** Whether the API can serve, and which version it runs (backend/app/version.py). */
@@ -2007,23 +1960,6 @@ export const api = {
   /** A new address in place of the project's, which then reaches nothing. */
   newMailAddress: (projectId: number) => request<Mailbox>(`/projects/${projectId}/mailbox/address`, { method: 'POST' }),
   deleteMailbox: (projectId: number) => request<void>(`/projects/${projectId}/mailbox`, { method: 'DELETE' }),
-  /** The project's connected folders. */
-  connectors: (projectId: number) => request<Connectors>(`/projects/${projectId}/connectors`),
-  /** Where to send the browser for the member's consent to read their files: a new connector, or a paused one of theirs connected again. */
-  connect: (projectId: number, provider: ConnectorProvider, connectorId: number | null = null) =>
-    request<{ url: string }>(`/projects/${projectId}/connectors`, json('POST', { provider, connector_id: connectorId })),
-  /** The folders in one of the member's folders at the service, or where browsing starts. */
-  remoteFolders: (projectId: number, connectorId: number, parent: string | null) =>
-    request<{ folders: RemoteFolder[] }>(
-      `/projects/${projectId}/connectors/${connectorId}/folders${parent ? `?${new URLSearchParams({ parent })}` : ''}`,
-    ),
-  /** Choose the connector's folder, while it is being chosen, and where its files go. */
-  setConnector: (projectId: number, connectorId: number, body: { folder_ref?: string | null; target_folder_id: number | null }) =>
-    request<Connector>(`/projects/${projectId}/connectors/${connectorId}`, json('PUT', body)),
-  syncConnector: (projectId: number, connectorId: number) =>
-    request<Connector>(`/projects/${projectId}/connectors/${connectorId}/sync`, { method: 'POST' }),
-  disconnect: (projectId: number, connectorId: number) =>
-    request<void>(`/projects/${projectId}/connectors/${connectorId}`, { method: 'DELETE' }),
   /** Copy the newest version into the library: a new document in a folder, or the next version of the document it came from. */
   copyMyFile: (id: number, body: { folder_id?: number | null; as_version?: boolean }) =>
     request<Document>(`/my-files/${id}/copy`, json('POST', body)),

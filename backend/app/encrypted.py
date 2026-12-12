@@ -1,14 +1,13 @@
 """What the database keeps encrypted (app/keyring.py), and its upkeep.
 
 `COLUMNS` names each column whose values would let a copy of the database act as a member: the
-authenticators' secrets of two-factor sign-in, the grants members gave to read the folders
-they connected (app/connectors/), the secrets the organisations' webhooks are signed with
-(app/webhooks.py), which would let a copy sign as Emudoc, and the model providers' keys an admin
-gave on the Administration page (app/choices.py), which would let it spend on the account. The
-code that writes such a value encrypts it for its row (`encrypt`) and the code that reads it
-decrypts it (`decrypt`), so the rows hold nothing a dump or a backup can use without
-ENCRYPTION_KEYS. A value kept as it was
-before its column was encrypted still reads as it is, until `encrypt_secrets` encrypts it.
+authenticators' secrets of two-factor sign-in, the secrets the organisations' webhooks are
+signed with (app/webhooks.py), which would let a copy sign as Emudoc, and the model providers'
+keys an admin gave on the Administration page (app/choices.py), which would let it spend on the
+account. The code that writes such a value encrypts it for its row (`encrypt`) and the code that
+reads it decrypts it (`decrypt`), so the rows hold nothing a dump or a backup can use without
+ENCRYPTION_KEYS. A value kept as it was before its column was encrypted still reads as it is,
+until `encrypt_secrets` encrypts it.
 
 `encrypt_secrets` is the `encrypt-secrets` command: it encrypts with the first key every value
 that is not yet, those kept as they were and those of an earlier key, which is the second half
@@ -73,14 +72,6 @@ TOTP_SECRETS = Column(
     "their members cannot sign in with authenticator apps",
     "a member signs in with a recovery code and sets two-factor sign-in up again",
 )
-CONNECTOR_TOKENS = Column(
-    "connectors",
-    "refresh_token",
-    "connector token",
-    "its folder is not synced",
-    "their folders are not synced",
-    "the member who connected a folder connects it again",
-)
 WEBHOOK_SECRETS = Column(
     "webhooks",
     "secret",
@@ -97,7 +88,7 @@ PROVIDER_KEYS = Column(
     "their providers' models are not asked",
     "an owner or admin gives the key again on the Administration page's Models",
 )
-COLUMNS = (TOTP_SECRETS, CONNECTOR_TOKENS, WEBHOOK_SECRETS, PROVIDER_KEYS)
+COLUMNS = (TOTP_SECRETS, WEBHOOK_SECRETS, PROVIDER_KEYS)
 
 
 def keys() -> Keyring:

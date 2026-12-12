@@ -7,8 +7,8 @@ document in the folder its path names, as an uploaded folder's are.
 What a file brings goes through the checks any file does, each with its own sentence, beside the
 others of the upload; the file itself is not kept. Only the page's upload opens them: a program
 pairs the documents an upload kept with the files it sent, one each, in their order (the upload
-client, app/client/), so the versioned API, the mail and the connected folders take none, and
-the extensions `GET /api/status` lists are the parsers' alone.
+client, app/client/), so the versioned API and the mail take none, and the extensions `GET
+/api/status` lists are the parsers' alone.
 
 An archive is read from its directory before a byte of it is inflated: the files it holds and
 their sizes unpacked count against what one upload may bring (`Room`), the archives of an

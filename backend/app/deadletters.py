@@ -27,7 +27,6 @@ from app.jobs import (
     RECEIVE_MAIL,
     RENDER_PAGES,
     SEND_EMAIL,
-    SYNC_CONNECTOR,
     queue_index,
 )
 from app.mail import Mailer, Message
@@ -114,8 +113,6 @@ def _document_name(job: Job, filename: str | None, owner_id: int | None = None) 
         # The provider's id for it, by which its dashboard finds it.
         payload = job.payload
         return f"the message {payload.get('email_id', '')} from {payload.get('source', '')}"
-    if job.kind == SYNC_CONNECTOR:
-        return f"the connected folder {job.payload.get('connector_id')}"
     if owner_id is not None:
         return f"document {job.payload['document_id']} in a member's My files"
     if filename is not None or job.kind not in ABOUT_A_DOCUMENT:

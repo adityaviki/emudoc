@@ -4,8 +4,8 @@ of a figure is read from the code and the settings rather than written into them
 and sizes an upload takes, how long the trash, an export, an invitation and a deletion's grace
 last, the limits of what a project holds, the rates, a webhook's tries; so a figure that changes
 changes the help with it, and a sentence about something a deployment does not do (scan uploads,
-show Word files as they look, send mail, take mail at a project's address, connect folders, sign
-in through Google or Microsoft, cap the models' spending) is left out where it does not. An
+show Word files as they look, send mail, take mail at a project's address, sign in through
+Google or Microsoft, cap the models' spending) is left out where it does not. An
 article's first line is its title; a link to another is `/help/<slug>`, and tests/test_help.py
 holds every link to an article or a page that exists.
 """
@@ -15,14 +15,11 @@ from datetime import timedelta
 from pathlib import Path
 from string import Template
 
-from app.api.connectors import MAX_CONNECTORS
 from app.apikeys import MAX_KEYS
 from app.auth import HANDED_LINK_TTL, RECOVERY_CODE_COUNT, RESET_LINK_TTL
 from app.client import UPLOAD_CLIENT
 from app.client.emudoc_upload import EVERY, KEY_VARIABLE, OLDEST_PYTHON, STATE_NAME
 from app.config import Settings, parse_converter_url, parse_scanner_url
-from app.connectors import providers as folder_services
-from app.connectors.sync import SYNC_INTERVAL
 from app.export import EXPORT_DAYS
 from app.idempotency import KEPT as IDEMPOTENCY_KEPT
 from app.inbound import INBOUND_DAYS, MAX_SENDERS
@@ -50,8 +47,8 @@ ARTICLES = (
     ("getting-started", "Projects, uploads and the first question: the way through Emudoc."),
     (
         "documents",
-        "Uploading, the upload client, email in, connected folders, how a file is read, folders, "
-        "tabs, versions, the trash and downloads.",
+        "Uploading, the upload client, email in, how a file is read, folders, tabs, versions, "
+        "the trash and downloads.",
     ),
     (
         "asking",
@@ -160,7 +157,6 @@ def _values(settings: Settings) -> dict[str, str]:
         "question_chars": f"{settings.max_question_chars:,}",
         "spending": _spending(settings),
         "email_in": _email_in(settings),
-        "connected": _connected(settings),
         "upload_client": f"/api/help/{UPLOAD_CLIENT.name}",
         "oldest_python": ".".join(map(str, OLDEST_PYTHON)),
         "key_variable": KEY_VARIABLE,
@@ -310,26 +306,6 @@ their confirmed address; up to {MAX_SENDERS} other addresses or whole domains ar
 "Who may send to it", and mail from anyone else is turned away. "Received lately" lists what
 arrived over the last {INBOUND_DAYS} days and what became of it. Viewers read it and change
 nothing.
-"""
-
-
-def _connected(settings: Settings) -> str:
-    """The section on connected folders, naming the services the deployment has set up."""
-    services = [service.label for service in folder_services(settings).values()]
-    if not services:
-        return ""
-    *first, last = services
-    named = f"{', '.join(first)} or {last}" if first else last
-    return f"""
-## Connected folders
-
-A project can keep in step with a folder of your {named}: **Connected folders**, among the
-library's buttons, connects the service through its own consent page, then you choose the folder
-and the project's folder its files go into. Its files are brought in as documents, its folders
-with them, and Emudoc looks again every {_span(SYNC_INTERVAL)} and at "Sync now": a file changed
-there becomes its document's new version, and one removed there goes into the project's trash.
-"Disconnect" stops it, the documents brought in staying. Whoever may change the project
-connects folders, up to {_count_word(MAX_CONNECTORS)} a project; viewers read the list.
 """
 
 

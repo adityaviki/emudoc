@@ -35,8 +35,8 @@ These are, for example:
   else's My files, a document through a share link that was revoked or has expired;
 - doing more than one's role allows (a viewer changing a project, a member doing an admin's
   work), or acting as someone else;
-- an upload, a document's content, a webhook's address or a connected folder that makes the
-  server run code, read its own files, or reach addresses it should not;
+- an upload, a document's content or a webhook's address that makes the server run code, read
+  its own files, or reach addresses it should not;
 - a document whose planted instructions get the agent to show or change what the person asking
   could not reach themselves;
 - a secret or a key ending up in a log, a response, an export or a backup in the clear.

@@ -14,11 +14,23 @@ written for them, as Markdown. The file keeps one shape, which the suite holds i
 
 ### Users
 
+- Connected folders are gone: a project no longer keeps in step with a folder of Google Drive,
+  Dropbox or OneDrive. The documents they brought in stay in the library, with their versions,
+  as any upload's do; add new files by upload, by email or with the upload client.
 - Coming back to a project opens the document you were reading, with the tabs you left open
   beside it, instead of hiding them until you open another document.
 
 ### Admins
 
+- Connected folders are gone, with their settings: `GOOGLE_DRIVE_CLIENT_ID`,
+  `GOOGLE_DRIVE_CLIENT_SECRET`, `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET`, `ONEDRIVE_CLIENT_ID`,
+  `ONEDRIVE_CLIENT_SECRET`, `ONEDRIVE_TENANT` and `CONNECTOR_BASE_URL` are no longer read, so take
+  them out of `.env`. The upgrade's migration drops the connections with the members' grants the
+  app kept, but a grant stays given at its service until its member removes Emudoc from their
+  account there: delete the OAuth apps you registered at Google, Dropbox and Microsoft to take
+  every grant back at once. `/api/status` no longer says `connectors`, and the metrics
+  `emudoc_connector_syncs_total` and `emudoc_connector_files_total` are gone. The documents the
+  folders brought stay, and so do the audit log's entries of them.
 - `deploy/compose.yml` runs newer builds of ClamAV 1.5, llama.cpp's embeddings server and Caddy
   2.11.9, which fix known vulnerabilities in the builds it ran before; `docker compose pull`
   fetches them when you upgrade.

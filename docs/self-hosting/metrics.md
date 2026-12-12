@@ -53,8 +53,6 @@ Each API and worker counts its own work: add them up with `sum without (instance
 | `emudoc_mail_sent_total` | `outcome`: `sent`, `retried`, `failed` | Tries of the app's mail, not the worker's alerts. `retried`: refused for now; `failed`: refused for good, or for the last time |
 | `emudoc_mail_events_total` | `kind`: `bounce`, `complaint` | Addresses the mail provider said not to write to; counted by the API for Resend, the worker for SES |
 | `emudoc_inbound_messages_total` | `outcome` | Mail to projects' addresses: `kept`, `empty`, `refused_sender`, `unauthenticated`, `unreadable`, `too_large`, `refused_project`, `unknown_address` |
-| `emudoc_connector_syncs_total` | `outcome` | Syncs of connected folders: `synced`, `unchanged`, `failed` (stopped partway, or the folder gone), `paused` (the grant or the member), `held` (the project) |
-| `emudoc_connector_files_total` | `outcome` | Files the syncs read: `kept`, `rejected`, `trashed` (the file gone), `replaced` (a new version) |
 | `emudoc_webhook_deliveries_total` | `outcome` | Webhook tries: `delivered` (a 2xx), `retried`, `failed` (the last try), `refused` (not sent: an address on your own network or over plain HTTP, or a secret no key decrypts) |
 | `emudoc_renders_total`, `emudoc_render_seconds` | `purpose` (`pane`, `thumbnail`, `ocr`, `ahead`), `outcome` | PDF pages drawn, the wait for a free process included. `outcome`: `drawn`, `refused`, `timeout` (`RENDER_TIMEOUT`), `out_of_memory` (`RENDER_MEMORY_MB`), `crashed`, `unstarted` ([Drawing pages](documents.md#drawing-pages)) |
 | `process_*`, `python_*` | | The process's CPU, memory and open files, and Python's collector |

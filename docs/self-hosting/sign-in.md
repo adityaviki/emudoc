@@ -82,6 +82,5 @@ open.
    directory's id for your team's alone.
 
 Rotate the secrets at the provider's console, which holds two at once ([Rotating a
-key](runbooks.md#rotating-a-key)). Connected folders need a client of their own
-([Connected folders](integrations.md#connected-folders)). [Settings](settings.md#mail-and-sign-in)
-describes each variable.
+key](runbooks.md#rotating-a-key)). [Settings](settings.md#mail-and-sign-in) describes each
+variable.

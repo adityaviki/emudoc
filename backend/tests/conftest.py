@@ -853,8 +853,9 @@ def drop_schema() -> None:
     `question_sets`, `question_set_arrivals`, `question_reports`, `cross_checks`,
     `workflow_runs`, `workflow_findings`, `automations`, `automation_checks`,
     `automation_arrivals`, `draft_templates`, `extraction_templates`, `fact_checks` and
-    `fact_changes`, 2026-11-16; `my_files`, `my_file_versions` and `my_folders`, 2026-12-01),
-    which a database the suite built before still holds and whose keys would keep the others."""
+    `fact_changes`, 2026-11-16; `my_files`, `my_file_versions` and `my_folders`, 2026-12-01;
+    `connectors` and `connector_files`, 2026-12-12), which a database the suite built before
+    still holds and whose keys would keep the others."""
     with engine.begin() as connection:
         held = connection.execute(
             text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")

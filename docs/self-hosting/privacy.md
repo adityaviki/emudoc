@@ -54,7 +54,6 @@ These receive less, and only once you set them up:
 | A bucket | `STORAGE_URL=s3://…` | Every uploaded file, its rendered pages and the project exports. A directory keeps them on your own disk ([Backups](backups.md)) |
 | The mail relay | `SMTP_URL` or `RESEND_API_KEY` | Every mail the app writes: members' names and addresses, sign-in links, and notices naming projects and files ([Mail](mail.md)) |
 | The provider of the projects' mail | [Mail in](mail.md#mail-in) | What the messages to projects say |
-| Connected folders' services | [Connected folders](integrations.md#connected-folders) | Nothing of the projects': the app only reads from them |
 | Google and Microsoft | [Sign-in with them](sign-in.md#sign-in-with-google-or-microsoft) | Who signs in |
 | Webhook receivers | [Webhooks](integrations.md#webhooks) | A document's name, title, summary and how far it is indexed |
 | The error tracker | `SENTRY_DSN` ([Error tracking](logs.md#error-tracking)) | What the log would show of an unexpected error; never a document's text, a question or an answer |

@@ -19,9 +19,6 @@ document read from the earlier file goes at once: its blocks, outline, passages 
 title, kind, date and summary until the new file is read. A document being indexed takes no new
 version until it is done, since the run would go on with the earlier file.
 
-The connected folders give a document a new version as its file changes at the service
-(app/connectors/sync.py).
-
 A member's private document takes its versions the same way (app/private_documents.py), its bytes
 held once among their own: the member's uploads, and the agent's writings for them, which need no
 scan and say in its words what changed (`by_model`, `change_note`, which an earlier version keeps

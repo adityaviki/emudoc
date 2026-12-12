@@ -123,7 +123,6 @@ describe('buildWorkspaceUrl', () => {
     expect(buildWorkspaceUrl({ ...home, library: { folderId: null, search: { q: 'notice', filter: EMPTY_FILTER } } })).toBe('/projects/3?q=notice')
     expect(buildWorkspaceUrl({ ...home, library: { folderId: null, trash: true } })).toBe('/projects/3?trash=')
     expect(buildWorkspaceUrl({ ...home, library: { folderId: null, mail: true } })).toBe('/projects/3?mail=')
-    expect(buildWorkspaceUrl({ ...home, library: { folderId: null, connectors: true } })).toBe('/projects/3?connectors=')
     expect(buildWorkspaceUrl({ ...home, library: { folderId: null, favorites: true } })).toBe('/projects/3?favorites=')
     expect(buildWorkspaceUrl({ ...home, library: { folderId: null, recent: true } })).toBe('/projects/3?recent=')
     expect(buildWorkspaceUrl({ ...home, chatId: 'new', about: { folder_id: 7 } })).toBe('/projects/3?chat=new&about=f7')
@@ -144,7 +143,6 @@ describe('buildWorkspaceUrl', () => {
       { ...home, library: { folderId: 7 }, document: { id: 41, focus: { page: 3 } } },
       { ...home, library: { folderId: null, trash: true }, chatId: 12 },
       { ...home, library: { folderId: null, mail: true }, chatId: 12 },
-      { ...home, library: { folderId: null, connectors: true } },
       { ...home, library: { folderId: null, recent: true }, document: { id: 41, focus: null } },
       { ...home, library: { folderId: null, favorites: true } },
       { ...home, library: { folderId: null, recent: true } },

@@ -12,9 +12,8 @@ from sqlalchemy import select, update
 from app.answers import answer
 from app.api.documents import NO_SHEETS
 from app.config import get_settings
-from app.encrypted import CONNECTOR_TOKENS, encrypt
 from app.indexing.pipeline import process_document
-from app.models import Connector, Document, Folder, Passage
+from app.models import Document, Folder, Passage
 from app.private_documents import every_owner
 from tests.conftest import FakeTurn
 from tests.test_api import create_project
@@ -38,8 +37,8 @@ class World:
     """A project with a folder, an indexed document, the upload it came in with, and a chat holding
     one answered question, and in its trash a folder, a document and a chat; another project in
     the trash; an invitation to the organisation and an API key of it, all made by the local owner
-    in the local organisation, and another member of it; the project has an address, a folder of
-    the owner's Google Drive connected, and its document a share link."""
+    in the local organisation, and another member of it; the project has an address, and its
+    document a share link."""
 
     org_id: int
     project_id: int
@@ -57,7 +56,6 @@ class World:
     trashed_project_id: int
     export_id: int
     upload_id: int
-    connector_id: int
     webhook_id: int
     link_id: int
     my_file_id: int
@@ -65,10 +63,8 @@ class World:
 
 
 @pytest.fixture
-def world(client, session, services, sample_pdf, account, make_account, monkeypatch) -> World:
+def world(client, services, sample_pdf, account, make_account, monkeypatch) -> World:
     monkeypatch.setattr(get_settings(), "inbound_domain", "in.emudoc.test")
-    monkeypatch.setattr(get_settings(), "google_drive_client_id", "drive-client")
-    monkeypatch.setattr(get_settings(), "google_drive_client_secret", "drive-secret")
     project = create_project(client)
     folder = make_folder(client, project["id"], "Contracts")
     # The contract came in as a draft first, the version kept to open.
@@ -102,21 +98,6 @@ def world(client, session, services, sample_pdf, account, make_account, monkeypa
     exported = client.post(f"/api/projects/{project['id']}/exports")
     given = client.put(f"/api/projects/{project['id']}/mailbox", json={"senders": ["acme.example"]})
     assert given.status_code == 200, given.text
-    connector = Connector(
-        org_id=account.organization.id,
-        project_id=project["id"],
-        provider="google",
-        user_id=account.user.id,
-        account="owner@example.com",
-        refresh_token="",
-        folder_ref="folder-1",
-        folder_name="Invoices",
-        status="active",
-    )
-    session.add(connector)
-    session.flush()
-    connector.refresh_token = encrypt(CONNECTOR_TOKENS, connector.id, "refresh-1")
-    session.commit()
     letter = [("files", ("Letter.docx", word("Dear Acme,")))]
     my_file = client.post(f"/api/projects/{project['id']}/my-files", files=letter)
     assert my_file.status_code == 201, my_file.text
@@ -148,7 +129,6 @@ def world(client, session, services, sample_pdf, account, make_account, monkeypa
         trashed_project["id"],
         exported.json()["id"],
         uploaded["upload_id"],
-        connector.id,
         hook.json()["id"],
         link.json()["id"],
         my_file.json()["documents"][0]["id"],
@@ -172,7 +152,6 @@ def reads(w: World) -> list[Route]:
         ("GET", f"/api/projects/{w.project_id}/facts", {}),
         ("GET", f"/api/projects/{w.project_id}/facts/names", {}),
         ("GET", f"/api/projects/{w.project_id}/mailbox", {}),
-        ("GET", f"/api/projects/{w.project_id}/connectors", {}),
         ("GET", f"/api/documents/{w.document_id}", {}),
         ("GET", f"/api/documents/{w.document_id}/file", {}),
         ("GET", f"/api/documents/{w.document_id}/pages/1.png", {}),
@@ -209,15 +188,6 @@ def writes(w: World) -> list[Route]:
         ),
         ("PUT", f"/api/projects/{w.project_id}/mailbox", {"json": {"senders": ["acme.example"]}}),
         ("POST", f"/api/projects/{w.project_id}/mailbox/address", {}),
-        ("POST", f"/api/projects/{w.project_id}/connectors", {"json": {"provider": "google"}}),
-        # Browsing the member's folders at the service, which is for choosing one: a change.
-        ("GET", f"/api/projects/{w.project_id}/connectors/{w.connector_id}/folders", {}),
-        (
-            "PUT",
-            f"/api/projects/{w.project_id}/connectors/{w.connector_id}",
-            {"json": {"target_folder_id": None}},
-        ),
-        ("POST", f"/api/projects/{w.project_id}/connectors/{w.connector_id}/sync", {}),
         (
             "POST",
             f"/api/projects/{w.project_id}/documents",
@@ -235,7 +205,6 @@ def writes(w: World) -> list[Route]:
         ),
         ("POST", f"/api/documents/{w.document_id}/share-links", {"json": {}}),
         ("DELETE", f"/api/projects/{w.project_id}/mailbox", {}),
-        ("DELETE", f"/api/projects/{w.project_id}/connectors/{w.connector_id}", {}),
         ("DELETE", f"/api/folders/{w.folder_id}", {}),
         ("DELETE", f"/api/documents/{w.document_id}", {}),
         ("DELETE", f"/api/projects/{w.project_id}", {}),

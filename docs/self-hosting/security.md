@@ -96,9 +96,8 @@ default encryption instead.
 
 Disk encryption protects a disk taken away, not a copy of the database: a dump, a backup, a
 restore drill's copy, a read with a leaked password. So the app itself encrypts what would let
-someone act as a member: two-factor sign-in secrets, the grants for
-[connected folders](integrations.md#connected-folders), webhook secrets, and model providers'
-keys given on the Administration page. It uses AES-256-GCM, with each value bound to its row, and
+someone act as a member: two-factor sign-in secrets, webhook secrets, and model providers' keys
+given on the Administration page. It uses AES-256-GCM, with each value bound to its row, and
 keys from `ENCRYPTION_KEYS`, which the database never sees. Passwords and session tokens are
 hashes and need no key.
 
@@ -116,7 +115,6 @@ Production refuses to start without one, or with development's, which is in the 
 > **Warning:** Keep the key apart from the database's backups, or encrypting gains nothing. Keep
 > it as safely as the backups: a lost key loses every secret it encrypted. A member whose
 > two-factor secret no key decrypts must sign in with a recovery code and set up two-factor
-> again. A connected folder whose grant no key decrypts pauses until its member connects it
 > again. The start's log, `encrypt-secrets` and the [drill](backups.md#the-drill) say how many
 > there are and which key they need.
 

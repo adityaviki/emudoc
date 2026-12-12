@@ -206,7 +206,6 @@ Revoke a leaked key first; the app runs on the fallback, or without, meanwhile.
 | The database's password | `ALTER ROLE emudoc PASSWORD '…'`, and the new `DATABASE_URL`, with `DATABASE_LISTEN_URL` and a pooler's `userlist.txt` | Release at once: the processes keep their connections, but new ones fail until then. Then `/api/health` |
 | `SMTP_URL`'s password | The relay | A password reset's mail |
 | `GOOGLE_OAUTH_CLIENT_SECRET`, `MICROSOFT_OAUTH_CLIENT_SECRET` | The provider's console, which holds two secrets at once | A sign-in with each, then delete the old secret there |
-| `GOOGLE_DRIVE_CLIENT_SECRET`, `DROPBOX_APP_SECRET`, `ONEDRIVE_CLIENT_SECRET` | The service's console | "Sync now" on a connected folder of each, then delete the old secret there |
 | `SENTRY_DSN` | A new client key in the tracker's project | An error reaches the tracker, then disable the old key |
 | `ENCRYPTION_KEYS` | `python -m app.keyring`, put first, the old key after it | `maintenance encrypt-secrets`. Remove the old key after `BACKUP_DAYS` ([The encryption keys](security.md#the-encryption-keys)) |
 | The bucket's (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) | The bucket's provider | The start's line "The bucket keeps …" |

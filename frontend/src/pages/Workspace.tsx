@@ -174,10 +174,6 @@ function ProjectWorkspace({ url, go }: { url: WorkspaceUrl; go: Go }) {
         setMobilePane('library')
         go({ library: { folderId: null, mail: true } })
       },
-      showConnectors() {
-        setMobilePane('library')
-        go({ library: { folderId: null, connectors: true } })
-      },
       showPlace(place) {
         setMobilePane('library')
         go({ library: { folderId: null, ...place } })

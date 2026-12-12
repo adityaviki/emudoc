@@ -189,7 +189,7 @@ describe('a row', () => {
     ).toBe('from 3 senders and its members, 2 added, 1 removed')
     expect(describeDetail(event('mailbox_deleted', { senders: 3 }))).toBe('')
     expect(describeDetail(event('document_uploaded', { filename: 'INV-7.pdf', size_bytes: 10, by_email: true }))).toBe('INV-7.pdf · by email')
-    // A connected folder, and the documents its syncs bring and put in the trash.
+    // A connected folder, and the documents its syncs brought and put in the trash, until connected folders went: their rows keep their words.
     expect(describeDetail(event('connector_created', { provider: 'google' }))).toBe('Google Drive')
     expect(describeDetail(event('connector_changed', { provider: 'google', changed: ['folder'], folder: 'Invoices', target: null }))).toBe(
       'Google Drive, Invoices, into the project’s root',

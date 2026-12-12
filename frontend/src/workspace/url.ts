@@ -15,14 +15,13 @@ export interface WorkspaceSearch {
   filter: DocumentFilter
 }
 
-/** The folder the library shows, with `search` the project's search in its place (the files whose names hold its words, wherever they are, then the passages it finds); or, with `trash`, the project's trash, with `mail`, its address and what it received, with `connectors`, the folders of its members' Google Drive, Dropbox or OneDrive it keeps in step with; with `favorites`, the member's favourites, and with `recent`, the documents they opened lately. The favourites and the recent
+/** The folder the library shows, with `search` the project's search in its place (the files whose names hold its words, wherever they are, then the passages it finds); or, with `trash`, the project's trash, with `mail`, its address and what it received; with `favorites`, the member's favourites, and with `recent`, the documents they opened lately. The favourites and the recent
 documents take `search` too, which then matches their names alone. */
 export interface LibraryView {
   folderId: number | null
   search?: WorkspaceSearch
   trash?: true
   mail?: true
-  connectors?: true
   favorites?: true
   recent?: true
 }
@@ -60,7 +59,6 @@ export function parseWorkspaceUrl(pathname: string, query: string): WorkspaceUrl
   if (search) library.search = search
   if (params.has('trash')) library.trash = true
   else if (params.has('mail')) library.mail = true
-  else if (params.has('connectors')) library.connectors = true
   else if (params.has('favorites')) library.favorites = true
   else if (params.has('recent')) library.recent = true
 
@@ -154,7 +152,6 @@ export function buildWorkspaceUrl(url: Omit<WorkspaceUrl, 'canonical'>): string 
   if (url.library.search) writeSearch(params, url.library.search)
   if (url.library.trash) params.set('trash', '')
   if (url.library.mail) params.set('mail', '')
-  if (url.library.connectors) params.set('connectors', '')
   if (url.library.favorites) params.set('favorites', '')
   if (url.library.recent) params.set('recent', '')
   if (url.document) {

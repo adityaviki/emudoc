@@ -21,8 +21,8 @@ What a statement sees, the first that says:
 document (`ownerless` on `process_document`, `draw_ahead`, `convert_document`, `abandon_view`,
 `apply_language` and the worker's index retry), the operator's (the maintenance commands, the
 alerts of failed jobs and quarantines), and a figure that names nothing (`holdings`, a
-document's own usage). A webhook, a notice, an export, mail in, a connected folder's sync and
-the Administration page are no such work: they see the project's alone.
+document's own usage). A webhook, a notice, an export, mail in and the Administration page are
+no such work: they see the project's alone.
 
 A member sees their own beside the project's; nothing sets a member yet but the tests, until My
 files become private documents. SQL text gets nothing from the guard: a statement of it that

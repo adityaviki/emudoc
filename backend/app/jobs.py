@@ -76,7 +76,6 @@ SEND_EMAIL = "send_email"
 APPLY_LANGUAGE = "apply_language"
 EXPORT_PROJECT = "export_project"
 RECEIVE_MAIL = "receive_mail"
-SYNC_CONNECTOR = "sync_connector"
 DELIVER_WEBHOOK = "deliver_webhook"
 CONVERT_DOCUMENT = "convert_document"
 # Lower runs first. An answer is work a user is watching for; an upload is work a user is

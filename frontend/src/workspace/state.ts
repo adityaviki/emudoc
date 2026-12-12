@@ -146,8 +146,6 @@ export interface Workspace {
   showTrash(): void
   /** Shows the project's address, whose mail becomes its documents, in the library, likewise. */
   showMailbox(): void
-  /** Shows the project's connected folders in the library, likewise. */
-  showConnectors(): void
   /** Shows a place of the library that is not a folder (the member's favourites or recent ones), likewise. */
   showPlace(place: Exclude<ListingPlace, { folder: number | null }>): void
   /** Opens a chat on the right, or a new one, about what `about` names until its first question makes it. */

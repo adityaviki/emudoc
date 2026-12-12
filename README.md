@@ -34,8 +34,8 @@ Every answer links to its sources, so checking it takes one click.
 
 Emudoc reads PDF, Word, Excel, PowerPoint, RTF, HTML, CSV and text files, emails with their
 attachments, ZIP archives, and scans and photos. Files come in by upload, from a folder on your
-computer, by email, from Google Drive, Dropbox or OneDrive, or through the API. A new install
-comes with a sample project, so you can ask your first question before you upload anything.
+computer, by email, or through the API. A new install comes with a sample project, so you can
+ask your first question before you upload anything.
 
 ## How it works
 
