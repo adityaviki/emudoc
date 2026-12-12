@@ -28,8 +28,7 @@ so that the next worker takes them at once rather than when the lease would have
 The heartbeat thread also says that the worker runs, at its start and every round, and the stop
 says that it stopped (`beat`, `record_stop` in app/jobs.py): the worker serves nothing to ask,
 so that is how the members' status line and the operator know whether anyone takes the queue's
-work. Each round it also queues the syncs of the connected folders whose time has come
-(app/connectors/sync.py).
+work.
 
 A job is only ever written by one worker at a time. The heartbeat thread extends the leases of
 the jobs this process runs, and the pipeline renews its job's lease in the transaction of every
@@ -79,7 +78,6 @@ from sqlalchemy import text
 from app.answers import abandon_answer, run_answer
 from app.bounces import read_ses_events
 from app.config import MAIL_THREADS, Settings, get_settings
-from app.connectors.sync import abandon_sync, queue_due_syncs, run_sync
 from app.conversion import abandon_view, check_converter, convert_document
 from app.db import SessionLocal, connection_lost
 from app.deadletters import alert_failed_jobs
@@ -105,7 +103,6 @@ from app.jobs import (
     RENDER_PAGES,
     SEEN_WITHIN,
     SEND_EMAIL,
-    SYNC_CONNECTOR,
     Lease,
     LeaseLost,
     beat,
@@ -371,14 +368,6 @@ def _abandon_receive(job: Job, services: Services) -> None:
     abandon_receive(job)
 
 
-def _run_sync(job: Job, services: Services) -> str | None:
-    return run_sync(job, services.storage, Lease(job.id, job.worker_id))
-
-
-def _abandon_sync(job: Job, services: Services) -> None:
-    abandon_sync(job)
-
-
 def _abandon_language(job: Job, services: Services) -> None:
     # The passages not moved yet are searched in the language they have, as before the change;
     # the next change of language, or indexing a document again, moves them.
@@ -388,9 +377,8 @@ def _abandon_language(job: Job, services: Services) -> None:
 # The kinds this worker runs. A kind in JOB_KINDS that is missing here is left in the queue for
 # a worker that has it. The answers and the mail have a lane of threads each (`LANE_KINDS`);
 # every other kind shares the indexers, a message sent to a project's address among them
-# (app/receiving.py), which is an upload, and so is a connected folder's sync
-# (app/connectors/sync.py), and the deliveries of the webhooks (app/webhooks.py), whose answers
-# come within seconds.
+# (app/receiving.py), which is an upload, and the deliveries of the webhooks (app/webhooks.py),
+# whose answers come within seconds.
 HANDLERS: dict[str, Handler] = {
     INDEX_DOCUMENT: Handler(_run_index, _abandon_index, _after_index),
     ANSWER_QUESTION: Handler(run_answer, abandon_answer),
@@ -399,7 +387,6 @@ HANDLERS: dict[str, Handler] = {
     APPLY_LANGUAGE: Handler(_run_language, _abandon_language),
     EXPORT_PROJECT: Handler(_run_export, _abandon_export),
     RECEIVE_MAIL: Handler(_run_receive, _abandon_receive),
-    SYNC_CONNECTOR: Handler(_run_sync, _abandon_sync),
     DELIVER_WEBHOOK: Handler(run_delivery, abandon_delivery),
     CONVERT_DOCUMENT: Handler(_run_conversion, _abandon_conversion),
 }
@@ -716,7 +703,6 @@ class Worker:
         self._beat()
         while not self._stop.wait(HEARTBEAT_SECONDS):
             self._beat()
-            self._queue_syncs()
             with self._held_lock:
                 held = sorted(self._held)
             if not held:
@@ -732,14 +718,6 @@ class Worker:
                     "still running them; their runs stop at their next commit",
                     sorted(lost),
                 )
-
-    def _queue_syncs(self) -> None:
-        """Queue the connected folders' syncs whose time has come (app/connectors/sync.py)."""
-        try:
-            queue_due_syncs()
-        except Exception:
-            # A database out of reach now may be back by the next round, which queues them.
-            log.exception("Could not queue the connected folders' syncs that are due")
 
     def _beat(self) -> None:
         """Say that this worker runs, whether it holds jobs or not (app/jobs.py)."""

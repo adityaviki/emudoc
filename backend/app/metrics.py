@@ -68,7 +68,6 @@ from app.jobs import (
     RECEIVE_MAIL,
     RENDER_PAGES,
     SEND_EMAIL,
-    SYNC_CONNECTOR,
 )
 from app.models import STAGES
 from app.postgres import archive, database_report
@@ -103,7 +102,6 @@ JOBS = (
     APPLY_LANGUAGE,
     EXPORT_PROJECT,
     RECEIVE_MAIL,
-    SYNC_CONNECTOR,
     DELIVER_WEBHOOK,
 )
 # What a lane of the worker's threads runs (app/worker.py).
@@ -149,12 +147,6 @@ INBOUND_OUTCOMES = (
     "refused_project",
     "unknown_address",
 )
-# How a connected folder's sync went (app/connectors/sync.py): files taken or noted, nothing
-# changed since the last, stopped partway or before it began (the service, the folder), paused
-# (the grant, the member), or held back (the project); and what became of
-# each file it read: kept, rejected, its document to the trash, or replaced by a new version.
-SYNC_OUTCOMES = ("synced", "unchanged", "failed", "paused", "held")
-SYNCED_FILE_OUTCOMES = ("kept", "rejected", "trashed", "replaced")
 UPLOAD_REFUSALS = (
     "too_many",
     "unsupported",
@@ -315,18 +307,6 @@ INBOUND_MESSAGES = Counter(
     + ".",
     ["outcome"],
 )
-CONNECTOR_SYNCS = Counter(
-    "emudoc_connector_syncs",
-    "Syncs of connected folders, by how each went: " + ", ".join(SYNC_OUTCOMES) + ".",
-    ["outcome"],
-)
-CONNECTOR_FILES = Counter(
-    "emudoc_connector_files",
-    "Files of connected folders the syncs read, by what became of each: "
-    + ", ".join(SYNCED_FILE_OUTCOMES)
-    + ".",
-    ["outcome"],
-)
 RATE_LIMITED = Counter(
     "emudoc_rate_limited",
     "Requests refused for a rate (the RATE_* settings), by the limit's scope.",
@@ -381,10 +361,6 @@ def _start_at_zero() -> None:
         WEBHOOK_DELIVERIES.labels(outcome)
     for outcome in INBOUND_OUTCOMES:
         INBOUND_MESSAGES.labels(outcome)
-    for outcome in SYNC_OUTCOMES:
-        CONNECTOR_SYNCS.labels(outcome)
-    for outcome in SYNCED_FILE_OUTCOMES:
-        CONNECTOR_FILES.labels(outcome)
 
 
 _start_at_zero()

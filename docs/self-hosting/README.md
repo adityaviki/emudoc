@@ -59,7 +59,7 @@ Setting it up:
 - [TLS and the reverse proxy](proxy.md): Caddy from the compose file, or Caddy or nginx of your own.
 - [Sign-in](sign-in.md): the first admin, invitations, open sign-up, Google and Microsoft.
 - [Mail](mail.md): sending mail, and a project's own address that turns mail into documents.
-- [Connected folders and webhooks](integrations.md): Google Drive, Dropbox, OneDrive, webhooks.
+- [Webhooks](integrations.md): what the organisation's programs are told, and how it is signed.
 - [Documents](documents.md): scanning uploads, the converter, page images and large files.
 
 Running it:

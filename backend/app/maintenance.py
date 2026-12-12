@@ -104,7 +104,6 @@ from app.backup import describe_backup, describe_brought, restore_backup, take_b
 from app.bounces import SUPPRESSED_FOR, prune_suppressions
 from app.choices import Choices
 from app.config import effective, export_env_file, get_settings
-from app.connectors.sync import prune_connectors
 from app.db import MIGRATION_LOCK, SessionLocal, check_schema, engine, unbounded
 from app.deadletters import NamedJob, describe, failed_jobs, named_jobs, requeue
 from app.encrypted import describe_encrypted, encrypt_secrets, keys
@@ -550,7 +549,6 @@ def housekeeping(storage: Storage) -> None:
         credentials = prune_credentials(connection)
         spared = prune_suppressions(connection)
         prune_inbound(connection)
-        prune_connectors(connection)
         notifications = prune_notifications(connection)
         exports = prune_exports(connection)
         share_links = prune_share_links(connection)

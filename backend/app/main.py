@@ -23,7 +23,6 @@ from app.api import (
     audit,
     auth,
     chats,
-    connectors,
     documents,
     duplicates,
     exports,
@@ -58,7 +57,6 @@ from app.api.deps import (
 )
 from app.api.v1.contract import published as published_contract
 from app.config import ROOT_DIR, get_settings
-from app.connectors import providers
 from app.conversion import check_converter
 from app.costs import CostsWithheld
 from app.db import BUSY, TOO_SLOW, canceled, engine
@@ -207,7 +205,6 @@ def status(services: ServicesDep, account: AccountDep, session: SessionDep):
             uploads=upload_limits(settings),
             views=services.converter is not None,
             email_in=bool(settings.inbound_domain),
-            connectors=bool(providers(settings)),
         )
     if problem:
         # The settings are read once, at the start: a key added to .env is used by the backend
@@ -231,7 +228,6 @@ def status(services: ServicesDep, account: AccountDep, session: SessionDep):
         uploads=upload_limits(settings),
         views=services.converter is not None,
         email_in=bool(settings.inbound_domain),
-        connectors=bool(providers(settings)),
     )
 
 
@@ -465,7 +461,6 @@ def create_app(
         apikeys.router,
         webhooks.router,
         *KEYED,
-        connectors.router,
         favorites.router,
         # A member's own files in a project, which a program never reaches (app/api/my_files.py).
         my_files.router,

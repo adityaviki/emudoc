@@ -3,8 +3,7 @@
 // choices ask for, its days in the browser's own zone.
 
 import { ROLE_LABELS } from './api.ts'
-import type { AuditAction, AuditEvent, AuditFilter, ConnectorProvider, NoticeKind, PastNoticeKind, Role } from './api.ts'
-import { SERVICE_NAMES } from './connectors.ts'
+import type { AuditAction, AuditEvent, AuditFilter, NoticeKind, PastNoticeKind, Role } from './api.ts'
 import { formatDate, formatDateTime } from './format.ts'
 import { NOTICE_KINDS, PAST_NOTICE_KINDS } from './notifications.ts'
 import { keptWords, languageName, signInWords } from './organizationSettings.ts'
@@ -271,7 +270,7 @@ export function describeDetail(event: AuditEvent, names: ReadonlyMap<number, str
     parts.push(`${detail.documents} chosen document${detail.documents === 1 ? '' : 's'}`)
   }
   // A document or a version a connected folder's sync brought, or a document it put in the trash
-  // for its file gone there, or, before versions, changed there.
+  // for its file gone there, or, before versions, changed there, until connected folders went on 2026-12-12.
   if (typeof detail.by_connector === 'string') {
     const service = serviceName(detail.by_connector)
     if (event.action === 'document_uploaded' || event.action === 'document_version_uploaded') parts.push(`from ${service}`)
@@ -645,9 +644,14 @@ function describeMailbox(detail: AuditEvent['detail']): string {
   return parts.join(', ')
 }
 
+// A folder of a member's Google Drive, Dropbox or OneDrive connected, changed and disconnected, until connected folders
+// went on 2026-12-12: their rows from before keep their words.
 const CONNECTOR_ACTIONS = new Set<AuditAction>(['connector_created', 'connector_changed', 'connector_deleted'])
 
-const serviceName = (value: unknown) => SERVICE_NAMES[value as ConnectorProvider] ?? 'a service'
+/** The services a folder was connected from, as the page named them. */
+const SERVICE_NAMES: Record<string, string> = { google: 'Google Drive', dropbox: 'Dropbox', onedrive: 'OneDrive' }
+
+const serviceName = (value: unknown) => (typeof value === 'string' && SERVICE_NAMES[value]) || 'a service'
 
 /** A folder connected, changed or disconnected: its service, its folder there, and where its files go in the project. */
 function describeConnector(detail: AuditEvent['detail']): string {

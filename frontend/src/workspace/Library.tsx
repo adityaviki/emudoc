@@ -11,7 +11,6 @@ import {
   FolderInput,
   FolderLock,
   FolderPlus,
-  FolderSync,
   FolderUp,
   Folders,
   GitCompareArrows,
@@ -73,7 +72,6 @@ import { VERSION_EXTENSIONS } from '../versions.ts'
 import { describeChange } from './changes.ts'
 import { chosenFolder, droppedEntries, readEntries } from './dropped.ts'
 import { photoName } from './uploads.ts'
-import { ConnectorsView } from './Connectors.tsx'
 import { MailboxView } from './Mailbox.tsx'
 import { CopyDialog } from './MyFiles.tsx'
 import { fileKind, originalFileItem } from './files.ts'
@@ -188,9 +186,8 @@ export function Library() {
   // The sample project takes no uploads: it is the app's own (backend/app/sample).
   const uploads = changes && !project.sample
   const health = useStatus()
-  // Email in and connected folders need a service of the deployment's, without which they are not offered.
+  // Email in needs a service of the deployment's, without which it is not offered.
   const mail = health.data?.email_in === true
-  const connectors = health.data?.connectors === true
   const fileInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const photoInput = useRef<HTMLInputElement>(null)
@@ -329,7 +326,6 @@ export function Library() {
 
   if (workspace.url.library.trash) return <TrashView />
   if (workspace.url.library.mail && mail) return <MailboxView />
-  if (workspace.url.library.connectors && connectors) return <ConnectorsView />
   // The files of the whole project a search finds are no place of their own: "All files", pressed, says where they are.
   const placeLabel = flat && !allNamed(place) ? placeName(place) : null
   const searchResults = search && (
@@ -625,16 +621,6 @@ export function Library() {
               onClick={workspace.showMailbox}
               title="Email in: the project’s address, whose mail becomes its documents"
               aria-label="Email in"
-              className="h-7 px-1.5"
-            />
-          )}
-          {connectors && (
-            <Button
-              variant="ghost"
-              icon={<FolderSync className="size-4" />}
-              onClick={workspace.showConnectors}
-              title="Connected folders: folders of Google Drive, Dropbox or OneDrive the project keeps in step with"
-              aria-label="Connected folders"
               className="h-7 px-1.5"
             />
           )}

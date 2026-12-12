@@ -337,14 +337,11 @@ def test_the_help_pages_are_a_members_filled_in_from_what_the_deployment_does(
 def test_what_a_deployment_does_not_do_the_help_does_not_say(monkeypatch):
     settings = get_settings()
     # A deployment that scans nothing, converts nothing, takes no mail at a project's address,
-    # connects no folder, signs in through nobody else, caps no spending and checks no breach
-    # list, whatever a developer's .env names of what the suite does not pin.
+    # signs in through nobody else, caps no spending and checks no breach list, whatever a
+    # developer's .env names of what the suite does not pin.
     for name in (
         "scanner_url",
         "converter_url",
-        "google_drive_client_id",
-        "dropbox_app_key",
-        "onedrive_client_id",
         "google_oauth_client_id",
         "microsoft_oauth_client_id",
     ):
@@ -353,7 +350,6 @@ def test_what_a_deployment_does_not_do_the_help_does_not_say(monkeypatch):
     assert "scanned for malware" not in article("documents")
     assert "opens as it looks" not in article("documents")
     assert "## Email in" not in article("documents")
-    assert "## Connected folders" not in article("documents")
     assert "Continue with" not in article("account")
     assert "a day, as whoever runs Emudoc set it" not in article("asking")
     assert "data breach" not in article("account")
@@ -361,8 +357,6 @@ def test_what_a_deployment_does_not_do_the_help_does_not_say(monkeypatch):
     monkeypatch.setattr(settings, "scanner_url", "clamd://127.0.0.1:3310")
     monkeypatch.setattr(settings, "converter_url", "http://127.0.0.1:2004")
     monkeypatch.setattr(settings, "inbound_domain", "in.emudoc.example.com")
-    monkeypatch.setattr(settings, "google_drive_client_id", "drive")
-    monkeypatch.setattr(settings, "onedrive_client_id", "onedrive")
     monkeypatch.setattr(settings, "google_oauth_client_id", "google")
     monkeypatch.setattr(settings, "daily_spend_cap", 25)
     monkeypatch.setattr(settings, "pwned_passwords_url", "https://api.pwnedpasswords.com")
@@ -375,8 +369,6 @@ def test_what_a_deployment_does_not_do_the_help_does_not_say(monkeypatch):
     assert "Every upload is first scanned for malware" in documents
     assert "opens as it looks, page by page" in documents
     assert "a message may be up to 40 MB" in documents
-    assert "a folder of your Google Drive or OneDrive" in documents
-    assert "Emudoc looks again every 15 minutes" in documents
     assert "as an image." in documents
     assert "A file may be up to 250 MB. Right-click the empty space" in documents
     assert ", shown as it looks, page by page" in article("working-together")
@@ -433,7 +425,6 @@ def test_every_link_of_the_help_leads_to_an_article_or_a_page(client, monkeypatc
     # Every conditional sentence written, the status page's among them.
     monkeypatch.setattr(settings, "status_page_url", "https://status.emudoc.example.com")
     monkeypatch.setattr(settings, "inbound_domain", "in.emudoc.example.com")
-    monkeypatch.setattr(settings, "dropbox_app_key", "dropbox")
     for mail in ("smtp://relay.example:587", ""):
         monkeypatch.setattr(settings, "smtp_url", mail)
         for found in articles(settings):

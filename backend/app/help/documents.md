@@ -167,7 +167,7 @@ below the folder, until Ctrl+C. Both leave out what Emudoc does not read and hid
 the rest within the limits above, and never delete, move or change a file. `watch` notes what it
 sent in `$state_file` in the folder, so that each file goes once however it is renamed, and
 Emudoc never takes the same file twice into a project.
-$email_in$connected
+$email_in
 ## Deleting and the trash
 
 Deleting a file, a folder or a project puts it in the trash for $trash_days days, from which a

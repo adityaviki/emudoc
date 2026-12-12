@@ -188,7 +188,6 @@ def test_a_key_is_rotated_by_putting_a_new_one_first(
     assert capsys.readouterr().out.splitlines() == [
         f"Encrypted 1 authenticator secret of an earlier key with key {fingerprint(new)}, the "
         "first of ENCRYPTION_KEYS.",
-        f"Every connector token is encrypted with key {fingerprint(new)} already.",
         f"Every webhook secret is encrypted with key {fingerprint(new)} already.",
         f"Every model provider's key is encrypted with key {fingerprint(new)} already.",
         "Keep the other keys of ENCRYPTION_KEYS until no backup of the database holds what they "
@@ -203,7 +202,6 @@ def test_a_key_is_rotated_by_putting_a_new_one_first(
     main(["encrypt-secrets"])
     assert capsys.readouterr().out.splitlines() == [
         f"Every authenticator secret is encrypted with key {fingerprint(new)} already.",
-        f"Every connector token is encrypted with key {fingerprint(new)} already.",
         f"Every webhook secret is encrypted with key {fingerprint(new)} already.",
         f"Every model provider's key is encrypted with key {fingerprint(new)} already.",
     ]

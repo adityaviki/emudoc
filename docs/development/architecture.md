@@ -155,7 +155,7 @@ member's own whatever their role, and `api/my_files.py` add, copy in and copy ou
 request never sees them. The page lists them in the library's My files, the same listing as the
 project's files (`frontend/src/workspace/Library.tsx`).
 
-The secrets the database keeps (authenticators, connectors' tokens, webhooks' secrets) are
+The secrets the database keeps (authenticators, webhooks' secrets, model providers' keys) are
 encrypted with keys it never holds (`ENCRYPTION_KEYS`, `keyring.py`, `encrypted.py`).
 
 ## The frontend
@@ -189,7 +189,6 @@ backend/app/
                     sign-in, who a request acts as, roles, API keys, Google and Microsoft
   mail.py, postbox.py, notices.py, inbound.py
                     mail out through the queue, the members' notices, mail in
-  connectors/       Google Drive, Dropbox and OneDrive folders synced into a project
   webhooks.py       webhooks and their deliveries
   storage.py        the files; backup.py and restore.py the backups
   metrics.py, logs.py, tracing.py, errors.py, watch.py

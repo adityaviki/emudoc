@@ -189,17 +189,12 @@ Other providers that Pydantic AI supports read their own variables (`MISTRAL_API
 | `INBOUND_DOMAIN` | none | with a provider that hands its mail over | The domain of the projects' email addresses. Mail sent to them becomes documents ([Mail in](mail.md#mail-in)) |
 | `INBOUND_MAIL_QUEUE` | none | | The SQS queue of SES's notices of mail sent to projects' addresses, which the worker waits on ([Mail in](mail.md#mail-in)) |
 | `PWNED_PASSWORDS_URL` | `https://api.pwnedpasswords.com` | | Where new passwords are checked against known breaches ([Security](security.md#rate-limits)). Empty checks nothing, for a server without internet access |
-| `ENCRYPTION_KEYS` | development's key, which is in the code | required, a secret | The keys that encrypt the two-factor secrets and the connected folders' grants. The first one encrypts ([The encryption keys](security.md#the-encryption-keys)) |
+| `ENCRYPTION_KEYS` | development's key, which is in the code | required, a secret | The keys that encrypt the two-factor secrets, the webhooks' secrets and the model providers' keys given on the Administration page. The first one encrypts ([The encryption keys](security.md#the-encryption-keys)) |
 | `MAIL_FROM` | `Emudoc <no-reply@localhost>` | | The sender |
 | `ALERT_EMAIL` | none | | Where the worker sends its reports ([What the worker mails](metrics.md#what-the-worker-mails)) |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` | none | the client secret is a secret | Sign-in with Google ([Sign-in](sign-in.md#sign-in-with-google-or-microsoft)) |
 | `MICROSOFT_OAUTH_CLIENT_ID`, `MICROSOFT_OAUTH_CLIENT_SECRET` | none | the client secret is a secret | Sign-in with Microsoft ([Sign-in](sign-in.md#sign-in-with-google-or-microsoft)) |
 | `MICROSOFT_OAUTH_TENANT` | `common` | | Whose Microsoft accounts may sign in |
-| `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET` | none | the client secret is a secret | Google Drive folders connected to projects ([Connected folders](integrations.md#connected-folders)) |
-| `DROPBOX_APP_KEY`, `DROPBOX_APP_SECRET` | none | the app secret is a secret | Dropbox folders connected to projects ([Connected folders](integrations.md#connected-folders)) |
-| `ONEDRIVE_CLIENT_ID`, `ONEDRIVE_CLIENT_SECRET` | none | the client secret is a secret | OneDrive and SharePoint folders connected to projects ([Connected folders](integrations.md#connected-folders)) |
-| `ONEDRIVE_TENANT` | `common` | | Whose Microsoft accounts may connect their folders |
-| `CONNECTOR_BASE_URL` | none | refused | For testing only: another address for the connected folders' services, used by the browser test's stand-in |
 
 ## Support and backups
 
