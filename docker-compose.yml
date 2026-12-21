@@ -8,7 +8,7 @@
 name: emudoc
 services:
   db:
-    image: pgvector/pgvector:0.8.7-pg17@sha256:ac08538c6f8b9904c33c8224c5e5706dbe760aca29db1d096972b4052c22a75d
+    image: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
     environment:
       POSTGRES_USER: emudoc
       POSTGRES_PASSWORD: emudoc
@@ -35,7 +35,7 @@ services:
   #   AWS_ACCESS_KEY_ID=emudoc  AWS_SECRET_ACCESS_KEY=emudoc-secret
   # The tests never need it: they run the bucket storage against a fake.
   s3:
-    image: versity/versitygw:v1.9.0@sha256:eb7f786fcd91e72194e48fcf1ac16302d686bf8e3a71434bdbc067a6efd3fdc7
+    image: versity/versitygw:v1.12.0@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158
     profiles: ["s3"]
     entrypoint: ["sh", "-c", "mkdir -p /data/emudoc && exec versitygw posix /data"]
     environment:
@@ -53,7 +53,7 @@ services:
   # scan a file as large as MAX_UPLOAD_MB; raise them together. The tests never need it: they
   # run the pipeline against a fake scanner, and the clamd client against a fake daemon.
   clamav:
-    image: clamav/clamav:1.5@sha256:45fe5149fbee5a46509c9848ef20d0c354b7b2323c9369f285939a37cf33422a
+    image: clamav/clamav:1.5@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd
     profiles: ["clamav"]
     environment:
       CLAMD_CONF_StreamMaxLength: 100M
@@ -104,7 +104,7 @@ services:
   # The suite runs through it too, with TEST_DATABASE_SERVER=emudoc:emudoc@127.0.0.1:6438 and
   # the same two settings, the listener's naming emudoc_test.
   pgbouncer:
-    image: edoburu/pgbouncer:v1.26.0-p0@sha256:b17551c776ef7e5769ef80b956d20f85e2fd25dd8912d31d58f782aad495b711
+    image: edoburu/pgbouncer:v1.26.2-p0@sha256:001ba8507c02529935f25116d7ca678b95a1112c7b1d8b682f6d986b8c76f28c
     profiles: ["pgbouncer"]
     environment:
       DB_HOST: db
